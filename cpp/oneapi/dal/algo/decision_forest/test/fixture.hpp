@@ -307,6 +307,41 @@ public:
             REQUIRE(result.get_oob_err_per_observation().get_column_count() == 1);
         }
 
+        if constexpr (is_cls) {
+            if (check_mask_flag(desc.get_error_metric_mode(),
+                                error_metric_mode::out_of_bag_error_accuracy)) {
+                INFO("check if oob accuracy shape is expected");
+                REQUIRE(result.get_oob_err_accuracy().has_data());
+                REQUIRE(result.get_oob_err_accuracy().get_row_count() == 1);
+                REQUIRE(result.get_oob_err_accuracy().get_column_count() == 1);
+            }
+            if (check_mask_flag(desc.get_error_metric_mode(),
+                                error_metric_mode::out_of_bag_error_decision_function)) {
+                INFO("check if oob decision function shape is expected");
+                REQUIRE(result.get_oob_err_decision_function().has_data());
+                REQUIRE(result.get_oob_err_decision_function().get_row_count() ==
+                        data.get_row_count());
+                REQUIRE(result.get_oob_err_decision_function().get_column_count() ==
+                        desc.get_class_count());
+            }
+        }
+        else {
+            if (check_mask_flag(desc.get_error_metric_mode(),
+                                error_metric_mode::out_of_bag_error_r2)) {
+                INFO("check if oob r2 shape is expected");
+                REQUIRE(result.get_oob_err_r2().has_data());
+                REQUIRE(result.get_oob_err_r2().get_row_count() == 1);
+                REQUIRE(result.get_oob_err_r2().get_column_count() == 1);
+            }
+            if (check_mask_flag(desc.get_error_metric_mode(),
+                                error_metric_mode::out_of_bag_error_prediction)) {
+                INFO("check if oob prediction shape is expected");
+                REQUIRE(result.get_oob_err_prediction().has_data());
+                REQUIRE(result.get_oob_err_prediction().get_row_count() == data.get_row_count());
+                REQUIRE(result.get_oob_err_prediction().get_column_count() == 1);
+            }
+        }
+
         if (variable_importance_mode::none != desc.get_variable_importance_mode()) {
             INFO("check if variable improtance shape is expected");
             REQUIRE(result.get_var_importance().has_data());

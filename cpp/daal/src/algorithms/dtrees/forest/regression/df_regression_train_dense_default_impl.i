@@ -1377,14 +1377,6 @@ public:
     bool init(const decision_forest::training::Parameter & par, const NumericTable * x, size_t /*dummy*/)
     {
         DAAL_CHECK_STATUS_VAR(super::init(par, x));
-        using namespace decision_forest::training;
-        if (par.resultsToCompute
-            & (computeOutOfBagError | computeOutOfBagErrorPerObservation | computeOutOfBagErrorR2 | computeOutOfBagErrorPrediction))
-        {
-            size_t sz    = sizeof(RegErr<intermSummFPType, cpu>) * x->getNumberOfRows();
-            this->oobBuf = service_calloc<byte, cpu>(sz);
-            DAAL_CHECK_STATUS_VAR(this->oobBuf);
-        }
         return true;
     }
 
@@ -1468,6 +1460,65 @@ public:
             size_t nF                                     = x->getNumberOfColumns() / 3;
             const_cast<size_t &>(this->_nFeaturesPerNode) = (nF < 1 ? 1 : nF);
         }
+    }
+
+    static bool requiresDeterministicOOBAggregation(const decision_forest::training::Parameter & par)
+    {
+        using namespace decision_forest::training;
+        return par.resultsToCompute
+               & (computeOutOfBagError | computeOutOfBagErrorPerObservation | computeOutOfBagErrorR2 | computeOutOfBagErrorPrediction);
+    }
+
+    template <typename ModelType>
+    static services::Status aggregateDeterministicOOB(const NumericTable * x, const ModelType & model,
+                                                      const dtrees::internal::FeatureTypes & featTypes, const byte * oobMembership,
+                                                      size_t oobBytesPerTree, ThreadCtxType & ctx)
+    {
+        const size_t nRows  = x->getNumberOfRows();
+        const size_t nCols  = x->getNumberOfColumns();
+        const size_t nTrees = model.size();
+        DAAL_OVERFLOW_CHECK_BY_MULTIPLICATION(size_t, nRows, sizeof(RegErr<typename ThreadCtxType::intermSummFPType, cpu>));
+        ctx.oobBuf = service_calloc<byte, cpu>(nRows * sizeof(RegErr<typename ThreadCtxType::intermSummFPType, cpu>));
+        DAAL_CHECK_MALLOC(ctx.oobBuf);
+
+        TArray<const dtrees::internal::DecisionTreeTable *, cpu> trees(nTrees);
+        DAAL_CHECK_MALLOC(trees.get());
+        for (size_t iTree = 0; iTree < nTrees; ++iTree)
+        {
+            trees[iTree] = model.at(iTree);
+            DAAL_CHECK_MALLOC(trees[iTree]);
+        }
+
+        const size_t nThreads  = daal::threader_get_threads_number();
+        const size_t nBlocks   = services::internal::min<cpu, size_t>(nRows, nThreads);
+        const size_t blockSize = nRows / nBlocks + !!(nRows % nBlocks);
+        RegErr<typename ThreadCtxType::intermSummFPType, cpu> * oob =
+            reinterpret_cast<RegErr<typename ThreadCtxType::intermSummFPType, cpu> *>(ctx.oobBuf);
+        // Rows may run in parallel, but each row visits trees in canonical index order.
+        daal::SafeStatus safeStat;
+        daal::threader_for(nBlocks, nBlocks, [&](size_t iBlock) {
+            const size_t iStart = iBlock * blockSize;
+            const size_t iEnd   = services::internal::min<cpu, size_t>(nRows, iStart + blockSize);
+            if (iStart >= iEnd) return;
+            ReadRows<algorithmFPType, cpu> rows(const_cast<NumericTable *>(x), iStart, iEnd - iStart);
+            DAAL_CHECK_BLOCK_STATUS_THR(rows);
+            for (size_t iRow = iStart; iRow < iEnd; ++iRow)
+            {
+                const algorithmFPType * row                                           = rows.get() + (iRow - iStart) * nCols;
+                RegErr<typename ThreadCtxType::intermSummFPType, cpu> & result = oob[iRow];
+                for (size_t iTree = 0; iTree < nTrees; ++iTree)
+                {
+                    const byte membership = oobMembership[iTree * oobBytesPerTree + iRow / 8];
+                    if (!(membership & (byte(1) << (iRow % 8)))) continue;
+                    const dtrees::internal::DecisionTreeNode * leaf =
+                        dtrees::prediction::internal::findNode<algorithmFPType, typename Helper::TreeType, cpu>(*trees[iTree], featTypes, row);
+                    DAAL_CHECK_THR(leaf, ErrorNullModel);
+                    result.value += leaf->featureValueOrResponse;
+                    ++result.count;
+                }
+            }
+        });
+        return safeStat.detach();
     }
 };
 

@@ -444,6 +444,12 @@ services::Status computeImpl(const NumericTable * x, const NumericTable * y, con
     WriteOnlyRows<algorithmFPType, cpu> varImpBD(res.varImp, 0, 1);
     if (res.varImp) DAAL_CHECK_BLOCK_STATUS(varImpBD);
 
+    const bool deterministicOOB  = TaskType::requiresDeterministicOOBAggregation(par);
+    const size_t oobBytesPerTree = deterministicOOB ? nRows / 8 + !!(nRows % 8) : 0;
+    if (deterministicOOB) DAAL_OVERFLOW_CHECK_BY_MULTIPLICATION(size_t, par.nTrees, oobBytesPerTree);
+    TArray<byte, cpu> oobMembership(deterministicOOB ? par.nTrees * oobBytesPerTree : 0);
+    if (deterministicOOB) DAAL_CHECK_MALLOC(oobMembership.get());
+
     //set of auxiliary data used by single thread or a target for reduction by multiple threads
     typedef typename TaskType::ThreadCtxType Ctx;
     Ctx mainCtx(varImpBD.get());
@@ -488,7 +494,9 @@ services::Status computeImpl(const NumericTable * x, const NumericTable * y, con
         numElems[i]                    = 0;
         auto engineImpl                = dynamic_cast<engines::internal::BatchBaseImpl *>(engines[i].get());
         DAAL_CHECK_THR(engineImpl, ErrorEngineNotSupported);
-        services::Status s = task->run(engineImpl, pTree, numElems[i]);
+        byte * treeOOBMembership = deterministicOOB ? oobMembership.get() + i * oobBytesPerTree : nullptr;
+        if (treeOOBMembership) services::internal::service_memset<byte, cpu>(treeOOBMembership, byte(0), oobBytesPerTree);
+        services::Status s = task->run(engineImpl, pTree, numElems[i], treeOOBMembership, oobBytesPerTree);
         DAAL_CHECK_STATUS_THR(s);
         if (pTree)
         {
@@ -510,6 +518,12 @@ services::Status computeImpl(const NumericTable * x, const NumericTable * y, con
     });
     DAAL_CHECK_STATUS_VAR(s);
     DAAL_CHECK_MALLOC(md.size() == par.nTrees);
+
+    if (deterministicOOB)
+    {
+        s = TaskType::aggregateDeterministicOOB(x, md, featTypes, oobMembership.get(), oobBytesPerTree, mainCtx);
+        DAAL_CHECK_STATUS_VAR(s);
+    }
 
     res.updatedEngine = enginesCollection.getUpdatedEngine(par.engine, engines, numElems);
 
@@ -556,7 +570,17 @@ public:
     typedef TreeThreadCtxBase<algorithmFPType, cpu> ThreadCtxType;
     using intermSummFPType = typename ThreadCtxType::intermSummFPType;
 
-    services::Status run(engines::internal::BatchBaseImpl * engineImpl, dtrees::internal::Tree *& pTree, size_t & numElems);
+    static bool requiresDeterministicOOBAggregation(const Parameter &) { return false; }
+
+    template <typename ModelType, typename CtxType>
+    static services::Status aggregateDeterministicOOB(const NumericTable *, const ModelType &, const FeatureTypes &, const byte *,
+                                                      size_t, CtxType &)
+    {
+        return services::Status();
+    }
+
+    services::Status run(engines::internal::BatchBaseImpl * engineImpl, dtrees::internal::Tree *& pTree, size_t & numElems,
+                         byte * oobMembership, size_t oobMembershipSize);
 
 protected:
     typedef dtrees::internal::TVector<algorithmFPType, cpu> algorithmFPTypeArray;
@@ -683,7 +707,7 @@ protected:
         daal::algorithms::internal::qSort<algorithmFPType, int, cpu>(n, featureVal, aIdx);
     }
 
-    services::Status computeResults(const dtrees::internal::Tree & t);
+    services::Status computeResults(const dtrees::internal::Tree & t, byte * oobMembership, size_t oobMembershipSize);
 
     algorithmFPType computeOOBError(const dtrees::internal::Tree & t, size_t n, const IndexType * aInd);
 
@@ -728,7 +752,8 @@ protected:
 
 template <typename algorithmFPType, typename BinIndexType, typename DataHelper, typename HyperparameterType, CpuType cpu>
 services::Status TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, HyperparameterType, cpu>::run(
-    engines::internal::BatchBaseImpl * engineImpl, dtrees::internal::Tree *& pTree, size_t & numElems)
+    engines::internal::BatchBaseImpl * engineImpl, dtrees::internal::Tree *& pTree, size_t & numElems, byte * oobMembership,
+    size_t oobMembershipSize)
 {
     const size_t maxFeatures = nFeatures();
     _nConstFeature           = 0;
@@ -819,7 +844,7 @@ services::Status TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, H
              & (computeOutOfBagError | computeOutOfBagErrorPerObservation | computeOutOfBagErrorAccuracy | computeOutOfBagErrorR2
                 | computeOutOfBagErrorDecisionFunction | computeOutOfBagErrorPrediction))
             || (_par.varImportance > MDI)))
-        s = computeResults(_tree);
+        s = computeResults(_tree, oobMembership, oobMembershipSize);
     if (s) pTree = &_tree;
     return s;
 }
@@ -1336,20 +1361,30 @@ void TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hyperparamete
 
 template <typename algorithmFPType, typename BinIndexType, typename DataHelper, typename HyperparameterType, CpuType cpu>
 services::Status TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, HyperparameterType, cpu>::computeResults(
-    const dtrees::internal::Tree & t)
+    const dtrees::internal::Tree & t, byte * oobMembership, size_t oobMembershipSize)
 {
     const size_t nOOB = _helper.getNumOOBIndices();
     if (!nOOB) return services::Status();
     TArray<IndexType, cpu> oobIndices(nOOB);
     DAAL_CHECK_MALLOC(oobIndices.get());
     _helper.getOOBIndices(oobIndices.get());
+    if (oobMembership)
+    {
+        for (size_t i = 0; i < nOOB; ++i)
+        {
+            const size_t iRow = oobIndices[i];
+            DAAL_ASSERT(iRow / 8 < oobMembershipSize);
+            oobMembership[iRow / 8] |= byte(1) << (iRow % 8);
+        }
+    }
     const bool bMDA(_par.varImportance == training::MDA_Raw || _par.varImportance == training::MDA_Scaled);
     if (_par.resultsToCompute
             & (computeOutOfBagError | computeOutOfBagErrorPerObservation | computeOutOfBagErrorAccuracy | computeOutOfBagErrorR2
                | computeOutOfBagErrorDecisionFunction | computeOutOfBagErrorPrediction)
         || bMDA)
     {
-        const algorithmFPType oobError = computeOOBError(t, nOOB, oobIndices.get());
+        algorithmFPType oobError = 0;
+        if (!oobMembership || bMDA) oobError = computeOOBError(t, nOOB, oobIndices.get());
         if (bMDA)
         {
             TArray<IndexType, cpu> permutation(nOOB);

@@ -16,6 +16,8 @@
 
 #include "oneapi/dal/algo/decision_forest/test/fixture.hpp"
 
+#include <vector>
+
 namespace oneapi::dal::decision_forest::test {
 
 template <typename TestType>
@@ -369,6 +371,26 @@ DF_BATCH_CLS_TEST("df cls base check with non default params") {
     this->infer_base_checks(desc, data_test, this->get_homogen_table_id(), model, checker_list);
 }
 
+DF_BATCH_CLS_TEST("df cls accuracy-only oob flow") {
+    SKIP_IF(this->not_available_on_device());
+    SKIP_IF(this->not_float64_friendly());
+    SKIP_IF(this->get_policy().is_gpu());
+
+    const auto dataframe = this->get_cls_dataframe_base();
+    const auto & data      = std::get<0>(dataframe);
+    const auto class_count = std::get<2>(dataframe);
+    auto desc              = this->get_default_descriptor();
+    desc.set_tree_count(64);
+    desc.set_class_count(class_count);
+    desc.set_error_metric_mode(error_metric_mode::out_of_bag_error_accuracy);
+
+    const auto train_result = this->train_base_checks(desc, data, this->get_homogen_table_id());
+    const auto accuracy = row_accessor<const double>(train_result.get_oob_err_accuracy()).pull();
+    REQUIRE(accuracy.get_count() == 1);
+    REQUIRE(accuracy[0] >= 0.0);
+    REQUIRE(accuracy[0] <= 1.0);
+}
+
 // regression tests
 
 DF_BATCH_REG_TEST("df reg base check with default params") {
@@ -410,6 +432,58 @@ DF_BATCH_REG_TEST("df reg random splitter fits training data with large max_bins
     const auto train_result = this->train_base_checks(desc, data, this->get_homogen_table_id());
     const auto model = train_result.get_model();
     this->infer_base_checks(desc, data, this->get_homogen_table_id(), model, checker_list);
+}
+
+DF_BATCH_REG_TEST("df reg oob aggregation is exactly reproducible") {
+    SKIP_IF(this->not_available_on_device());
+    SKIP_IF(this->not_float64_friendly());
+    SKIP_IF(this->get_policy().is_gpu());
+
+    constexpr std::int64_t row_count = 257;
+    constexpr std::int64_t column_count = 6;
+    std::vector<float> x(row_count * column_count);
+    std::vector<float> y(row_count);
+    for (std::int64_t i = 0; i < row_count; ++i) {
+        for (std::int64_t j = 0; j < column_count; ++j) {
+            const auto value = ((i + 3) * (j * 37 + 11) + (i % 17) * (j + 5)) % 1009;
+            x[i * column_count + j] = static_cast<float>(value) / 1009.0f;
+        }
+        y[i] = 0.7f * x[i * column_count] - 1.3f * x[i * column_count + 1] +
+               0.5f * x[i * column_count + 2] * x[i * column_count + 3] +
+               0.2f * x[i * column_count + 4] - 0.1f * x[i * column_count + 5];
+    }
+
+    const auto data = homogen_table::wrap(x.data(), row_count, column_count);
+    const auto responses = homogen_table::wrap(y.data(), row_count, 1);
+    auto desc = this->get_default_descriptor();
+    desc.set_tree_count(96);
+    desc.set_max_tree_depth(12);
+    desc.set_min_observations_in_leaf_node(2);
+    desc.set_error_metric_mode(
+        error_metric_mode::out_of_bag_error | error_metric_mode::out_of_bag_error_per_observation |
+        error_metric_mode::out_of_bag_error_r2 | error_metric_mode::out_of_bag_error_prediction);
+
+    const auto reference = this->train(desc, data, responses);
+    const auto require_exact_table_match = [](const table& expected, const table& actual) {
+        const auto expected_values = row_accessor<const double>(expected).pull();
+        const auto actual_values = row_accessor<const double>(actual).pull();
+        REQUIRE(expected_values.get_count() == actual_values.get_count());
+        for (std::int64_t i = 0; i < expected_values.get_count(); ++i) {
+            CAPTURE(i);
+            REQUIRE(expected_values[i] == actual_values[i]);
+        }
+    };
+
+    for (std::int64_t iteration = 0; iteration < 3; ++iteration) {
+        CAPTURE(iteration);
+        const auto candidate = this->train(desc, data, responses);
+        require_exact_table_match(reference.get_oob_err(), candidate.get_oob_err());
+        require_exact_table_match(reference.get_oob_err_per_observation(),
+                                  candidate.get_oob_err_per_observation());
+        require_exact_table_match(reference.get_oob_err_r2(), candidate.get_oob_err_r2());
+        require_exact_table_match(reference.get_oob_err_prediction(),
+                                  candidate.get_oob_err_prediction());
+    }
 }
 
 DF_BATCH_REG_TEST("df reg base check with default params and train weights") {
