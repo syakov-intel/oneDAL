@@ -199,6 +199,50 @@ public:
     engines::EnginePtr updatedEngine;                  // engine updated after simulations
 };
 
+template <typename algorithmFPType>
+constexpr size_t getMdiShardStride(size_t nFeatures)
+{
+    if (!nFeatures) return 0;
+    const size_t cacheLineElementCount = DAAL_MALLOC_DEFAULT_ALIGNMENT / sizeof(algorithmFPType);
+    const size_t remainder             = nFeatures % cacheLineElementCount;
+    if (!remainder) return nFeatures;
+    const size_t padding = cacheLineElementCount - remainder;
+    return nFeatures <= size_t(-1) - padding ? nFeatures + padding : 0;
+}
+
+template <typename algorithmFPType>
+constexpr size_t getMdiShardCount(size_t nTrees, size_t shardStride)
+{
+    if (!nTrees || !shardStride) return 0;
+    const size_t maxShardCount          = 256;
+    const size_t preferredMinShardCount = 64;
+    // Keep the common-case footprint within 64 MiB, but use up to 512 MiB
+    // to avoid collapsing wide forests below 64 logical shards prematurely.
+    const size_t targetScratchElementCount = 64 * 1024 * 1024 / sizeof(algorithmFPType);
+    const size_t maxScratchElementCount    = 512 * 1024 * 1024 / sizeof(algorithmFPType);
+    const size_t targetShardsByMemory = shardStride < targetScratchElementCount ? targetScratchElementCount / shardStride : 1;
+    const size_t maxShardsByMemory = shardStride < maxScratchElementCount ? maxScratchElementCount / shardStride : 1;
+    const size_t minParallelShardCount =
+        maxShardsByMemory < preferredMinShardCount ? maxShardsByMemory : preferredMinShardCount;
+    const size_t performanceShardCount =
+        targetShardsByMemory < minParallelShardCount ? minParallelShardCount : targetShardsByMemory;
+    const size_t boundedShardCount = performanceShardCount < maxShardCount ? performanceShardCount : maxShardCount;
+    return nTrees < boundedShardCount ? nTrees : boundedShardCount;
+}
+
+static_assert(getMdiShardStride<float>(0) == 0, "zero features require no MDI shard");
+static_assert(getMdiShardStride<float>(15) == 16, "float MDI shard must round up to one cache line");
+static_assert(getMdiShardStride<float>(16) == 16, "aligned float MDI shard must not grow");
+static_assert(getMdiShardStride<float>(17) == 32, "float MDI shard must round up to the next cache line");
+static_assert(getMdiShardStride<double>(7) == 8, "double MDI shard must round up to one cache line");
+static_assert(getMdiShardStride<double>(8) == 8, "aligned double MDI shard must not grow");
+static_assert(getMdiShardStride<double>(9) == 16, "double MDI shard must round up to the next cache line");
+static_assert(getMdiShardStride<float>(size_t(-1)) == 0, "MDI shard stride overflow must be rejected");
+static_assert(getMdiShardCount<float>(300, 16) == 256, "small MDI vectors must expose all logical shards");
+static_assert(getMdiShardCount<float>(300, 2 * 1024 * 1024) == 64, "8 MiB MDI vectors must preserve 64-way parallelism");
+static_assert(getMdiShardCount<float>(300, 4 * 1024 * 1024) == 32, "16 MiB MDI vectors must respect the hard budget");
+static_assert(getMdiShardCount<float>(300, 128 * 1024 * 1024) == 1, "512 MiB MDI vectors require serial sharding");
+
 //////////////////////////////////////////////////////////////////////////////////////////
 // Service structure, contains workset required for tree calculation in one thread
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -327,9 +371,10 @@ void TreeThreadCtxBase<algorithmFPType, cpu>::finalizeVarImp(training::VariableI
 }
 
 template <typename algorithmFPType, CpuType cpu, class Ctx>
-Ctx * createTlsContext(const NumericTable * x, const Parameter & par, size_t nClasses)
+Ctx * createTlsContext(const NumericTable * x, const Parameter & par, size_t nClasses, bool allocateVarImp = true)
 {
-    const size_t szVarImp = (par.varImportance == decision_forest::training::none ? 0 : x->getNumberOfColumns() * sizeof(algorithmFPType));
+    const size_t szVarImp =
+        (allocateVarImp && par.varImportance != decision_forest::training::none ? x->getNumberOfColumns() * sizeof(algorithmFPType) : 0);
     size_t szCtx          = sizeof(Ctx);
     if (szCtx % sizeof(algorithmFPType)) szCtx = sizeof(algorithmFPType) * (1 + (szCtx / sizeof(algorithmFPType)));
     const size_t sz = szCtx + szVarImp;
@@ -453,11 +498,13 @@ services::Status computeImpl(const NumericTable * x, const NumericTable * y, con
         //initialize its data
         daal::services::internal::service_memset<algorithmFPType, cpu>(mainCtx.varImp, 0, nFeatures);
 
+    const bool deterministicMdi = par.varImportance == training::MDI;
+
     //use tls in case of multiple threads
     const bool bThreaded = (threader_get_max_threads_number() > 1) && (par.nTrees > 1);
     daal::tls<Ctx *> tlsCtx([&]() -> Ctx * {
         //in case of single thread no need to allocate
-        return (bThreaded ? createTlsContext<algorithmFPType, cpu, Ctx>(x, par, nClasses) : &mainCtx);
+        return (bThreaded ? createTlsContext<algorithmFPType, cpu, Ctx>(x, par, nClasses, !deterministicMdi) : &mainCtx);
     });
     daal::tls<TaskType *> tlsTask([&]() -> TaskType * {
         //in case of single thread no need to allocate
@@ -479,22 +526,63 @@ services::Status computeImpl(const NumericTable * x, const NumericTable * y, con
 
     services::internal::TArray<size_t, cpu> numElems(par.nTrees);
 
+    const size_t mdiShardStride = deterministicMdi ? getMdiShardStride<algorithmFPType>(nFeatures) : 0;
+    DAAL_CHECK(par.varImportance != training::MDI || mdiShardStride, services::ErrorBufferSizeIntegerOverflow);
+    const size_t nMdiShards = getMdiShardCount<algorithmFPType>(par.nTrees, mdiShardStride);
+    DAAL_OVERFLOW_CHECK_BY_MULTIPLICATION(size_t, nMdiShards, mdiShardStride);
+    const size_t mdiScratchElementCount = nMdiShards * mdiShardStride;
+    TVector<algorithmFPType, cpu, ScalableAllocator<cpu> > mdiShardVarImp(mdiScratchElementCount);
+    DAAL_CHECK(!mdiScratchElementCount || mdiShardVarImp.get(), ErrorMemoryAllocationFailed);
+    if (mdiScratchElementCount)
+    {
+        daal::services::internal::service_memset<algorithmFPType, cpu>(mdiShardVarImp.get(), 0, mdiScratchElementCount);
+    }
+
     daal::SafeStatus safeStat;
-    daal::threader_for(par.nTrees, par.nTrees, [&](size_t i) {
-        if (!safeStat.ok()) return;
-        TaskType * task = tlsTask.local();
-        DAAL_CHECK_MALLOC_THR(task);
-        dtrees::internal::Tree * pTree = nullptr;
-        numElems[i]                    = 0;
-        auto engineImpl                = dynamic_cast<engines::internal::BatchBaseImpl *>(engines[i].get());
-        DAAL_CHECK_THR(engineImpl, ErrorEngineNotSupported);
-        services::Status s = task->run(engineImpl, pTree, numElems[i]);
-        DAAL_CHECK_STATUS_THR(s);
-        if (pTree)
-        {
-            md.add((typename ModelType::TreeType &)*pTree, nClasses, i);
-        }
-    });
+    if (nMdiShards)
+    {
+        // Shards are independent of worker identities and are reduced in shard order.
+        // Striding tree indices balances variable tree costs while preserving a fixed
+        // accumulation order within every shard.
+        daal::threader_for(nMdiShards, nMdiShards, [&](size_t iShard) {
+            if (!safeStat.ok()) return;
+            TaskType * task = tlsTask.local();
+            DAAL_CHECK_MALLOC_THR(task);
+            task->setMdiVarImp(mdiShardVarImp.get() + iShard * mdiShardStride);
+            for (size_t i = iShard; i < par.nTrees; i += nMdiShards)
+            {
+                if (!safeStat.ok()) return;
+                dtrees::internal::Tree * pTree = nullptr;
+                numElems[i]                    = 0;
+                auto engineImpl                = dynamic_cast<engines::internal::BatchBaseImpl *>(engines[i].get());
+                DAAL_CHECK_THR(engineImpl, ErrorEngineNotSupported);
+                services::Status s = task->run(engineImpl, pTree, numElems[i]);
+                DAAL_CHECK_STATUS_THR(s);
+                if (pTree)
+                {
+                    md.add((typename ModelType::TreeType &)*pTree, nClasses, i);
+                }
+            }
+        });
+    }
+    else
+    {
+        daal::threader_for(par.nTrees, par.nTrees, [&](size_t i) {
+            if (!safeStat.ok()) return;
+            TaskType * task = tlsTask.local();
+            DAAL_CHECK_MALLOC_THR(task);
+            dtrees::internal::Tree * pTree = nullptr;
+            numElems[i]                    = 0;
+            auto engineImpl                = dynamic_cast<engines::internal::BatchBaseImpl *>(engines[i].get());
+            DAAL_CHECK_THR(engineImpl, ErrorEngineNotSupported);
+            services::Status s = task->run(engineImpl, pTree, numElems[i]);
+            DAAL_CHECK_STATUS_THR(s);
+            if (pTree)
+            {
+                md.add((typename ModelType::TreeType &)*pTree, nClasses, i);
+            }
+        });
+    }
     s = safeStat.detach();
     tlsCtx.reduce([&](Ctx * ctx) -> void {
         if (ctx && bThreaded)
@@ -504,6 +592,14 @@ services::Status computeImpl(const NumericTable * x, const NumericTable * y, con
             service_scalable_free<byte, cpu>((byte *)ctx);
         }
     });
+    for (size_t iShard = 0; iShard < nMdiShards; ++iShard)
+    {
+        const algorithmFPType * shardVarImp = mdiShardVarImp.get() + iShard * mdiShardStride;
+        for (size_t iFeature = 0; iFeature < nFeatures; ++iFeature)
+        {
+            mainCtx.varImp[iFeature] += shardVarImp[iFeature];
+        }
+    }
     tlsTask.parallel_reduce([&](TaskType * task) -> void {
         delete task;
         task = nullptr;
@@ -557,6 +653,7 @@ public:
     using intermSummFPType = typename ThreadCtxType::intermSummFPType;
 
     services::Status run(engines::internal::BatchBaseImpl * engineImpl, dtrees::internal::Tree *& pTree, size_t & numElems);
+    void setMdiVarImp(algorithmFPType * varImp) { _mdiVarImp = varImp; }
 
 protected:
     typedef dtrees::internal::TVector<algorithmFPType, cpu> algorithmFPTypeArray;
@@ -578,6 +675,7 @@ protected:
           _nFeatureBufs(1), //for sequential processing
           _featHelper(featTypes),
           _threadCtx(threadCtx),
+          _mdiVarImp(threadCtx.varImp),
           _accuracy(daal::services::internal::EpsilonVal<algorithmFPType>::get()),
           _minSamplesSplit(2),
           _minWeightLeaf(0.),
@@ -715,6 +813,7 @@ protected:
     algorithmFPType _accuracy;
     intermSummFPType _impurityThreshold;
     ThreadCtxType & _threadCtx;
+    algorithmFPType * _mdiVarImp;
     size_t _nClasses;
     size_t * _numElems;
     size_t _minSamplesSplit;
@@ -1330,8 +1429,8 @@ template <typename algorithmFPType, typename BinIndexType, typename DataHelper, 
 void TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, HyperparameterType, cpu>::addImpurityDecrease(
     IndexType iFeature, size_t n, const typename DataHelper::ImpurityData & curImpurity, const typename DataHelper::TSplitData & split)
 {
-    DAAL_ASSERT(_threadCtx.varImp);
-    if (!isZero<intermSummFPType, cpu>(split.impurityDecrease)) _threadCtx.varImp[iFeature] += split.impurityDecrease;
+    DAAL_ASSERT(_mdiVarImp);
+    if (!isZero<intermSummFPType, cpu>(split.impurityDecrease)) _mdiVarImp[iFeature] += split.impurityDecrease;
 }
 
 template <typename algorithmFPType, typename BinIndexType, typename DataHelper, typename HyperparameterType, CpuType cpu>

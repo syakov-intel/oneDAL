@@ -369,6 +369,41 @@ DF_BATCH_CLS_TEST("df cls base check with non default params") {
     this->infer_base_checks(desc, data_test, this->get_homogen_table_id(), model, checker_list);
 }
 
+DF_BATCH_CLS_TEST("df cls mdi is reproducible across repeated fits") {
+    SKIP_IF(this->not_available_on_device());
+    SKIP_IF(this->not_float64_friendly());
+    SKIP_IF(this->get_policy().is_gpu());
+
+    [[maybe_unused]] const auto [data, data_test, class_count, checker_list] =
+        this->get_cls_dataframe_base();
+
+    auto desc = this->get_default_descriptor();
+    desc.set_tree_count(521);
+    desc.set_class_count(class_count);
+    desc.set_variable_importance_mode(variable_importance_mode::mdi);
+
+    const auto reference_result =
+        this->train_base_checks(desc, data, this->get_homogen_table_id());
+    const auto reference =
+        dal::row_accessor<const typename df_batch_test<TestType>::Float>(
+            reference_result.get_var_importance())
+            .pull();
+
+    for (std::int64_t repetition = 0; repetition < 3; ++repetition) {
+        const auto result =
+            this->train_base_checks(desc, data, this->get_homogen_table_id());
+        const auto actual =
+            dal::row_accessor<const typename df_batch_test<TestType>::Float>(
+                result.get_var_importance())
+                .pull();
+
+        REQUIRE(actual.get_count() == reference.get_count());
+        for (std::int64_t i = 0; i < actual.get_count(); ++i) {
+            REQUIRE(actual[i] == reference[i]);
+        }
+    }
+}
+
 // regression tests
 
 DF_BATCH_REG_TEST("df reg base check with default params") {
