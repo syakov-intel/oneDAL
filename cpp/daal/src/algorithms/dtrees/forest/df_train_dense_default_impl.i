@@ -495,7 +495,6 @@ services::Status computeImpl(const NumericTable * x, const NumericTable * y, con
         auto engineImpl                = dynamic_cast<engines::internal::BatchBaseImpl *>(engines[i].get());
         DAAL_CHECK_THR(engineImpl, ErrorEngineNotSupported);
         byte * treeOOBMembership = deterministicOOB ? oobMembership.get() + i * oobBytesPerTree : nullptr;
-        if (treeOOBMembership) services::internal::service_memset<byte, cpu>(treeOOBMembership, byte(0), oobBytesPerTree);
         services::Status s = task->run(engineImpl, pTree, numElems[i], treeOOBMembership, oobBytesPerTree);
         DAAL_CHECK_STATUS_THR(s);
         if (pTree)
@@ -1363,6 +1362,10 @@ template <typename algorithmFPType, typename BinIndexType, typename DataHelper, 
 services::Status TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, HyperparameterType, cpu>::computeResults(
     const dtrees::internal::Tree & t, byte * oobMembership, size_t oobMembershipSize)
 {
+    if (oobMembership)
+    {
+        services::internal::service_memset_seq<byte, cpu>(oobMembership, byte(0), oobMembershipSize);
+    }
     const size_t nOOB = _helper.getNumOOBIndices();
     if (!nOOB) return services::Status();
     TArray<IndexType, cpu> oobIndices(nOOB);

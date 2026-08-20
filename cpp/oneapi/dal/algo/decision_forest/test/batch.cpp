@@ -439,7 +439,8 @@ DF_BATCH_REG_TEST("df reg oob aggregation is exactly reproducible") {
     SKIP_IF(this->not_float64_friendly());
     SKIP_IF(this->get_policy().is_gpu());
 
-    constexpr std::int64_t row_count = 257;
+    const std::int64_t row_count = GENERATE_COPY(7, 8, 9, 63, 64, 65, 257);
+    CAPTURE(row_count);
     constexpr std::int64_t column_count = 6;
     std::vector<float> x(row_count * column_count);
     std::vector<float> y(row_count);
