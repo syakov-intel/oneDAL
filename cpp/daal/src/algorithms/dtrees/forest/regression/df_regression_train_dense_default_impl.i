@@ -1502,17 +1502,20 @@ public:
             if (iStart >= iEnd) return;
             ReadRows<algorithmFPType, cpu> rows(const_cast<NumericTable *>(x), iStart, iEnd - iStart);
             DAAL_CHECK_BLOCK_STATUS_THR(rows);
-            for (size_t iRow = iStart; iRow < iEnd; ++iRow)
+            const algorithmFPType * blockRows = rows.get();
+            for (size_t iTree = 0; iTree < nTrees; ++iTree)
             {
-                const algorithmFPType * row                                           = rows.get() + (iRow - iStart) * nCols;
-                RegErr<typename ThreadCtxType::intermSummFPType, cpu> & result = oob[iRow];
-                for (size_t iTree = 0; iTree < nTrees; ++iTree)
+                const byte * treeMembership                      = oobMembership + iTree * oobBytesPerTree;
+                const dtrees::internal::DecisionTreeTable & tree = *trees[iTree];
+                for (size_t iRow = iStart; iRow < iEnd; ++iRow)
                 {
-                    const byte membership = oobMembership[iTree * oobBytesPerTree + iRow / 8];
+                    const byte membership = treeMembership[iRow / 8];
                     if (!(membership & (byte(1) << (iRow % 8)))) continue;
+                    const algorithmFPType * row = blockRows + (iRow - iStart) * nCols;
                     const dtrees::internal::DecisionTreeNode * leaf =
-                        dtrees::prediction::internal::findNode<algorithmFPType, typename Helper::TreeType, cpu>(*trees[iTree], featTypes, row);
+                        dtrees::prediction::internal::findNode<algorithmFPType, typename Helper::TreeType, cpu>(tree, featTypes, row);
                     DAAL_CHECK_THR(leaf, ErrorNullModel);
+                    RegErr<typename ThreadCtxType::intermSummFPType, cpu> & result = oob[iRow];
                     result.value += leaf->featureValueOrResponse;
                     ++result.count;
                 }
