@@ -487,6 +487,38 @@ DF_BATCH_REG_TEST("df reg oob aggregation is exactly reproducible") {
     }
 }
 
+DF_BATCH_REG_TEST("df reg deterministic oob handles empty membership") {
+    SKIP_IF(this->not_available_on_device());
+    SKIP_IF(this->not_float64_friendly());
+    SKIP_IF(this->get_policy().is_gpu());
+
+    constexpr std::int64_t row_count = 1;
+    constexpr std::int64_t column_count = 3;
+    std::vector<float> x{ 0.125f, 0.25f, 0.5f };
+    std::vector<float> y{ 0.125f };
+
+    const auto data = homogen_table::wrap(x.data(), row_count, column_count);
+    const auto responses = homogen_table::wrap(y.data(), row_count, 1);
+    auto desc = this->get_default_descriptor();
+    desc.set_tree_count(8);
+    desc.set_bootstrap(true);
+    desc.set_max_tree_depth(4);
+    desc.set_error_metric_mode(error_metric_mode::out_of_bag_error_per_observation |
+                               error_metric_mode::out_of_bag_error_prediction);
+
+    const auto result = this->train(desc, data, responses);
+    const auto per_observation =
+        row_accessor<const double>(result.get_oob_err_per_observation()).pull();
+    const auto prediction = row_accessor<const double>(result.get_oob_err_prediction()).pull();
+    REQUIRE(per_observation.get_count() == row_count);
+    REQUIRE(prediction.get_count() == row_count);
+    for (std::int64_t i = 0; i < row_count; ++i) {
+        CAPTURE(i);
+        REQUIRE(per_observation[i] == -1.0);
+        REQUIRE(prediction[i] == 0.0);
+    }
+}
+
 DF_BATCH_REG_TEST("df reg base check with default params and train weights") {
     SKIP_IF(this->not_available_on_device());
     SKIP_IF(this->not_float64_friendly());
