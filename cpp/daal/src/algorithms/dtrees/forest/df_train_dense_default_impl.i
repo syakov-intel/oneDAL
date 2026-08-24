@@ -1363,13 +1363,17 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
     });
 
     int64_t iBestCandidate = -1;
-    intermSummFPType bestScore = -1;
+    // Match the serial scorer's incumbent-score materialization exactly.
     for (size_t iCandidate = 0; iCandidate < nCandidates; ++iCandidate)
     {
-        if (candidateSplitBins[iCandidate] >= 0 && candidateScores[iCandidate] > bestScore)
+        if (candidateSplitBins[iCandidate] < 0) continue;
+        const intermSummFPType scoreToBeat =
+            iBestCandidate < 0 ? intermSummFPType(-1) :
+                                 (candidateSplits[iBestCandidate].impurityDecrease + curImpurity.mean * curImpurity.mean) * totalWeights;
+        if (candidateScores[iCandidate] > scoreToBeat)
         {
             iBestCandidate = static_cast<int64_t>(iCandidate);
-            bestScore      = candidateScores[iCandidate];
+            // The selected candidate becomes the next serial incumbent.
         }
     }
     if (iBestCandidate < 0) return { st, false };
