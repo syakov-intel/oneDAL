@@ -148,6 +148,13 @@ public:
                             const ImpurityData & curImpurity, TSplitData & split, const intermSummFPType minWeightLeaf,
                             const intermSummFPType totalWeights, const IndexType iFeature) const;
 
+    template <bool noWeights, bool featureUnordered>
+    int findBestSplitByHistWithScratch(size_t nDiffFeatMax, intermSummFPType sumTotal, intermSummFPType * buf,
+                                       const IndexType * nFeatIdx, const intermSummFPType * featWeights, size_t n,
+                                       size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
+                                       const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights,
+                                       const IndexType iFeature) const;
+
     template <bool noWeights>
     bool findBestSplitOrderedFeature(const algorithmFPType * featureVal, const IndexType * aIdx, size_t n, size_t nMinSplitPart,
                                      const algorithmFPType accuracy, const ImpurityData & curImpurity, TSplitData & split,
@@ -399,8 +406,20 @@ int OrderedRespHelperBest<algorithmFPType, cpu>::findBestSplitByHist(size_t nDif
                                                                      const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights,
                                                                      const IndexType iFeature) const
 {
-    auto featWeights = _weightsFeatureBuf.get();
-    auto nFeatIdx    = _idxFeatureBuf.get(); //number of indexed feature values, array
+    return findBestSplitByHistWithScratch<noWeights, featureUnordered>(
+        nDiffFeatMax, sumTotal, buf, _idxFeatureBuf.get(), _weightsFeatureBuf.get(), n, nMinSplitPart, curImpurity, split, minWeightLeaf,
+        totalWeights, iFeature);
+}
+
+template <typename algorithmFPType, CpuType cpu>
+template <bool noWeights, bool featureUnordered>
+int OrderedRespHelperBest<algorithmFPType, cpu>::findBestSplitByHistWithScratch(
+    size_t nDiffFeatMax, intermSummFPType sumTotal, intermSummFPType * buf, const IndexType * nFeatIdx,
+    const intermSummFPType * featWeights, size_t n, size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
+    const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights, const IndexType iFeature) const
+{
+    // The serial path passes its existing member buffers. Future worker-local
+    // callers must provide the same histogram state explicitly.
 
     intermSummFPType bestImpDecreasePart =
         split.impurityDecrease < 0 ? -1 : (split.impurityDecrease + curImpurity.mean * curImpurity.mean) * totalWeights;
