@@ -701,6 +701,12 @@ public:
     int findSplitForFeatureSorted(intermSummFPType * featureBuf, IndexType iFeature, const IndexType * aIdx, size_t n, size_t nMinSplitPart,
                                   const ImpurityData & curImpurity, TSplitData & split, const intermSummFPType minWeightLeaf,
                                   const intermSummFPType totalWeights, const BinIndexType * binIndex) const;
+    template <typename BinIndexType>
+    int findSplitForFeatureSortedWithScratch(intermSummFPType * featureBuf, IndexType * nFeatIdx, intermSummFPType * featWeights,
+                                             intermSummFPType * bestImpDecreasePartOut, IndexType iFeature, const IndexType * aIdx, size_t n,
+                                             size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
+                                             const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights,
+                                             const BinIndexType * binIndex) const;
 
     template <typename BinIndexType>
     void computeHistWithWeights(intermSummFPType * buf, IndexType iFeature, const IndexType * aIdx, const BinIndexType * binIndex, size_t n,
@@ -1040,11 +1046,49 @@ int RespHelperBase<algorithmFPType, cpu, crtp>::findSplitForFeatureSorted(interm
                 nDiffFeatMax, sumTotal, buf, n, nMinSplitPart, curImpurity, split, minWeightLeaf, totalWeights, iFeature);
         }
         else
+
         {
             return static_cast<const crtp *>(this)->template findBestSplitByHist<false, false>(
                 nDiffFeatMax, sumTotal, buf, n, nMinSplitPart, curImpurity, split, minWeightLeaf, totalWeights, iFeature);
         }
     }
+}
+template <typename algorithmFPType, CpuType cpu, typename crtp>
+template <typename BinIndexType>
+int RespHelperBase<algorithmFPType, cpu, crtp>::findSplitForFeatureSortedWithScratch(
+    intermSummFPType * featureBuf, IndexType * nFeatIdx, intermSummFPType * featWeights, intermSummFPType * bestImpDecreasePartOut,
+    IndexType iFeature, const IndexType * aIdx, size_t n, size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
+    const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights, const BinIndexType * binIndex) const
+{
+    const size_t nDiffFeatMax = this->indexedFeatures().numIndices(iFeature);
+    for (size_t i = 0; i < nDiffFeatMax; ++i)
+    {
+        nFeatIdx[i]   = 0;
+        featureBuf[i] = 0;
+    }
+
+    intermSummFPType sumTotal = 0;
+    if (!this->_weights)
+    {
+        computeHistWithoutWeights(featureBuf, iFeature, aIdx, binIndex, n, sumTotal, nFeatIdx);
+        return split.featureUnordered ?
+                   static_cast<const crtp *>(this)->template findBestSplitByHistWithScratch<true, true>(
+                       nDiffFeatMax, sumTotal, featureBuf, nFeatIdx, featWeights, n, nMinSplitPart, curImpurity, split, minWeightLeaf,
+                       totalWeights, iFeature, bestImpDecreasePartOut) :
+                   static_cast<const crtp *>(this)->template findBestSplitByHistWithScratch<true, false>(
+                       nDiffFeatMax, sumTotal, featureBuf, nFeatIdx, featWeights, n, nMinSplitPart, curImpurity, split, minWeightLeaf,
+                       totalWeights, iFeature, bestImpDecreasePartOut);
+    }
+
+    for (size_t i = 0; i < nDiffFeatMax; ++i) featWeights[i] = 0;
+    computeHistWithWeights(featureBuf, iFeature, aIdx, binIndex, n, sumTotal, nFeatIdx, featWeights);
+    return split.featureUnordered ?
+               static_cast<const crtp *>(this)->template findBestSplitByHistWithScratch<false, true>(
+                   nDiffFeatMax, sumTotal, featureBuf, nFeatIdx, featWeights, n, nMinSplitPart, curImpurity, split, minWeightLeaf,
+                   totalWeights, iFeature, bestImpDecreasePartOut) :
+               static_cast<const crtp *>(this)->template findBestSplitByHistWithScratch<false, false>(
+                   nDiffFeatMax, sumTotal, featureBuf, nFeatIdx, featWeights, n, nMinSplitPart, curImpurity, split, minWeightLeaf,
+                   totalWeights, iFeature, bestImpDecreasePartOut);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
