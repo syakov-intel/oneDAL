@@ -153,7 +153,7 @@ public:
                                        const IndexType * nFeatIdx, const intermSummFPType * featWeights, size_t n,
                                        size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
                                        const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights,
-                                       const IndexType iFeature) const;
+                                       const IndexType iFeature, intermSummFPType * bestImpDecreasePartOut) const;
 
     template <bool noWeights>
     bool findBestSplitOrderedFeature(const algorithmFPType * featureVal, const IndexType * aIdx, size_t n, size_t nMinSplitPart,
@@ -408,7 +408,7 @@ int OrderedRespHelperBest<algorithmFPType, cpu>::findBestSplitByHist(size_t nDif
 {
     return findBestSplitByHistWithScratch<noWeights, featureUnordered>(
         nDiffFeatMax, sumTotal, buf, _idxFeatureBuf.get(), _weightsFeatureBuf.get(), n, nMinSplitPart, curImpurity, split, minWeightLeaf,
-        totalWeights, iFeature);
+        totalWeights, iFeature, nullptr);
 }
 
 template <typename algorithmFPType, CpuType cpu>
@@ -416,7 +416,8 @@ template <bool noWeights, bool featureUnordered>
 int OrderedRespHelperBest<algorithmFPType, cpu>::findBestSplitByHistWithScratch(
     size_t nDiffFeatMax, intermSummFPType sumTotal, intermSummFPType * buf, const IndexType * nFeatIdx,
     const intermSummFPType * featWeights, size_t n, size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
-    const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights, const IndexType iFeature) const
+    const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights, const IndexType iFeature,
+    intermSummFPType * bestImpDecreasePartOut) const
 {
     // The serial path passes its existing member buffers. Future worker-local
     // callers must provide the same histogram state explicitly.
@@ -459,6 +460,7 @@ int OrderedRespHelperBest<algorithmFPType, cpu>::findBestSplitByHistWithScratch(
         split.impurityDecrease = (bestImpDecreasePart / totalWeights - curImpurity.mean * curImpurity.mean);
         //note, left.mean and right.mean are not actually the means but the sums
     }
+    if (bestImpDecreasePartOut) *bestImpDecreasePartOut = bestImpDecreasePart;
     return idxFeatureBestSplit;
 }
 
