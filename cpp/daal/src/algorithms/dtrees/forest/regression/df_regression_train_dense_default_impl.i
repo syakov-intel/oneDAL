@@ -704,10 +704,10 @@ public:
 
     template <typename BinIndexType>
     void computeHistWithWeights(intermSummFPType * buf, IndexType iFeature, const IndexType * aIdx, const BinIndexType * binIndex, size_t n,
-                                intermSummFPType & sumTotal) const;
+                                intermSummFPType & sumTotal, IndexType * nFeatIdx = nullptr, intermSummFPType * featWeights = nullptr) const;
     template <typename BinIndexType>
     void computeHistWithoutWeights(intermSummFPType * buf, IndexType iFeature, const IndexType * aIdx, const BinIndexType * binIndex, size_t n,
-                                   intermSummFPType & sumTotal) const;
+                                   intermSummFPType & sumTotal, IndexType * nFeatIdx = nullptr) const;
 
     template <bool noWeights, typename BinIndexType>
     void finalizeBestSplit(const IndexType * aIdx, const BinIndexType * binIndex, size_t n, IndexType iFeature, size_t idxFeatureValueBestSplit,
@@ -955,9 +955,9 @@ void RespHelperBase<algorithmFPType, cpu, crtp>::finalizeBestSplit(const IndexTy
 template <typename algorithmFPType, CpuType cpu, typename crtp>
 template <typename BinIndexType>
 void RespHelperBase<algorithmFPType, cpu, crtp>::computeHistWithoutWeights(intermSummFPType * buf, IndexType iFeature, const IndexType * aIdx,
-                                                                           const BinIndexType * binIndex, size_t n, intermSummFPType & sumTotal) const
+                                                                           const BinIndexType * binIndex, size_t n, intermSummFPType & sumTotal, IndexType * nFeatIdx) const
 {
-    auto nFeatIdx  = this->_idxFeatureBuf.get(); //number of indexed feature values, array
+    nFeatIdx       = nFeatIdx ? nFeatIdx : this->_idxFeatureBuf.get(); //number of indexed feature values, array
     auto aResponse = this->_aResponse.get();
     sumTotal       = 0; //total sum of responses in the set being split
     {
@@ -976,10 +976,10 @@ void RespHelperBase<algorithmFPType, cpu, crtp>::computeHistWithoutWeights(inter
 template <typename algorithmFPType, CpuType cpu, typename crtp>
 template <typename BinIndexType>
 void RespHelperBase<algorithmFPType, cpu, crtp>::computeHistWithWeights(intermSummFPType * buf, IndexType iFeature, const IndexType * aIdx,
-                                                                        const BinIndexType * binIndex, size_t n, intermSummFPType & sumTotal) const
+                                                                        const BinIndexType * binIndex, size_t n, intermSummFPType & sumTotal, IndexType * nFeatIdx, intermSummFPType * featWeights) const
 {
-    auto nFeatIdx    = this->_idxFeatureBuf.get(); //number of indexed feature values, array
-    auto featWeights = this->_weightsFeatureBuf.get();
+    nFeatIdx          = nFeatIdx ? nFeatIdx : this->_idxFeatureBuf.get(); //number of indexed feature values, array
+    featWeights       = featWeights ? featWeights : this->_weightsFeatureBuf.get();
     auto aResponse   = this->_aResponse.get();
     auto aWeights    = this->_aWeights.get();
     sumTotal         = 0; //total sum of responses in the set being split
