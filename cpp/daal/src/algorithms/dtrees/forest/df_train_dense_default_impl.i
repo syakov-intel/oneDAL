@@ -1182,7 +1182,8 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
     IndexType & iBestFeature, typename DataHelper::TSplitData & bestSplit, intermSummFPType totalWeights)
 {
     const size_t maxFeatures = nFeatures();
-    if (!_featureParallelAllowed || _memorySavingMode || _par.nTrees != 1 || _nFeaturesPerNode < 2 || _nFeaturesPerNode > maxFeatures)
+    if (!_featureParallelAllowed || _memorySavingMode || _par.nTrees != 1 || n < 4096 || _nFeaturesPerNode < 2 ||
+        _nFeaturesPerNode > maxFeatures)
     {
         return findBestSplitSerial(level, iStart, n, curImpurity, iBestFeature, bestSplit, totalWeights);
     }
