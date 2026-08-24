@@ -577,6 +577,7 @@ protected:
           _impurityThreshold(_par.impurityThreshold),
           _nFeatureBufs(1), //for sequential processing
           _featHelper(featTypes),
+          _featureParallelAllowed(binIndex != nullptr), // non-null only for histogram methods
           _threadCtx(threadCtx),
           _accuracy(daal::services::internal::EpsilonVal<algorithmFPType>::get()),
           _minSamplesSplit(2),
@@ -670,6 +671,12 @@ protected:
 
     NodeSplitResult findBestSplit(size_t level, size_t iStart, size_t n, const typename DataHelper::ImpurityData & curImpurity,
                                   IndexType & iBestFeature, typename DataHelper::TSplitData & split, intermSummFPType totalWeights);
+    NodeSplitResult findBestSplitImpl(FeatureParallelHistogramDisabled, size_t level, size_t iStart, size_t n,
+                                      const typename DataHelper::ImpurityData & curImpurity, IndexType & iBestFeature,
+                                      typename DataHelper::TSplitData & split, intermSummFPType totalWeights);
+    NodeSplitResult findBestSplitImpl(FeatureParallelHistogramEnabled, size_t level, size_t iStart, size_t n,
+                                      const typename DataHelper::ImpurityData & curImpurity, IndexType & iBestFeature,
+                                      typename DataHelper::TSplitData & split, intermSummFPType totalWeights);
     NodeSplitResult findBestSplitSerial(size_t level, size_t iStart, size_t n, const typename DataHelper::ImpurityData & curImpurity,
                                         IndexType & iBestFeature, typename DataHelper::TSplitData & split, intermSummFPType totalWeights);
     NodeSplitResult simpleSplit(size_t iStart, const typename DataHelper::ImpurityData & curImpurity, IndexType & iFeatureBest,
@@ -707,6 +714,7 @@ protected:
     const size_t _nSamples;
     const size_t _nFeaturesPerNode;
     const size_t _nFeatureBufs;   //number of buffers to get feature values (to process features independently in parallel)
+    const bool _featureParallelAllowed;
     const bool _useConstFeatures; //including constant features in number of features per node
     mutable size_t _nConstFeature;
 
@@ -1154,10 +1162,236 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
 #endif
         return simpleSplit(iStart, curImpurity, iFeatureBest, split);
     }
-    return findBestSplitSerial(level, iStart, n, curImpurity, iFeatureBest, split, totalWeights);
+    return findBestSplitImpl(typename DataHelper::FeatureParallelHistogramTag {}, level, iStart, n, curImpurity, iFeatureBest, split,
+                             totalWeights);
+}
+
+template <typename algorithmFPType, typename BinIndexType, typename DataHelper, typename HyperparameterType, CpuType cpu>
+NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, HyperparameterType, cpu>::findBestSplitImpl(
+    FeatureParallelHistogramDisabled, size_t level, size_t iStart, size_t n, const typename DataHelper::ImpurityData & curImpurity,
+    IndexType & iBestFeature, typename DataHelper::TSplitData & split, intermSummFPType totalWeights)
+{
+    return findBestSplitSerial(level, iStart, n, curImpurity, iBestFeature, split, totalWeights);
 }
 
 //find best split and put it to featureIndexBuf
+// Regression histogram/best only: sampling and all fallbacks remain serial.
+template <typename algorithmFPType, typename BinIndexType, typename DataHelper, typename HyperparameterType, CpuType cpu>
+NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, HyperparameterType, cpu>::findBestSplitImpl(
+    FeatureParallelHistogramEnabled, size_t level, size_t iStart, size_t n, const typename DataHelper::ImpurityData & curImpurity,
+    IndexType & iBestFeature, typename DataHelper::TSplitData & bestSplit, intermSummFPType totalWeights)
+{
+    const size_t maxFeatures = nFeatures();
+    if (!_featureParallelAllowed || _memorySavingMode || _par.nTrees != 1 || _nFeaturesPerNode < 2 || _nFeaturesPerNode > maxFeatures)
+    {
+        return findBestSplitSerial(level, iStart, n, curImpurity, iBestFeature, bestSplit, totalWeights);
+    }
+
+    TArray<IndexType, cpu> candidateFeatures(_nFeaturesPerNode);
+    TArray<size_t, cpu> candidateDrawIndices(_nFeaturesPerNode);
+    TArray<int, cpu> candidateIndexed(_nFeaturesPerNode);
+    TArray<int, cpu> candidateUnordered(_nFeaturesPerNode);
+    if (!candidateFeatures.get() || !candidateDrawIndices.get() || !candidateIndexed.get() || !candidateUnordered.get())
+    {
+        return findBestSplitSerial(level, iStart, n, curImpurity, iBestFeature, bestSplit, totalWeights);
+    }
+
+    services::Status st;
+    const intermSummFPType qMax = 0.02;
+    size_t nVisitedFeature      = 0;
+    size_t nCandidates          = 0;
+    RNGsInst<IndexType, cpu> rng;
+    IndexType swapIdx;
+    IndexType * const aIdx = _aSample.get() + iStart;
+    for (size_t i = 0; i < maxFeatures && nVisitedFeature < _nFeaturesPerNode; ++i)
+    {
+        int errorcode = rng.uniform(1, &swapIdx, _helper.engineImpl->getState(), 0, maxFeatures - i);
+        if (errorcode)
+        {
+            st = services::Status(services::ErrorNullResult);
+        }
+
+        swapIdx += maxFeatures;
+        _aFeatureIdx[i] = _aFeatureIdx[swapIdx];
+        _aFeatureIdx[swapIdx] = _aFeatureIdx[2 * maxFeatures - 1 - i];
+        _aFeatureIdx[2 * maxFeatures - 1 - i] = _aFeatureIdx[i];
+
+        const IndexType iFeature = _aFeatureIdx[i];
+        const bool bUseIndexedFeatures =
+            static_cast<intermSummFPType>(n) > qMax * static_cast<intermSummFPType>(_helper.indexedFeatures().numIndices(iFeature));
+
+        if (!_maxLeafNodes && !_useConstFeatures)
+        {
+            if (_aConstFeatureIdx[maxFeatures + iFeature] > 0) continue;
+            if (!_helper.hasDiffFeatureValues(iFeature, aIdx, n))
+            {
+                _aConstFeatureIdx[maxFeatures + iFeature] = level + 1;
+                _aConstFeatureIdx[_nConstFeature]         = iFeature;
+                ++_nConstFeature;
+                continue;
+            }
+            ++nVisitedFeature;
+        }
+        else
+        {
+            ++nVisitedFeature;
+            if (!_helper.hasDiffFeatureValues(iFeature, aIdx, n)) continue;
+        }
+        candidateFeatures[nCandidates]    = iFeature;
+        candidateDrawIndices[nCandidates] = i;
+        candidateIndexed[nCandidates]     = bUseIndexedFeatures;
+        candidateUnordered[nCandidates]   = _featHelper.isUnordered(iFeature);
+        ++nCandidates;
+    }
+    if (!st.ok()) return { st, false };
+
+    typedef typename DataHelper::TSplitData SplitDataType;
+    const auto evaluateSampledSerial = [&]() -> NodeSplitResult {
+        IndexType * bestSplitIdx = featureIndexBuf(0) + iStart;
+        int64_t iBestSplit               = -1;
+        int64_t idxFeatureValueBestSplit = -1;
+        SplitDataType split {};
+
+        for (size_t iCandidate = 0; iCandidate < nCandidates; ++iCandidate)
+        {
+            const size_t i       = candidateDrawIndices[iCandidate];
+            const IndexType iFeature = candidateFeatures[iCandidate];
+            if (candidateIndexed[iCandidate])
+            {
+                split.featureUnordered = candidateUnordered[iCandidate];
+                const int idxFeatureValue =
+                    _helper.findSplitForFeatureSorted(featureBuf(0), iFeature, aIdx, n, _par.minObservationsInLeafNode, curImpurity, split,
+                                                      _minWeightLeaf, totalWeights, _binIndex + _data->getNumberOfRows() * iFeature);
+                if (idxFeatureValue < 0) continue;
+                iBestSplit               = i;
+                idxFeatureValueBestSplit = idxFeatureValue;
+                split.copyTo(bestSplit);
+            }
+            else
+            {
+                algorithmFPType * featBuf = featureBufFPType() + iStart;
+                featureValuesToBuf(iFeature, featBuf, aIdx, n);
+                if (featBuf[n - 1] - featBuf[0] <= _accuracy) continue;
+#ifdef DEBUG_CHECK_IMPURITY
+                _helper.checkImpurity(aIdx, n, curImpurity);
+#endif
+                split.featureUnordered = candidateUnordered[iCandidate];
+                if (!_helper.findSplitForFeature(featBuf, aIdx, n, _par.minObservationsInLeafNode, _accuracy, curImpurity, split, _minWeightLeaf,
+                                                 totalWeights))
+                    continue;
+                idxFeatureValueBestSplit = -1;
+                iBestSplit               = i;
+                split.copyTo(bestSplit);
+                DAAL_ASSERT(bestSplit.iStart < n);
+                DAAL_ASSERT(bestSplit.iStart + bestSplit.nLeft <= n);
+                if (i + 1 < _nFeaturesPerNode || split.featureUnordered) services::internal::tmemcpy<IndexType, cpu>(bestSplitIdx, aIdx, n);
+#ifdef DEBUG_CHECK_IMPURITY
+                _helper.checkImpurity(aIdx, bestSplit.nLeft, bestSplit.left);
+#endif
+            }
+        }
+
+        if (iBestSplit < 0) return { st, false };
+
+        iBestFeature    = _aFeatureIdx[iBestSplit];
+        bool bCopyToIdx = true;
+        if (idxFeatureValueBestSplit >= 0)
+        {
+            const bool noWeights = !_helper.providedWeights();
+            if (noWeights)
+            {
+                _helper.template finalizeBestSplit<true>(aIdx, _binIndex + _data->getNumberOfRows() * iBestFeature, n, iBestFeature,
+                                                         idxFeatureValueBestSplit, bestSplit, bestSplitIdx);
+            }
+            else
+            {
+                _helper.template finalizeBestSplit<false>(aIdx, _binIndex + _data->getNumberOfRows() * iBestFeature, n, iBestFeature,
+                                                          idxFeatureValueBestSplit, bestSplit, bestSplitIdx);
+            }
+        }
+        else if (bestSplit.featureUnordered)
+        {
+            if (bestSplit.iStart)
+            {
+                DAAL_ASSERT(bestSplit.iStart + bestSplit.nLeft <= n);
+                services::internal::tmemcpy<IndexType, cpu>(aIdx, bestSplitIdx + bestSplit.iStart, bestSplit.nLeft);
+                IndexType * splitIdx = bestSplitIdx + bestSplit.iStart + bestSplit.nLeft;
+                services::internal::tmemcpy<IndexType, cpu>(aIdx + bestSplit.nLeft, bestSplitIdx, bestSplit.iStart);
+                if (n > (bestSplit.iStart + bestSplit.nLeft))
+                    services::internal::tmemcpy<IndexType, cpu>(aIdx + bestSplit.nLeft + bestSplit.iStart, splitIdx,
+                                                                n - bestSplit.iStart - bestSplit.nLeft);
+                bCopyToIdx = false;
+            }
+        }
+        else
+            bCopyToIdx = (iBestSplit + 1 < _nFeaturesPerNode);
+        if (bCopyToIdx) services::internal::tmemcpy<IndexType, cpu>(aIdx, bestSplitIdx, n);
+        return { st, true };
+    };
+
+    if (nCandidates < 2) return evaluateSampledSerial();
+    size_t maxBins = 0;
+    for (size_t iCandidate = 0; iCandidate < nCandidates; ++iCandidate)
+    {
+        if (!candidateIndexed[iCandidate] || candidateUnordered[iCandidate]) return evaluateSampledSerial();
+        maxBins = services::internal::max<cpu, size_t>(maxBins, _helper.indexedFeatures().numIndices(candidateFeatures[iCandidate]));
+    }
+
+    const size_t nScratchSlots = services::internal::min<cpu, size_t>(threader_get_max_threads_number(), nCandidates);
+    const size_t scratchBudget = 64 * 1024 * 1024;
+    const size_t scratchBytesPerBin = 2 * sizeof(intermSummFPType) + sizeof(IndexType);
+    if (!maxBins || nScratchSlots < 2 || nScratchSlots > scratchBudget / scratchBytesPerBin / maxBins) return evaluateSampledSerial();
+
+    TArray<SplitDataType, cpu> candidateSplits(nCandidates);
+    TArray<int, cpu> candidateSplitBins(nCandidates);
+    TArray<intermSummFPType, cpu> candidateScores(nCandidates);
+    TArray<intermSummFPType, cpu> featureSums(nScratchSlots * maxBins);
+    TArray<IndexType, cpu> featureCounts(nScratchSlots * maxBins);
+    TArray<intermSummFPType, cpu> featureWeights(nScratchSlots * maxBins);
+    if (!candidateSplits.get() || !candidateSplitBins.get() || !candidateScores.get() || !featureSums.get() || !featureCounts.get()
+        || !featureWeights.get())
+        return evaluateSampledSerial();
+
+    daal::static_threader_for(nCandidates, [&](size_t iCandidate, size_t tid) {
+        DAAL_ASSERT(tid < nScratchSlots);
+        const IndexType iFeature = candidateFeatures[iCandidate];
+        candidateSplits[iCandidate].featureUnordered = false;
+        candidateSplitBins[iCandidate] = _helper.findSplitForFeatureSortedWithScratch(
+            featureSums.get() + tid * maxBins, featureCounts.get() + tid * maxBins, featureWeights.get() + tid * maxBins,
+            candidateScores.get() + iCandidate, iFeature, aIdx, n, _par.minObservationsInLeafNode, curImpurity, candidateSplits[iCandidate],
+            _minWeightLeaf, totalWeights, _binIndex + _data->getNumberOfRows() * iFeature);
+    });
+
+    int64_t iBestCandidate = -1;
+    intermSummFPType bestScore = -1;
+    for (size_t iCandidate = 0; iCandidate < nCandidates; ++iCandidate)
+    {
+        if (candidateSplitBins[iCandidate] >= 0 && candidateScores[iCandidate] > bestScore)
+        {
+            iBestCandidate = static_cast<int64_t>(iCandidate);
+            bestScore      = candidateScores[iCandidate];
+        }
+    }
+    if (iBestCandidate < 0) return { st, false };
+
+    const size_t iBest = static_cast<size_t>(iBestCandidate);
+    iBestFeature       = candidateFeatures[iBest];
+    candidateSplits[iBest].copyTo(bestSplit);
+    IndexType * bestSplitIdx = featureIndexBuf(0) + iStart;
+    if (!_helper.providedWeights())
+    {
+        _helper.template finalizeBestSplit<true>(aIdx, _binIndex + _data->getNumberOfRows() * iBestFeature, n, iBestFeature,
+                                                 candidateSplitBins[iBest], bestSplit, bestSplitIdx);
+    }
+    else
+    {
+        _helper.template finalizeBestSplit<false>(aIdx, _binIndex + _data->getNumberOfRows() * iBestFeature, n, iBestFeature,
+                                                  candidateSplitBins[iBest], bestSplit, bestSplitIdx);
+    }
+    services::internal::tmemcpy<IndexType, cpu>(aIdx, bestSplitIdx, n);
+    return { st, true };
+}
+
 template <typename algorithmFPType, typename BinIndexType, typename DataHelper, typename HyperparameterType, CpuType cpu>
 NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, HyperparameterType, cpu>::findBestSplitSerial(
     size_t level, size_t iStart, size_t n, const typename DataHelper::ImpurityData & curImpurity, IndexType & iBestFeature,

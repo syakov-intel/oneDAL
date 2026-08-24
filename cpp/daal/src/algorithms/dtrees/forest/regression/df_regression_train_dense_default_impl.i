@@ -665,12 +665,25 @@ void OrderedRespHelperBest<algorithmFPType, cpu>::checkImpurityInternal(const In
 // It understands them through inheritance from OrderedRespHelperBest, and is
 // then has different versions in OrderedRespHelperRandom.
 //////////////////////////////////////////////////////////////////////////////////////////
+template <typename crtp>
+struct FeatureParallelHistogramTagSelector
+{
+    typedef FeatureParallelHistogramDisabled Type;
+};
+
+template <typename algorithmFPType, CpuType cpu>
+struct FeatureParallelHistogramTagSelector<OrderedRespHelperBest<algorithmFPType, cpu> >
+{
+    typedef FeatureParallelHistogramEnabled Type;
+};
+
 template <typename algorithmFPType, CpuType cpu, typename crtp>
 class RespHelperBase : public OrderedRespHelperBest<algorithmFPType, cpu>
 {
 public:
     using TResponse        = typename OrderedRespHelperBest<algorithmFPType, cpu>::TResponse;
     using intermSummFPType = typename OrderedRespHelperBest<algorithmFPType, cpu>::intermSummFPType;
+    typedef typename FeatureParallelHistogramTagSelector<crtp>::Type FeatureParallelHistogramTag;
     typedef dtrees::internal::TreeImpRegression<> TreeType;
     typedef typename TreeType::NodeType NodeType;
     using ImpurityData = typename OrderedRespHelperBest<algorithmFPType, cpu>::ImpurityData;

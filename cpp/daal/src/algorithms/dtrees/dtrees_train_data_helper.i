@@ -52,6 +52,12 @@ namespace training
 namespace internal
 {
 //////////////////////////////////////////////////////////////////////////////////////////
+struct FeatureParallelHistogramDisabled
+{};
+
+struct FeatureParallelHistogramEnabled
+{};
+
 // Service functions, compare real values with tolerance
 //////////////////////////////////////////////////////////////////////////////////////////
 template <typename algorithmFPType, CpuType cpu>
@@ -157,6 +163,8 @@ class DataHelperBase
 {
 public:
     DataHelperBase(const dtrees::internal::IndexedFeatures * indexedFeatures) : _indexedFeatures(indexedFeatures) {}
+    typedef FeatureParallelHistogramDisabled FeatureParallelHistogramTag;
+
     const NumericTable * data() const { return _data; }
     const dtrees::internal::IndexedFeatures & indexedFeatures() const
     {
