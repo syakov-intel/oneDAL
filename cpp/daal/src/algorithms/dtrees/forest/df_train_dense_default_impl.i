@@ -1370,6 +1370,57 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
     const size_t scratchBytesPerBin = 2 * sizeof(intermSummFPType) + sizeof(IndexType);
     if (!maxBins || nScratchSlots < 2 || nScratchSlots > scratchBudget / scratchBytesPerBin / maxBins) return evaluateSampledSerial();
 
+#ifdef ONEDAL_DF_RF_PRIVATE_HISTOGRAM_019
+    {
+    // Experimental exact route: construct independent histograms in parallel,
+    // then retain the legacy serial incumbent transition and finalization.
+    if (_helper.providedWeights()) return evaluateSampledSerial();
+    const size_t privateBytesPerCandidate = maxBins * scratchBytesPerBin + sizeof(intermSummFPType);
+    if (!privateBytesPerCandidate || nCandidates > scratchBudget / privateBytesPerCandidate) return evaluateSampledSerial();
+    TArray<intermSummFPType, cpu> candidateSums(nCandidates * maxBins);
+    TArray<IndexType, cpu> candidateCounts(nCandidates * maxBins);
+    TArray<intermSummFPType, cpu> candidateWeights(nCandidates * maxBins);
+    TArray<intermSummFPType, cpu> candidateTotals(nCandidates);
+    if (!candidateSums.get() || !candidateCounts.get() || !candidateWeights.get() || !candidateTotals.get())
+        return evaluateSampledSerial();
+    const size_t candidatesPerTeam = nCandidates / nScratchSlots + !!(nCandidates % nScratchSlots);
+    daal::threader_for(static_cast<int>(nScratchSlots), 0, [&](int featureTeam) {
+        const size_t begin = static_cast<size_t>(featureTeam) * candidatesPerTeam;
+        const size_t end   = services::internal::min<cpu, size_t>(nCandidates, begin + candidatesPerTeam);
+        for (size_t iCandidate = begin; iCandidate < end; ++iCandidate)
+        {
+            _helper.buildHistForFeatureSortedPrivate(
+                candidateSums.get() + iCandidate * maxBins, candidateCounts.get() + iCandidate * maxBins,
+                candidateWeights.get() + iCandidate * maxBins, candidateTotals[iCandidate], candidateFeatures[iCandidate], aIdx, n,
+                _binIndex + _data->getNumberOfRows() * candidateFeatures[iCandidate]);
+        }
+    });
+    IndexType * bestSplitIdx = featureIndexBuf(0) + iStart;
+    int64_t iBestSplit       = -1;
+    int64_t bestSplitBin     = -1;
+    SplitDataType split {};
+    for (size_t iCandidate = 0; iCandidate < nCandidates; ++iCandidate)
+    {
+        split.featureUnordered = false;
+        const int splitBin = _helper.evaluateHistForFeatureSortedPrivate(
+            candidateSums.get() + iCandidate * maxBins, candidateCounts.get() + iCandidate * maxBins,
+            candidateWeights.get() + iCandidate * maxBins, candidateTotals[iCandidate], candidateFeatures[iCandidate], n,
+            _par.minObservationsInLeafNode, curImpurity, split, _minWeightLeaf, totalWeights);
+        if (splitBin < 0) continue;
+        iBestSplit   = static_cast<int64_t>(candidateDrawIndices[iCandidate]);
+        bestSplitBin = splitBin;
+        split.copyTo(bestSplit);
+    }
+    if (iBestSplit < 0) return { st, false };
+    iBestFeature = _aFeatureIdx[static_cast<size_t>(iBestSplit)];
+    _helper.template finalizeBestSplit<true>(aIdx, _binIndex + _data->getNumberOfRows() * iBestFeature, n, iBestFeature, bestSplitBin,
+                                             bestSplit, bestSplitIdx);
+    if (static_cast<size_t>(iBestSplit) + 1 < _nFeaturesPerNode)
+        services::internal::tmemcpy<IndexType, cpu>(aIdx, bestSplitIdx, n);
+    return { st, true };
+    }
+#endif
+
     TArray<SplitDataType, cpu> candidateSplits(nCandidates);
     TArray<int, cpu> candidateSplitBins(nCandidates);
     TArray<intermSummFPType, cpu> candidateScores(nCandidates);

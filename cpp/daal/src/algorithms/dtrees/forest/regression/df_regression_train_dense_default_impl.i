@@ -720,6 +720,14 @@ public:
                                              size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
                                              const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights,
                                              const BinIndexType * binIndex) const;
+    template <typename BinIndexType>
+    void buildHistForFeatureSortedPrivate(intermSummFPType * featureBuf, IndexType * nFeatIdx, intermSummFPType * featWeights,
+                                          intermSummFPType & sumTotal, IndexType iFeature, const IndexType * aIdx, size_t n,
+                                          const BinIndexType * binIndex) const;
+    int evaluateHistForFeatureSortedPrivate(const intermSummFPType * featureBuf, const IndexType * nFeatIdx,
+                                            const intermSummFPType * featWeights, intermSummFPType sumTotal, IndexType iFeature, size_t n,
+                                            size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
+                                            const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights) const;
 
     template <typename BinIndexType>
     void computeHistWithWeights(intermSummFPType * buf, IndexType iFeature, const IndexType * aIdx, const BinIndexType * binIndex, size_t n,
@@ -1102,6 +1110,45 @@ int RespHelperBase<algorithmFPType, cpu, crtp>::findSplitForFeatureSortedWithScr
                static_cast<const crtp *>(this)->template findBestSplitByHistWithScratch<false, false>(
                    nDiffFeatMax, sumTotal, featureBuf, nFeatIdx, featWeights, n, nMinSplitPart, curImpurity, split, minWeightLeaf,
                    totalWeights, iFeature, bestImpDecreasePartOut);
+}
+
+template <typename algorithmFPType, CpuType cpu, typename crtp>
+template <typename BinIndexType>
+void RespHelperBase<algorithmFPType, cpu, crtp>::buildHistForFeatureSortedPrivate(
+    intermSummFPType * featureBuf, IndexType * nFeatIdx, intermSummFPType * featWeights, intermSummFPType & sumTotal, IndexType iFeature,
+    const IndexType * aIdx, size_t n, const BinIndexType * binIndex) const
+{
+    const size_t nDiffFeatMax = this->indexedFeatures().numIndices(iFeature);
+    for (size_t i = 0; i < nDiffFeatMax; ++i)
+    {
+        featureBuf[i] = 0;
+        nFeatIdx[i]   = 0;
+    }
+    if (!this->_weights)
+    {
+        computeHistWithoutWeights(featureBuf, iFeature, aIdx, binIndex, n, sumTotal, nFeatIdx);
+        return;
+    }
+    for (size_t i = 0; i < nDiffFeatMax; ++i) featWeights[i] = 0;
+    computeHistWithWeights(featureBuf, iFeature, aIdx, binIndex, n, sumTotal, nFeatIdx, featWeights);
+}
+
+template <typename algorithmFPType, CpuType cpu, typename crtp>
+int RespHelperBase<algorithmFPType, cpu, crtp>::evaluateHistForFeatureSortedPrivate(
+    const intermSummFPType * featureBuf, const IndexType * nFeatIdx, const intermSummFPType * featWeights, intermSummFPType sumTotal,
+    IndexType iFeature, size_t n, size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
+    const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights) const
+{
+    const size_t nDiffFeatMax = this->indexedFeatures().numIndices(iFeature);
+    if (!this->_weights)
+    {
+        return static_cast<const crtp *>(this)->template findBestSplitByHistWithScratch<true, false>(
+            nDiffFeatMax, sumTotal, const_cast<intermSummFPType *>(featureBuf), nFeatIdx, featWeights, n, nMinSplitPart, curImpurity, split,
+            minWeightLeaf, totalWeights, iFeature, nullptr);
+    }
+    return static_cast<const crtp *>(this)->template findBestSplitByHistWithScratch<false, false>(
+        nDiffFeatMax, sumTotal, const_cast<intermSummFPType *>(featureBuf), nFeatIdx, featWeights, n, nMinSplitPart, curImpurity, split,
+        minWeightLeaf, totalWeights, iFeature, nullptr);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
