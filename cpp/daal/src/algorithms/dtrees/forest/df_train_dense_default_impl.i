@@ -25,6 +25,20 @@
 #ifndef __DF_TRAIN_DENSE_DEFAULT_IMPL_I__
 #define __DF_TRAIN_DENSE_DEFAULT_IMPL_I__
 
+#if defined(__linux__)
+    #define TBB_PREVIEW_LOCAL_OBSERVER 1
+
+    #include <cstdio>
+    #include <cstdlib>
+    #include <cstring>
+    #include <sched.h>
+    #include <sys/syscall.h>
+    #include <tbb/enumerable_thread_specific.h>
+    #include <tbb/task_arena.h>
+    #include <tbb/task_scheduler_observer.h>
+    #include <unistd.h>
+    #include <vector>
+#endif
 #include "src/algorithms/dtrees/dtrees_train_data_helper.i"
 #include "src/threading/threading.h"
 #include "src/algorithms/dtrees/dtrees_model_impl.h"
@@ -49,6 +63,204 @@ namespace training
 {
 namespace internal
 {
+#if defined(__linux__)
+struct LocalWorkerArenaPlan
+{
+    LocalWorkerArenaPlan() : enabled(false), maxConcurrency(0) {}
+
+    bool enabled;
+    int maxConcurrency;
+    std::vector<int> cpus;
+};
+
+inline bool parseCpuList(const char * value, cpu_set_t & mask)
+{
+    CPU_ZERO(&mask);
+    if (!value) return false;
+
+    const char * current = value;
+    bool hasCpu          = false;
+    while (*current)
+    {
+        while (*current == ',' || *current == ' ' || *current == '\n' || *current == '\t')
+            ++current;
+        if (!*current) break;
+
+        char * end       = nullptr;
+        const long first = std::strtol(current, &end, 10);
+        if (end == current || first < 0 || first >= CPU_SETSIZE) return false;
+
+        long last = first;
+        current   = end;
+        if (*current == '-')
+        {
+            last = std::strtol(current + 1, &end, 10);
+            if (end == current + 1 || last < first || last >= CPU_SETSIZE) return false;
+            current = end;
+        }
+
+        for (long cpu = first; cpu <= last; ++cpu)
+        {
+            CPU_SET(static_cast<int>(cpu), &mask);
+            hasCpu = true;
+        }
+    }
+    return hasCpu;
+}
+
+inline bool readCpuList(const char * path, cpu_set_t & mask)
+{
+    FILE * file = std::fopen(path, "r");
+    if (!file) return false;
+
+    char value[4096];
+    const bool read = std::fgets(value, sizeof(value), file) != nullptr;
+    std::fclose(file);
+    return read && parseCpuList(value, mask);
+}
+
+inline bool isVisiblePhysicalCoreLead(int cpu, const cpu_set_t & visibleMask)
+{
+    char path[128];
+    std::snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%d/topology/thread_siblings_list", cpu);
+
+    cpu_set_t siblings;
+    if (!readCpuList(path, siblings)) return false;
+
+    for (int sibling = 0; sibling < CPU_SETSIZE; ++sibling)
+    {
+        if (CPU_ISSET(sibling, &siblings) && CPU_ISSET(sibling, &visibleMask)) return sibling == cpu;
+    }
+    return false;
+}
+
+inline bool localWorkerArenaEnabled()
+{
+    const char * value = std::getenv("ONEDAL_RF_EXPERIMENT_LOCAL_WORKER_ARENA");
+    return value && std::strcmp(value, "1") == 0;
+}
+
+template <CpuType cpu, typename HyperparameterType>
+LocalWorkerArenaPlan makeLocalWorkerArenaPlan(const NumericTable * x, const Parameter & par,
+                                               const dtrees::internal::IndexedFeatures * indexedFeatures,
+                                               const HyperparameterType *)
+{
+    LocalWorkerArenaPlan plan;
+    if (!localWorkerArenaEnabled() || !indexedFeatures || par.nTrees != 1 || par.featuresPerNode < 2 || x->getNumberOfRows() < 4096)
+        return plan;
+    if (sysconf(_SC_NPROCESSORS_CONF) > CPU_SETSIZE) return plan;
+
+    unsigned currentCpu  = 0;
+    unsigned currentNode = 0;
+    if (syscall(SYS_getcpu, &currentCpu, &currentNode, nullptr) != 0) return plan;
+
+    cpu_set_t visibleMask;
+    if (sched_getaffinity(0, sizeof(visibleMask), &visibleMask) != 0) return plan;
+
+    char nodePath[128];
+    std::snprintf(nodePath, sizeof(nodePath), "/sys/devices/system/node/node%u/cpulist", currentNode);
+
+    cpu_set_t nodeMask;
+    if (!readCpuList(nodePath, nodeMask) || !CPU_ISSET(static_cast<int>(currentCpu), &nodeMask)) return plan;
+
+    for (int cpuIndex = 0; cpuIndex < CPU_SETSIZE; ++cpuIndex)
+    {
+        if (CPU_ISSET(cpuIndex, &visibleMask) && !CPU_ISSET(cpuIndex, &nodeMask)) return plan;
+    }
+
+    for (int cpuIndex = 0; cpuIndex < CPU_SETSIZE; ++cpuIndex)
+    {
+        if (CPU_ISSET(cpuIndex, &nodeMask) && CPU_ISSET(cpuIndex, &visibleMask)
+            && isVisiblePhysicalCoreLead(cpuIndex, visibleMask))
+        {
+            plan.cpus.push_back(cpuIndex);
+        }
+    }
+
+    const size_t featureConcurrency = services::internal::min<cpu, size_t>(
+        par.featuresPerNode, static_cast<size_t>(threader_get_max_threads_number()));
+    const size_t localConcurrency =
+        services::internal::min<cpu, size_t>(featureConcurrency, static_cast<size_t>(plan.cpus.size()));
+    if (localConcurrency < 2) return LocalWorkerArenaPlan();
+
+    plan.enabled        = true;
+    plan.maxConcurrency = static_cast<int>(localConcurrency);
+    return plan;
+}
+
+class LocalWorkerAffinityObserver : public tbb::task_scheduler_observer
+{
+public:
+    LocalWorkerAffinityObserver(tbb::task_arena & arena, const std::vector<int> & cpus)
+            : tbb::task_scheduler_observer(arena), _cpus(cpus) {}
+
+    void on_scheduler_entry(bool worker) override
+    {
+        if (!worker || _cpus.empty()) return;
+
+        WorkerState & state = _states.local();
+        if (state.pinned || sched_getaffinity(0, sizeof(state.original), &state.original) != 0) return;
+
+        const int slot = tbb::this_task_arena::current_thread_index();
+        if (slot < 0) return;
+
+        cpu_set_t target;
+        CPU_ZERO(&target);
+        CPU_SET(_cpus[static_cast<size_t>(slot) % _cpus.size()], &target);
+        if (sched_setaffinity(0, sizeof(target), &target) == 0) state.pinned = true;
+    }
+
+    void on_scheduler_exit(bool worker) override
+    {
+        if (!worker) return;
+
+        WorkerState & state = _states.local();
+        if (state.pinned)
+        {
+            sched_setaffinity(0, sizeof(state.original), &state.original);
+            state.pinned = false;
+        }
+    }
+
+private:
+    struct WorkerState
+    {
+        WorkerState() : pinned(false) { CPU_ZERO(&original); }
+
+        cpu_set_t original;
+        bool pinned;
+    };
+
+    std::vector<int> _cpus;
+    tbb::enumerable_thread_specific<WorkerState> _states;
+};
+
+class ScopedLocalWorkerArena
+{
+public:
+    explicit ScopedLocalWorkerArena(const LocalWorkerArenaPlan & plan)
+            : _arena(plan.maxConcurrency), _observer(_arena, plan.cpus)
+    {
+        _arena.initialize();
+        _observer.observe(true);
+    }
+
+    ~ScopedLocalWorkerArena()
+    {
+        _observer.observe(false);
+    }
+
+    template <typename F>
+    void execute(const F & f)
+    {
+        _arena.execute(f);
+    }
+
+private:
+    tbb::task_arena _arena;
+    LocalWorkerAffinityObserver _observer;
+};
+#endif
 // Rescale weights to max == 1: the fit should depend only on relative weights, but
 // the weighted-variance / impurity-decrease math is sensitive to absolute magnitude.
 template <typename algorithmFPType, CpuType cpu>
@@ -480,21 +692,36 @@ services::Status computeImpl(const NumericTable * x, const NumericTable * y, con
     services::internal::TArray<size_t, cpu> numElems(par.nTrees);
 
     daal::SafeStatus safeStat;
-    daal::threader_for(par.nTrees, par.nTrees, [&](size_t i) {
-        if (!safeStat.ok()) return;
-        TaskType * task = tlsTask.local();
-        DAAL_CHECK_MALLOC_THR(task);
-        dtrees::internal::Tree * pTree = nullptr;
-        numElems[i]                    = 0;
-        auto engineImpl                = dynamic_cast<engines::internal::BatchBaseImpl *>(engines[i].get());
-        DAAL_CHECK_THR(engineImpl, ErrorEngineNotSupported);
-        services::Status s = task->run(engineImpl, pTree, numElems[i]);
-        DAAL_CHECK_STATUS_THR(s);
-        if (pTree)
-        {
-            md.add((typename ModelType::TreeType &)*pTree, nClasses, i);
-        }
-    });
+    const auto trainTrees = [&]() {
+        daal::threader_for(par.nTrees, par.nTrees, [&](size_t i) {
+            if (!safeStat.ok()) return;
+            TaskType * task = tlsTask.local();
+            DAAL_CHECK_MALLOC_THR(task);
+            dtrees::internal::Tree * pTree = nullptr;
+            numElems[i]                    = 0;
+            auto engineImpl                = dynamic_cast<engines::internal::BatchBaseImpl *>(engines[i].get());
+            DAAL_CHECK_THR(engineImpl, ErrorEngineNotSupported);
+            services::Status s = task->run(engineImpl, pTree, numElems[i]);
+            DAAL_CHECK_STATUS_THR(s);
+            if (pTree)
+            {
+                md.add((typename ModelType::TreeType &)*pTree, nClasses, i);
+            }
+        });
+    };
+#if defined(__linux__)
+    const LocalWorkerArenaPlan localWorkerArenaPlan =
+        makeLocalWorkerArenaPlan<cpu>(x, par, indexedFeatures, hyperparameter);
+    if (localWorkerArenaPlan.enabled)
+    {
+        ScopedLocalWorkerArena arena(localWorkerArenaPlan);
+        arena.execute(trainTrees);
+    }
+    else
+#endif
+    {
+        trainTrees();
+    }
     s = safeStat.detach();
     tlsCtx.reduce([&](Ctx * ctx) -> void {
         if (ctx && bThreaded)
