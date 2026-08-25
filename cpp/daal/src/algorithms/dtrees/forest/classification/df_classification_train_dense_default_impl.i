@@ -1697,8 +1697,9 @@ public:
     TrainBatchTask(const NumericTable * x, const NumericTable * y, const NumericTable * w, const decision_forest::training::Parameter & par,
                    const dtrees::internal::FeatureTypes & featTypes, const dtrees::internal::IndexedFeatures * indexedFeatures,
                    const BinIndexType * binIndex, typename super::ThreadCtxType & ctx, size_t dummy,
+                   const FitFeatureBudget * fitFeatureBudget,
                    const HyperparameterType * hyperparameter = nullptr)
-        : super(x, y, w, par, featTypes, indexedFeatures, binIndex, ctx, dummy, hyperparameter)
+        : super(x, y, w, par, featTypes, indexedFeatures, binIndex, ctx, dummy, fitFeatureBudget, hyperparameter)
     {
         if (!this->_nFeaturesPerNode)
         {

@@ -421,6 +421,28 @@ services::Status copyBinIndex(const size_t nRows, const size_t nCols, const Inde
     return services::Status();
 }
 
+class FitFeatureBudget
+{
+public:
+    FitFeatureBudget(size_t nTrees, size_t maxThreads)
+        : _concurrentTrees((nTrees < maxThreads ? nTrees : maxThreads) ? (nTrees < maxThreads ? nTrees : maxThreads) : 1),
+          _featureTeamsPerTree(maxThreads / _concurrentTrees),
+          _scratchBytesPerTree(64 * 1024 * 1024 / _concurrentTrees)
+    {}
+
+    size_t getMaxFeatureTeams(size_t candidates) const
+    {
+        return candidates < _featureTeamsPerTree ? candidates : _featureTeamsPerTree;
+    }
+
+    size_t getScratchBytes() const { return _scratchBytesPerTree; }
+
+private:
+    const size_t _concurrentTrees;
+    const size_t _featureTeamsPerTree;
+    const size_t _scratchBytesPerTree;
+};
+
 template <typename algorithmFPType, typename BinIndexType, CpuType cpu, typename ModelType, typename TaskType, typename HyperparameterType>
 services::Status computeImpl(const NumericTable * x, const NumericTable * y, const NumericTable * w, ModelType & md, ResultData & res,
                              const Parameter & par, size_t nClasses, const dtrees::internal::FeatureTypes & featTypes,
@@ -459,10 +481,12 @@ services::Status computeImpl(const NumericTable * x, const NumericTable * y, con
         //in case of single thread no need to allocate
         return (bThreaded ? createTlsContext<algorithmFPType, cpu, Ctx>(x, par, nClasses) : &mainCtx);
     });
+    const FitFeatureBudget fitFeatureBudget(par.nTrees, threader_get_max_threads_number());
     daal::tls<TaskType *> tlsTask([&]() -> TaskType * {
         //in case of single thread no need to allocate
         Ctx * ctx = tlsCtx.local();
-        return ctx ? new TaskType(x, y, w, par, featTypes, indexedFeatures, binIndex, *ctx, nClasses, hyperparameter) : nullptr;
+        return ctx ? new TaskType(x, y, w, par, featTypes, indexedFeatures, binIndex, *ctx, nClasses, &fitFeatureBudget, hyperparameter) :
+                     nullptr;
     });
 
     engines::internal::ParallelizationTechnique technique = engines::internal::family;
@@ -564,11 +588,13 @@ protected:
     typedef dtrees::internal::TVector<IndexType, cpu> IndexTypeArray;
     TrainBatchTaskBase(const NumericTable * x, const NumericTable * y, const NumericTable * w, const Parameter & par,
                        const dtrees::internal::FeatureTypes & featTypes, const dtrees::internal::IndexedFeatures * indexedFeatures,
-                       const BinIndexType * binIndex, ThreadCtxType & threadCtx, size_t nClasses, const HyperparameterType * hyperparameter = nullptr)
+                       const BinIndexType * binIndex, ThreadCtxType & threadCtx, size_t nClasses, const FitFeatureBudget * fitFeatureBudget,
+                       const HyperparameterType * hyperparameter = nullptr)
         : _data(x),
           _resp(y),
           _weights(w),
           _par(par),
+          _fitFeatureBudget(fitFeatureBudget),
           _nClasses(nClasses),
           _nSamples(par.observationsPerTreeFraction * x->getNumberOfRows()),
           _nFeaturesPerNode(par.featuresPerNode),
@@ -711,6 +737,7 @@ protected:
     const NumericTable * _resp;
     const NumericTable * _weights;
     const Parameter & _par;
+    const FitFeatureBudget * _fitFeatureBudget;
     const size_t _nSamples;
     const size_t _nFeaturesPerNode;
     const size_t _nFeatureBufs;   //number of buffers to get feature values (to process features independently in parallel)
@@ -1182,7 +1209,7 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
     IndexType & iBestFeature, typename DataHelper::TSplitData & bestSplit, intermSummFPType totalWeights)
 {
     const size_t maxFeatures = nFeatures();
-    if (!_featureParallelAllowed || _memorySavingMode || _par.nTrees != 1 || n < 4096 || _nFeaturesPerNode < 2 ||
+    if (!_featureParallelAllowed || _memorySavingMode || !_fitFeatureBudget || n < 4096 || _nFeaturesPerNode < 2 ||
         _nFeaturesPerNode > maxFeatures)
     {
         return findBestSplitSerial(level, iStart, n, curImpurity, iBestFeature, bestSplit, totalWeights);
@@ -1338,8 +1365,8 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
         maxBins = services::internal::max<cpu, size_t>(maxBins, _helper.indexedFeatures().numIndices(candidateFeatures[iCandidate]));
     }
 
-    const size_t nScratchSlots = services::internal::min<cpu, size_t>(threader_get_max_threads_number(), nCandidates);
-    const size_t scratchBudget = 64 * 1024 * 1024;
+    const size_t nScratchSlots = _fitFeatureBudget->getMaxFeatureTeams(nCandidates);
+    const size_t scratchBudget = _fitFeatureBudget->getScratchBytes();
     const size_t scratchBytesPerBin = 2 * sizeof(intermSummFPType) + sizeof(IndexType);
     if (!maxBins || nScratchSlots < 2 || nScratchSlots > scratchBudget / scratchBytesPerBin / maxBins) return evaluateSampledSerial();
 
