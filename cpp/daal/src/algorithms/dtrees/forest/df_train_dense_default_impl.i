@@ -1415,8 +1415,7 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
     iBestFeature = _aFeatureIdx[static_cast<size_t>(iBestSplit)];
     _helper.template finalizeBestSplit<true>(aIdx, _binIndex + _data->getNumberOfRows() * iBestFeature, n, iBestFeature, bestSplitBin,
                                              bestSplit, bestSplitIdx);
-    if (static_cast<size_t>(iBestSplit) + 1 < _nFeaturesPerNode)
-        services::internal::tmemcpy<IndexType, cpu>(aIdx, bestSplitIdx, n);
+    services::internal::tmemcpy<IndexType, cpu>(aIdx, bestSplitIdx, n);
     return { st, true };
     }
 #endif
