@@ -1353,14 +1353,21 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
         || !featureWeights.get())
         return evaluateSampledSerial();
 
-    daal::static_threader_for(nCandidates, [&](size_t iCandidate, size_t tid) {
+    const size_t candidatesPerTeam = nCandidates / nScratchSlots + !!(nCandidates % nScratchSlots);
+    daal::threader_for(static_cast<int>(nScratchSlots), 0, [&](int featureTeam) {
+        const size_t tid   = static_cast<size_t>(featureTeam);
+        const size_t begin = tid * candidatesPerTeam;
+        const size_t end   = services::internal::min<cpu, size_t>(nCandidates, begin + candidatesPerTeam);
         DAAL_ASSERT(tid < nScratchSlots);
-        const IndexType iFeature = candidateFeatures[iCandidate];
-        candidateSplits[iCandidate].featureUnordered = false;
-        candidateSplitBins[iCandidate] = _helper.findSplitForFeatureSortedWithScratch(
-            featureSums.get() + tid * maxBins, featureCounts.get() + tid * maxBins, featureWeights.get() + tid * maxBins,
-            candidateScores.get() + iCandidate, iFeature, aIdx, n, _par.minObservationsInLeafNode, curImpurity, candidateSplits[iCandidate],
-            _minWeightLeaf, totalWeights, _binIndex + _data->getNumberOfRows() * iFeature);
+        for (size_t iCandidate = begin; iCandidate < end; ++iCandidate)
+        {
+            const IndexType iFeature = candidateFeatures[iCandidate];
+            candidateSplits[iCandidate].featureUnordered = false;
+            candidateSplitBins[iCandidate] = _helper.findSplitForFeatureSortedWithScratch(
+                featureSums.get() + tid * maxBins, featureCounts.get() + tid * maxBins, featureWeights.get() + tid * maxBins,
+                candidateScores.get() + iCandidate, iFeature, aIdx, n, _par.minObservationsInLeafNode, curImpurity,
+                candidateSplits[iCandidate], _minWeightLeaf, totalWeights, _binIndex + _data->getNumberOfRows() * iFeature);
+        }
     });
 
     int64_t iBestCandidate = -1;
