@@ -1209,8 +1209,10 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
     IndexType & iBestFeature, typename DataHelper::TSplitData & bestSplit, intermSummFPType totalWeights)
 {
     const size_t maxFeatures = nFeatures();
+    // Feature-team startup is not recovered by explicitly shallow trees.
+    constexpr size_t kMinFeatureParallelMaxTreeDepth = 8;
     if (!_featureParallelAllowed || _memorySavingMode || !_fitFeatureBudget || n < 4096 || _nFeaturesPerNode < 2 ||
-        _nFeaturesPerNode > maxFeatures)
+        _nFeaturesPerNode > maxFeatures || (_par.maxTreeDepth > 0 && _par.maxTreeDepth < kMinFeatureParallelMaxTreeDepth))
     {
         return findBestSplitSerial(level, iStart, n, curImpurity, iBestFeature, bestSplit, totalWeights);
     }
