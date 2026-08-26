@@ -1365,16 +1365,15 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
         maxBins = services::internal::max<cpu, size_t>(maxBins, _helper.indexedFeatures().numIndices(candidateFeatures[iCandidate]));
     }
 
+    // Each lane owns its histogram. The selected split is still materialized
+    // by the serial incumbent transition and canonical finalization below.
+    if (_par.nTrees != 1 || _helper.providedWeights()) return evaluateSampledSerial();
+
     const size_t nScratchSlots = _fitFeatureBudget->getMaxFeatureTeams(nCandidates);
     const size_t scratchBudget = _fitFeatureBudget->getScratchBytes();
     const size_t scratchBytesPerBin = 2 * sizeof(intermSummFPType) + sizeof(IndexType);
     if (!maxBins || nScratchSlots < 2 || nScratchSlots > scratchBudget / scratchBytesPerBin / maxBins) return evaluateSampledSerial();
 
-#ifdef ONEDAL_DF_RF_PRIVATE_HISTOGRAM_019
-    {
-    // Experimental exact route: construct independent histograms in parallel,
-    // then retain the legacy serial incumbent transition and finalization.
-    if (_helper.providedWeights()) return evaluateSampledSerial();
     const size_t privateBytesPerCandidate = maxBins * scratchBytesPerBin + sizeof(intermSummFPType);
     if (!privateBytesPerCandidate || nCandidates > scratchBudget / privateBytesPerCandidate) return evaluateSampledSerial();
     TArray<intermSummFPType, cpu> candidateSums(nCandidates * maxBins);
@@ -1389,7 +1388,7 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
         const size_t end   = services::internal::min<cpu, size_t>(nCandidates, begin + candidatesPerTeam);
         for (size_t iCandidate = begin; iCandidate < end; ++iCandidate)
         {
-            _helper.buildHistForFeatureSortedPrivate(
+            _helper.buildOrderedHistogram(
                 candidateSums.get() + iCandidate * maxBins, candidateCounts.get() + iCandidate * maxBins,
                 candidateWeights.get() + iCandidate * maxBins, candidateTotals[iCandidate], candidateFeatures[iCandidate], aIdx, n,
                 _binIndex + _data->getNumberOfRows() * candidateFeatures[iCandidate]);
@@ -1402,7 +1401,7 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
     for (size_t iCandidate = 0; iCandidate < nCandidates; ++iCandidate)
     {
         split.featureUnordered = false;
-        const int splitBin = _helper.evaluateHistForFeatureSortedPrivate(
+        const int splitBin = _helper.evaluateOrderedHistogram(
             candidateSums.get() + iCandidate * maxBins, candidateCounts.get() + iCandidate * maxBins,
             candidateWeights.get() + iCandidate * maxBins, candidateTotals[iCandidate], candidateFeatures[iCandidate], n,
             _par.minObservationsInLeafNode, curImpurity, split, _minWeightLeaf, totalWeights);
@@ -1415,68 +1414,6 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
     iBestFeature = _aFeatureIdx[static_cast<size_t>(iBestSplit)];
     _helper.template finalizeBestSplit<true>(aIdx, _binIndex + _data->getNumberOfRows() * iBestFeature, n, iBestFeature, bestSplitBin,
                                              bestSplit, bestSplitIdx);
-    services::internal::tmemcpy<IndexType, cpu>(aIdx, bestSplitIdx, n);
-    return { st, true };
-    }
-#endif
-
-    TArray<SplitDataType, cpu> candidateSplits(nCandidates);
-    TArray<int, cpu> candidateSplitBins(nCandidates);
-    TArray<intermSummFPType, cpu> candidateScores(nCandidates);
-    TArray<intermSummFPType, cpu> featureSums(nScratchSlots * maxBins);
-    TArray<IndexType, cpu> featureCounts(nScratchSlots * maxBins);
-    TArray<intermSummFPType, cpu> featureWeights(nScratchSlots * maxBins);
-    if (!candidateSplits.get() || !candidateSplitBins.get() || !candidateScores.get() || !featureSums.get() || !featureCounts.get()
-        || !featureWeights.get())
-        return evaluateSampledSerial();
-
-    const size_t candidatesPerTeam = nCandidates / nScratchSlots + !!(nCandidates % nScratchSlots);
-    daal::threader_for(static_cast<int>(nScratchSlots), 0, [&](int featureTeam) {
-        const size_t tid   = static_cast<size_t>(featureTeam);
-        const size_t begin = tid * candidatesPerTeam;
-        const size_t end   = services::internal::min<cpu, size_t>(nCandidates, begin + candidatesPerTeam);
-        DAAL_ASSERT(tid < nScratchSlots);
-        for (size_t iCandidate = begin; iCandidate < end; ++iCandidate)
-        {
-            const IndexType iFeature = candidateFeatures[iCandidate];
-            candidateSplits[iCandidate].featureUnordered = false;
-            candidateSplitBins[iCandidate] = _helper.findSplitForFeatureSortedWithScratch(
-                featureSums.get() + tid * maxBins, featureCounts.get() + tid * maxBins, featureWeights.get() + tid * maxBins,
-                candidateScores.get() + iCandidate, iFeature, aIdx, n, _par.minObservationsInLeafNode, curImpurity,
-                candidateSplits[iCandidate], _minWeightLeaf, totalWeights, _binIndex + _data->getNumberOfRows() * iFeature);
-        }
-    });
-
-    int64_t iBestCandidate = -1;
-    // Match the serial scorer's incumbent-score materialization exactly.
-    for (size_t iCandidate = 0; iCandidate < nCandidates; ++iCandidate)
-    {
-        if (candidateSplitBins[iCandidate] < 0) continue;
-        const intermSummFPType scoreToBeat =
-            iBestCandidate < 0 ? intermSummFPType(-1) :
-                                 (candidateSplits[iBestCandidate].impurityDecrease + curImpurity.mean * curImpurity.mean) * totalWeights;
-        if (candidateScores[iCandidate] > scoreToBeat)
-        {
-            iBestCandidate = static_cast<int64_t>(iCandidate);
-            // The selected candidate becomes the next serial incumbent.
-        }
-    }
-    if (iBestCandidate < 0) return { st, false };
-
-    const size_t iBest = static_cast<size_t>(iBestCandidate);
-    iBestFeature       = candidateFeatures[iBest];
-    candidateSplits[iBest].copyTo(bestSplit);
-    IndexType * bestSplitIdx = featureIndexBuf(0) + iStart;
-    if (!_helper.providedWeights())
-    {
-        _helper.template finalizeBestSplit<true>(aIdx, _binIndex + _data->getNumberOfRows() * iBestFeature, n, iBestFeature,
-                                                 candidateSplitBins[iBest], bestSplit, bestSplitIdx);
-    }
-    else
-    {
-        _helper.template finalizeBestSplit<false>(aIdx, _binIndex + _data->getNumberOfRows() * iBestFeature, n, iBestFeature,
-                                                  candidateSplitBins[iBest], bestSplit, bestSplitIdx);
-    }
     services::internal::tmemcpy<IndexType, cpu>(aIdx, bestSplitIdx, n);
     return { st, true };
 }

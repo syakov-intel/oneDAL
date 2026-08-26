@@ -721,10 +721,10 @@ public:
                                              const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights,
                                              const BinIndexType * binIndex) const;
     template <typename BinIndexType>
-    void buildHistForFeatureSortedPrivate(intermSummFPType * featureBuf, IndexType * nFeatIdx, intermSummFPType * featWeights,
+    void buildOrderedHistogram(intermSummFPType * featureBuf, IndexType * nFeatIdx, intermSummFPType * featWeights,
                                           intermSummFPType & sumTotal, IndexType iFeature, const IndexType * aIdx, size_t n,
                                           const BinIndexType * binIndex) const;
-    int evaluateHistForFeatureSortedPrivate(const intermSummFPType * featureBuf, const IndexType * nFeatIdx,
+    int evaluateOrderedHistogram(const intermSummFPType * featureBuf, const IndexType * nFeatIdx,
                                             const intermSummFPType * featWeights, intermSummFPType sumTotal, IndexType iFeature, size_t n,
                                             size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
                                             const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights) const;
@@ -1114,7 +1114,7 @@ int RespHelperBase<algorithmFPType, cpu, crtp>::findSplitForFeatureSortedWithScr
 
 template <typename algorithmFPType, CpuType cpu, typename crtp>
 template <typename BinIndexType>
-void RespHelperBase<algorithmFPType, cpu, crtp>::buildHistForFeatureSortedPrivate(
+void RespHelperBase<algorithmFPType, cpu, crtp>::buildOrderedHistogram(
     intermSummFPType * featureBuf, IndexType * nFeatIdx, intermSummFPType * featWeights, intermSummFPType & sumTotal, IndexType iFeature,
     const IndexType * aIdx, size_t n, const BinIndexType * binIndex) const
 {
@@ -1134,7 +1134,7 @@ void RespHelperBase<algorithmFPType, cpu, crtp>::buildHistForFeatureSortedPrivat
 }
 
 template <typename algorithmFPType, CpuType cpu, typename crtp>
-int RespHelperBase<algorithmFPType, cpu, crtp>::evaluateHistForFeatureSortedPrivate(
+int RespHelperBase<algorithmFPType, cpu, crtp>::evaluateOrderedHistogram(
     const intermSummFPType * featureBuf, const IndexType * nFeatIdx, const intermSummFPType * featWeights, intermSummFPType sumTotal,
     IndexType iFeature, size_t n, size_t nMinSplitPart, const ImpurityData & curImpurity, TSplitData & split,
     const intermSummFPType minWeightLeaf, const intermSummFPType totalWeights) const
