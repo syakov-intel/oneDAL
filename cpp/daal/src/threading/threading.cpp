@@ -310,6 +310,39 @@ DAAL_EXPORT void _daal_static_threader_for(size_t n, const void * a, daal::funct
     }
 }
 
+DAAL_EXPORT void _daal_static_threader_for_limited(size_t n, size_t threadLimit, const void * a, daal::functype_static func)
+{
+    const size_t maxThreads = std::min(daal::threader_env()->getNumberOfThreads(), static_cast<size_t>(_daal_threader_get_max_threads()));
+    const size_t nthreads   = std::min(std::min(n, threadLimit), maxThreads);
+    if (nthreads > 1)
+    {
+        const size_t nblocks_per_thread = n / nthreads + !!(n % nthreads);
+        tbb::task_arena arena(static_cast<int>(nthreads));
+        arena.execute([&]() {
+            tbb::parallel_for(
+                tbb::blocked_range<size_t>(0, nthreads, 1),
+                [&](tbb::blocked_range<size_t> r) {
+                    const size_t tid   = r.begin();
+                    const size_t begin = tid * nblocks_per_thread;
+                    const size_t end   = n < begin + nblocks_per_thread ? n : begin + nblocks_per_thread;
+
+                    for (size_t i = begin; i < end; ++i)
+                    {
+                        func(i, tid, a);
+                    }
+                },
+                tbb::static_partitioner());
+        });
+    }
+    else
+    {
+        for (size_t i = 0; i < n; i++)
+        {
+            func(i, 0, a);
+        }
+    }
+}
+
 template <typename F>
 DAAL_EXPORT void _daal_parallel_sort_template(F * begin_p, F * end_p)
 {

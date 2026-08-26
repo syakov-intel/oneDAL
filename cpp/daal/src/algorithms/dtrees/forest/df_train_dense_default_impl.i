@@ -1385,8 +1385,8 @@ NodeSplitResult TrainBatchTaskBase<algorithmFPType, BinIndexType, DataHelper, Hy
     if (!candidateSums.get() || !candidateCounts.get() || !candidateWeights.get() || !candidateTotals.get())
         return evaluateSampledSerial();
     const size_t candidatesPerTeam = nCandidates / nScratchSlots + !!(nCandidates % nScratchSlots);
-    daal::threader_for(static_cast<int>(nScratchSlots), 0, [&](int featureTeam) {
-        const size_t begin = static_cast<size_t>(featureTeam) * candidatesPerTeam;
+    daal::static_threader_for_limited(nScratchSlots, nScratchSlots, [&](size_t featureTeam, size_t) {
+        const size_t begin = featureTeam * candidatesPerTeam;
         const size_t end   = services::internal::min<cpu, size_t>(nCandidates, begin + candidatesPerTeam);
         for (size_t iCandidate = begin; iCandidate < end; ++iCandidate)
         {

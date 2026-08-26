@@ -94,6 +94,7 @@ extern "C"
     DAAL_EXPORT void _daal_threader_for_simple(int n, int threads_request, const void * a, daal::functype func);
     DAAL_EXPORT void _daal_threader_for_int32ptr(const int * begin, const int * end, const void * a, daal::functype_int32ptr func);
     DAAL_EXPORT void _daal_static_threader_for(size_t n, const void * a, daal::functype_static func);
+    DAAL_EXPORT void _daal_static_threader_for_limited(size_t n, size_t threadLimit, const void * a, daal::functype_static func);
     DAAL_EXPORT void _daal_threader_for_blocked(int n, int threads_request, const void * a, daal::functype2 func);
     DAAL_EXPORT void _daal_threader_for_blocked_size(size_t n, size_t block, const void * a, daal::functype_blocked_size func);
     DAAL_EXPORT void _daal_threader_for_optional(int n, int threads_request, const void * a, daal::functype func);
@@ -363,6 +364,16 @@ inline void static_threader_for(size_t n, const F & func)
     const void * a = static_cast<const void *>(&func);
 
     _daal_static_threader_for(n, a, static_threader_func<F>);
+}
+
+/// Executes a statically partitioned loop with no more than `threadLimit`
+/// oneTBB workers, subject to the current oneDAL thread limit.
+template <typename F>
+inline void static_threader_for_limited(size_t n, size_t threadLimit, const F & func)
+{
+    const void * a = static_cast<const void *>(&func);
+
+    _daal_static_threader_for_limited(n, threadLimit, a, static_threader_func<F>);
 }
 
 /// Pass a function to be executed in a for loop to the threading layer.

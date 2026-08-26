@@ -103,6 +103,7 @@ typedef void (*_daal_threader_for_int32ptr_t)(const int *, const int *, const vo
 typedef void (*_daal_threader_for_simple_t)(int, int, const void *, daal::functype);
 typedef void (*_daal_static_threader_for_t)(size_t, const void *, daal::functype_static);
 typedef void (*_daal_threader_for_blocked_t)(int, int, const void *, daal::functype2);
+typedef void (*_daal_static_threader_for_limited_t)(size_t, size_t, const void *, daal::functype_static);
 typedef void (*_daal_threader_for_blocked_size_t)(size_t, size_t, const void *, daal::functype_blocked_size);
 typedef int (*_daal_threader_get_max_threads_t)(void);
 typedef int (*_daal_threader_get_current_thread_index_t)(void);
@@ -214,6 +215,14 @@ DAAL_EXPORT void _daal_static_threader_for(size_t n, const void * a, daal::funct
     load_daal_thr_dll();
     static _daal_static_threader_for_t _daal_static_threader_for_ptr = (_daal_static_threader_for_t)load_daal_thr_func("_daal_static_threader_for");
     _daal_static_threader_for_ptr(n, a, func);
+}
+
+DAAL_EXPORT void _daal_static_threader_for_limited(size_t n, size_t threadLimit, const void * a, daal::functype_static func)
+{
+    load_daal_thr_dll();
+    static _daal_static_threader_for_limited_t _daal_static_threader_for_limited_ptr =
+        (_daal_static_threader_for_limited_t)load_daal_thr_func("_daal_static_threader_for_limited");
+    _daal_static_threader_for_limited_ptr(n, threadLimit, a, func);
 }
 
 DAAL_EXPORT void _daal_parallel_sort_int32(int * begin_ptr, int * end_ptr)
