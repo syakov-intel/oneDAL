@@ -16,6 +16,8 @@
 
 #include "oneapi/dal/algo/decision_forest/test/fixture.hpp"
 
+#include <cmath>
+
 namespace oneapi::dal::decision_forest::test {
 
 template <typename TestType>
@@ -41,6 +43,9 @@ using df_cls_types = _TE_COMBINE_TYPES_3((float, double),
 using df_reg_types = _TE_COMBINE_TYPES_3((float, double),
                                          (df::method::dense, df::method::hist),
                                          (df::task::regression));
+using df_reg_hist_admission_types = _TE_COMBINE_TYPES_3((float),
+                                                        (df::method::hist),
+                                                        (df::task::regression));
 
 #define DF_BATCH_CLS_TEST(name) \
     TEMPLATE_LIST_TEST_M(df_batch_test, name, "[df][integration][batch]", df_cls_types)
@@ -67,6 +72,8 @@ using df_reg_types = _TE_COMBINE_TYPES_3((float, double),
                          name,                                                  \
                          "[df][integration][batch][nightly][external-dataset]", \
                          df_reg_types)
+#define DF_BATCH_REG_HIST_ADMISSION_TEST(name) \
+    TEMPLATE_LIST_TEST_M(df_batch_test, name, "[df][integration][batch][rf2][admission]", df_reg_hist_admission_types)
 
 DF_BATCH_CLS_TEST_NIGHTLY_EXT("df cls default flow") {
     SKIP_IF(this->not_available_on_device());
@@ -382,6 +389,52 @@ DF_BATCH_REG_TEST("df reg base check with default params") {
     const auto train_result = this->train_base_checks(desc, data, this->get_homogen_table_id());
     const auto model = train_result.get_model();
     this->infer_base_checks(desc, data_test, this->get_homogen_table_id(), model, checker_list);
+}
+
+DF_BATCH_REG_HIST_ADMISSION_TEST("df reg histogram depth admission boundary") {
+    SKIP_IF(this->not_available_on_device());
+    SKIP_IF(this->is_gpu());
+
+    constexpr std::int64_t row_count = 8192;
+    constexpr std::int64_t feature_count = 16;
+    auto x_values = array<float>::empty(row_count * feature_count);
+    auto y_values = array<float>::empty(row_count);
+    auto* const x_data = x_values.get_mutable_data();
+    auto* const y_data = y_values.get_mutable_data();
+
+    for (std::int64_t row = 0; row < row_count; ++row) {
+        for (std::int64_t feature = 0; feature < feature_count; ++feature) {
+            const auto value = (row * (feature * 17 + 3) + feature * feature * 13) % 257;
+            x_data[row * feature_count + feature] =
+                static_cast<float>(value) / 257.0f + static_cast<float>(row % (feature + 3)) * 0.01f;
+        }
+        y_data[row] = 0.7f * x_data[row * feature_count] - 0.3f * x_data[row * feature_count + 1] +
+                      static_cast<float>((row * 19) % 31) * 0.02f;
+    }
+
+    const auto x = homogen_table::wrap(x_values, row_count, feature_count);
+    const auto y = homogen_table::wrap(y_values, row_count, 1);
+    const std::int64_t max_tree_depth = GENERATE_COPY(7, 8);
+
+    auto desc = this->get_default_descriptor();
+    desc.set_tree_count(1);
+    desc.set_bootstrap(false);
+    desc.set_features_per_node(feature_count);
+    desc.set_max_tree_depth(max_tree_depth);
+    desc.set_min_bin_size(1);
+
+    const auto model = this->train(desc, x, y).get_model();
+    std::int64_t observed_max_level = 0;
+    this->model_traverse_check(model, [&](const auto& node) {
+        if (node.get_level() > observed_max_level) observed_max_level = node.get_level();
+        return true;
+    });
+    REQUIRE(observed_max_level <= max_tree_depth);
+
+    const auto responses = row_accessor<const float>(this->infer(desc, model, x).get_responses()).pull();
+    for (std::int64_t row = 0; row < responses.get_count(); ++row) {
+        REQUIRE(std::isfinite(responses[row]));
+    }
 }
 
 // Reproduces the bug described in this issue:
