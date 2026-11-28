@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "openai",
+  "reviewer_vendor": "anthropic",
+  "reviewer_cli": "claude",
+  "reviewer_model": "x",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null
+}

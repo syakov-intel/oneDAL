@@ -58,8 +58,20 @@ def scrubbed_env(patterns: list[str]) -> dict[str, str]:
 
 
 def diff_bytes(base: str, head: str, repo: Path = REPO) -> bytes:
-    args = ["git", "diff", "--binary", "--full-index", "--no-color", "--no-ext-diff", "--no-renames", base, head]
+    args = ["git", "diff", "--binary", "--full-index", "--no-color", "--no-ext-diff", "--no-textconv",
+            "--no-renames", base, head]
     return run(args, cwd=repo).stdout
+
+
+def effective_author(trailers: str | None, override: str | None) -> tuple[str | None, str | None]:
+    """(author, error): --author only fills in a vendor the commit trailers do not name."""
+    if trailers == "mixed":
+        return None, "commits name both vendors; review each vendor's commits separately"
+    if trailers in VENDORS:
+        if override and override != trailers:
+            return None, f"commits name {trailers}; --author {override} cannot override them"
+        return trailers, None
+    return override, None
 
 
 def diff_sha256(base: str, head: str, repo: Path = REPO) -> str:
@@ -147,15 +159,20 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, repo: P
     reviewer = OTHER[author]
     vcfg = cfg["vendors"][reviewer]
     cmd = [a.replace("{model}", vcfg["model"]) for a in vcfg["command"]]
-    dsha = diff_sha256(base, head, repo)
+    diff = diff_bytes(base, head, repo)
+    dsha = hashlib.sha256(diff).hexdigest()
+    read = string.Template(vcfg.get("read", "")).substitute(base=base, head=head)
     prompt = string.Template(cfg["prompt"]).substitute(
-        base=base, head=head, author=author, reviewer=reviewer, diff_sha256=dsha
+        base=base, head=head, author=author, reviewer=reviewer, diff_sha256=dsha, read=read
     )
+    if vcfg.get("diff_in_prompt"):
+        prompt += "\n<diff>\n" + diff.decode("utf-8", "replace") + "\n</diff>\n"
     env = scrubbed_env(cfg.get("env_pass", []) + vcfg.get("env_pass", []))
+    env.update(vcfg.get("env_set", {}))
     if dry_run:
         print(f"config from {source}; environment: {', '.join(sorted(env))}")
         print(" ".join(cmd) + "  < prompt")
-        print(prompt)
+        print(prompt if len(prompt) < 20000 else prompt[:20000] + "\n[... prompt truncated in the dry run]")
         return None
     exe = shutil.which(cmd[0], path=env.get("PATH") or env.get("Path"))
     if exe is None:

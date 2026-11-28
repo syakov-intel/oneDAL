@@ -26,12 +26,16 @@ TREE_CHECK = False
 def run(ctx):
     if ctx.fixture:
         meta = tomllib.loads((ctx.case / "review-case.toml").read_text(encoding="utf-8"))
+        author, err = review.effective_author(meta.get("trailer_vendor"), meta.get("author_override"))
+        if err:
+            return [err]
         records = review.load_records(ctx.case / "records")
-        return review.enforce(records, meta["base_sha"], meta["diff_sha256"], meta.get("author_vendor"),
-                              meta.get("mode", "bring-up"))
+        return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, meta.get("mode", "bring-up"))
     base = review.resolve(ctx.base_ref(), ctx.repo)
     head = review.resolve(ctx.opts.get("head", "HEAD"), ctx.repo)
-    author = ctx.opts.get("author") or review.author_vendor(base, head, ctx.repo)
+    author, err = review.effective_author(review.author_vendor(base, head, ctx.repo), ctx.opts.get("author"))
+    if err:
+        return [err]
     dsha = review.diff_sha256(base, head, ctx.repo)
     mode = ctx.budgets().get("mode", "bring-up")
     return review.enforce(review.load_records(review.store(ctx.repo)), base, dsha, author, mode)

@@ -14,7 +14,7 @@
 # limitations under the License.
 #===============================================================================
 # `x review` runs the vendor other than the author's, read-only, with only env_pass variables.
-# The prompt goes to stdin; placeholders: $base, $head, $author, $reviewer, $diff_sha256.
+# The prompt goes to stdin; placeholders: $base, $head, $author, $reviewer, $diff_sha256, $read.
 
 timeout_s = 3600
 env_pass = ["PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "HOME", "USERPROFILE",
@@ -24,11 +24,12 @@ env_pass = ["PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC",
 prompt = """
 You are an independent code reviewer from $reviewer; the change was written with a model from $author.
 Review only. Do not edit, create or delete any file, do not commit and never push.
-Do not run code from the change: read it with git diff and git show $head:<path>; the work
-tree may be the trusted base rather than the change.
+$read The work tree may be the trusted base rather than the change; do not run code from the change,
+and read nothing outside this repository.
 
 Change under review: `git diff $base $head` in this repository
-(sha256 of `git diff --binary --full-index --no-color --no-ext-diff --no-renames $base $head` is $diff_sha256).
+(sha256 of `git diff --binary --full-index --no-color --no-ext-diff --no-textconv --no-renames $base $head`
+is $diff_sha256).
 Context: AGENTS.md (section "Rust backend"), dev/rust-migration/charter.md, the ADRs in docs/adr/
 the change touches or depends on, and dev/formal/<algo>/spec.md of any algorithm it changes.
 
@@ -38,17 +39,20 @@ N1, N2, ..., each with file and line and a concrete reason.
 End with exactly one line: VERDICT: AGREE or VERDICT: CHANGES REQUIRED
 """
 
+# The Codex sandbox blocks writes and network for every command the reviewer runs.
 [vendors.openai]
 model = "us.openai.gpt-6.2-sol"
 command = ["codex", "exec", "-s", "read-only", "--skip-git-repo-check", "--ephemeral",
            "-m", "{model}", "-c", "model_reasoning_effort=xhigh", "-"]
 env_pass = ["CODEX_HOME", "OPENAI_*", "AWS_*"]
+read = "Read the change with `git diff --no-ext-diff --no-textconv $base $head` and `git show $head:<path>`."
 
-# Bedrock: needs AWS_BEARER_TOKEN_BEDROCK; host CLAUDE_CODE_* and ANTHROPIC_BASE_URL are not passed.
-# dontAsk denies every tool call that --allowedTools does not list, without waiting for input.
+# No shell: the diff comes in the prompt, Read, Grep and Glob stay in the working directory, and
+# dontAsk denies anything else without waiting. Bedrock needs AWS_BEARER_TOKEN_BEDROCK and AWS_REGION.
 [vendors.anthropic]
 model = "us.anthropic.claude-opus-5-5"
-command = ["claude", "-p", "--model", "{model}", "--permission-mode", "dontAsk", "--tools", "Read,Grep,Glob,Bash",
-           "--allowedTools", "Read,Grep,Glob,Bash(git diff *),Bash(git show *),Bash(git log *)",
-           "--disallowedTools", "Bash(git diff *--output*),Bash(git show *--output*),Bash(git log *--output*)"]
+command = ["claude", "-p", "--model", "{model}", "--permission-mode", "dontAsk", "--tools", "Read,Grep,Glob"]
 env_pass = ["AWS_*", "CLAUDE_CONFIG_DIR"]
+env_set = { CLAUDE_CODE_USE_BEDROCK = "1" }
+diff_in_prompt = true
+read = "The diff is appended below between <diff> tags; read files with the Read, Grep and Glob tools."

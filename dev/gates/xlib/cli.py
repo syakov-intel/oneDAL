@@ -118,9 +118,8 @@ def _review(args) -> int:
     head = review.resolve(args.head)
     if not base or not head:
         raise GateError(f"cannot resolve {args.base or 'the pin'} or {args.head} to a commit")
-    author = args.author or review.author_vendor(base, head)
     if args.enforce:
-        ctx = Ctx(root=REPO, base=base, opts={"author": author, "head": head})
+        ctx = Ctx(root=REPO, base=base, opts={"author": args.author, "head": head})
         msgs = [c for c in discover() if c.name == "review_record"][0].run(ctx)
         for m in msgs:
             print(f"FAIL {m}")
@@ -129,8 +128,11 @@ def _review(args) -> int:
     if args.dismiss:
         print(f"dismissal written to {review.dismiss(base, head, args.dismiss)}")
         return 0
+    author, err = review.effective_author(review.author_vendor(base, head), args.author)
+    if err:
+        raise GateError(err)
     if author not in review.VENDORS:
-        raise GateError(f"author vendor is {author or 'unknown'}; pass --author anthropic|openai")
+        raise GateError("no Co-Authored-By trailer names a vendor; pass --author anthropic|openai")
     path = review.run_review(base, head, author, dry_run=args.dry_run)
     if path:
         rec = path.read_text(encoding="utf-8")
