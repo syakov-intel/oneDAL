@@ -111,6 +111,31 @@ Tier: slow
 
 '''
 
+# Fields under a later heading or in a fenced example do not belong to the property above them.
+[case.fail_borrowed_fields]
+expect = ["P1: missing 'Evidence:'", "P1: missing 'Tier:'"]
+[case.fail_borrowed_fields.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+
+## Notes
+
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+
+```text
+Tier: fast
+```
+'''
+
 [case.fail_broken_link]
 expect = ['P1: evidence link gone.txt does not resolve']
 [case.fail_broken_link.files]

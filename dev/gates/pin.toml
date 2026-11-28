@@ -14,7 +14,8 @@
 # limitations under the License.
 #===============================================================================
 # Checked by `x check pin`: merge_sha must be an ancestor of the pin; applied files must
-# match the PR pre-image at the pin and its post-image blob (abbreviated ids from `gh pr diff`).
+# match the PR pre-image at the pin and its post-image blob (abbreviated ids from `gh pr diff`),
+# and its mode when `mode` is given (default 100644).
 
 [pin]
 sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
@@ -101,5 +102,5 @@ files = [
     { path = "dev/formal/numeric/replica.cpp", pre = "00000000000", post = "6a42b2f4a73" },
     { path = "dev/formal/numeric/summarize.py", pre = "00000000000", post = "8cb634960c3" },
     { path = "dev/formal/tla/MergeBlocks.tla", pre = "00000000000", post = "c411f6bf6aa" },
-    { path = "dev/formal/tla/run.sh", pre = "00000000000", post = "8e438994f18" },
+    { path = "dev/formal/tla/run.sh", pre = "00000000000", post = "8e438994f18", mode = "100755" },
 ]

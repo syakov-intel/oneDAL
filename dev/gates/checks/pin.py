@@ -81,6 +81,9 @@ def run(ctx):
             base_blob = git("rev-parse", "--verify", "-q", f"{pin}:{path}", cwd=ctx.repo, check=False).strip()
             if (pre.strip("0") == "" and base_blob) or (pre.strip("0") and not base_blob.startswith(pre)):
                 errors.append(f"{where}: {path} at the pin is {base_blob[:11] or 'absent'}, PR pre-image is {pre}")
+            want = f.get("mode", "100644")
+            if ctx.exists(path) and ctx.mode(path) != want:
+                errors.append(f"{where}: {path} has mode {ctx.mode(path)}, the PR post-image mode is {want}")
             now = _blob_now(ctx, path)
             if not (now and now.startswith(post)) and not _blob_in_history(ctx, path, post, pin):
                 errors.append(f"{where}: {path} never had the PR post-image blob {post} (now {(now or 'absent')[:11]})")

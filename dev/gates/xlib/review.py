@@ -37,6 +37,7 @@ VENDORS = ("anthropic", "openai")
 OTHER = {"anthropic": "openai", "openai": "anthropic"}
 _VENDOR_WORDS = {"anthropic": re.compile(r"claude|anthropic", re.I), "openai": re.compile(r"codex|openai|\bgpt", re.I)}
 _TRAILER = re.compile(r"^co-authored-by:\s*(.+)$", re.I | re.M)
+_RECORD_STRINGS = ("base_sha", "diff_sha256", "author_vendor", "reviewer_vendor", "verdict", "output")
 _VERDICT = re.compile(r"^VERDICT: (AGREE|CHANGES REQUIRED)\s*$")
 
 
@@ -110,7 +111,7 @@ def load_records(directory: Path) -> list[dict]:
             rec = json.loads(p.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             continue
-        if not isinstance(rec, dict):
+        if not isinstance(rec, dict) or not all(isinstance(rec.get(k), str) for k in _RECORD_STRINGS):
             continue
         rec["_file"] = p.name
         # The reviewer output the verdict was parsed from; a plain file name next to the record.
@@ -144,11 +145,14 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
         return [f"same-vendor: author is {author}; no record from {OTHER[author]} for this diff"]
     # A record counts only with its reviewer output, whose last line gives the recorded verdict.
     consistent = [r for r in other if r.get("_output") is not None and parse_verdict(r["_output"]) == r.get("verdict")]
-    settled = [r for r in consistent if r.get("verdict") == "AGREE" or str(r.get("dismissal") or "").strip()]
+    settled = [r for r in consistent if r.get("verdict") == "AGREE"
+               or (r.get("verdict") == "CHANGES REQUIRED" and str(r.get("dismissal") or "").strip())]
     if not settled and len(consistent) < len(other):
         r = [r for r in other if r not in consistent][-1]
         got = "is missing" if r.get("_output") is None else f"ends with verdict {parse_verdict(r['_output'])}"
         return [f"unsettled: {r['_file']} records verdict {r.get('verdict')!r}, but its output {r.get('output')!r} {got}"]
+    if not settled and other[-1].get("verdict") != "CHANGES REQUIRED":
+        return [f"unsettled: {OTHER[author]} gave no verdict ({other[-1].get('verdict')!r}); run the review again"]
     if not settled:
         return [f"unsettled: {OTHER[author]} verdict is {other[-1].get('verdict')!r} and no dismissal reason is recorded"]
     if mode == "enforced" and not any(r.get("config_from") == "base" for r in settled):

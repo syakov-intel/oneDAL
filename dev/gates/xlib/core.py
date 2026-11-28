@@ -227,7 +227,12 @@ class Ctx:
         if self.fixture:
             return self._fixture_modes().get(("tree", rel), "100644")
         out = git("ls-files", "--stage", "--", rel, cwd=self.root).split()
-        return out[0] if out else "100644"
+        index = out[0] if out else "100644"
+        if "filemode" not in self._cache:
+            self._cache["filemode"] = git("config", "--bool", "core.fileMode", cwd=self.root, check=False).strip() == "true"
+        if not self._cache["filemode"] or index not in ("100644", "100755"):
+            return index
+        return "100755" if self.path(rel).stat().st_mode & 0o100 else "100644"
 
     def base_mode(self, rel: str) -> str | None:
         """Git file mode of rel at the base; None if absent."""

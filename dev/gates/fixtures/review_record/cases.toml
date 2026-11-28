@@ -61,6 +61,31 @@ expect = ['not in record format 1']
 }
 '''
 
+# A reviewer that gave no verdict cannot be dismissed; the review has to run again.
+[case.fail_dismissed_unknown]
+expect = ["unsettled: openai gave no verdict ('UNKNOWN'); run the review again"]
+[case.fail_dismissed_unknown.files]
+'records/review.txt' = """
+The reviewer stopped before the end.
+"""
+'records/record-0.json' = """
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "UNKNOWN",
+  "output": "review.txt",
+  "dismissal": "The reviewer crashed; dismissing."
+}
+"""
+
 [case.fail_enforced_tree_config]
 expect = ['untrusted: in enforced mode the reviewer config must come from the base commit']
 [case.fail_enforced_tree_config.files]

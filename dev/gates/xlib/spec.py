@@ -72,14 +72,24 @@ def specs(ctx: Ctx) -> list[str]:
 def parse(text: str) -> tuple[str | None, list[Prop]]:
     m = _STATUS.search(text)
     props: list[Prop] = []
+    current, fenced = None, False
     for i, line in enumerate(text.splitlines(), 1):
+        if line.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
         pm = _PROP.match(line)
         if pm:
-            props.append(Prop(int(pm.group(1)), pm.group(2), i))
+            current = Prop(int(pm.group(1)), pm.group(2), i)
+            props.append(current)
+            continue
+        if line.startswith("#"):
+            current = None
             continue
         fm = _FIELD.match(line)
-        if fm and props:
-            props[-1].fields.setdefault(fm.group(1), fm.group(2).strip())
+        if fm and current:
+            current.fields.setdefault(fm.group(1), fm.group(2).strip())
     return (m.group(1) if m else None), props
 
 
@@ -314,6 +324,21 @@ def _missing_programs(ctx: Ctx, cmd: str) -> list[str]:
     return missing
 
 
+def _run_steps(ctx: Ctx, cmd: str) -> int:
+    """Run a validated command step by step without a shell, so quoting is the same as in validation."""
+    cwd = ""
+    for seg in cmd.split("&&"):
+        toks = shlex.split(seg)
+        if toks[0] == "cd":
+            cwd = _resolve(cwd, toks[1]) or ""
+            continue
+        prog = str(ctx.path(_resolve(cwd, toks[0]) or toks[0])) if "/" in toks[0] else shutil.which(toks[0])
+        rc = subprocess.run([prog, *toks[1:]], cwd=ctx.path(cwd)).returncode
+        if rc:
+            return rc
+    return 0
+
+
 def verify(ctx: Ctx, rel: str, tiers: tuple[str, ...], dry_run: bool) -> list[Outcome]:
     """Run the Run: command of every linked property in the given tiers."""
     _, props = parse(ctx.text(rel))
@@ -334,6 +359,6 @@ def verify(ctx: Ctx, rel: str, tiers: tuple[str, ...], dry_run: bool) -> list[Ou
             out.append(Outcome(p, "unavailable", f"{', '.join(missing)} not found: {cmd}"))
         else:
             if cmd not in ran:
-                ran[cmd] = subprocess.run(cmd, shell=True, cwd=ctx.root).returncode
+                ran[cmd] = _run_steps(ctx, cmd)
             out.append(Outcome(p, "passed" if ran[cmd] == 0 else "failed", cmd))
     return out
