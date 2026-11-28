@@ -28,7 +28,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A3 | Oracle: exact rationals or high precision with residual checks; adversarial inputs; differential test | deferred | covariance spec P7, P10 (T4a, T4b); slice template |
 | A3 | Lean only for algebra, TLA+ only for protocols, assumptions and TLC bounds recorded | invariant | spec template |
 | A3 | Sanitizer and stress tests at the boundary; Miri optional on FFI-free kernels | invariant; deferred | `rust/AGENTS.md`; T3 gate |
-| A3 | Cross-vendor review before a human, with charter, ADRs and spec as context | gate | `x review`; `dev/gates/review.toml` |
+| A3 | Cross-vendor review before a human, with charter, ADRs and spec as context | gate | `x review` runs Codex CLI or Claude CLI read-only; `dev/gates/review.toml` |
 | A3 | Record outside the tree, bound to base SHA and diff hash, void when the diff changes | gate | `x review --enforce`; fixtures stale and missing |
 | A3 | Enforcement rejects missing, stale and same-vendor records; findings fixed or dismissed with a reason | gate | `dev/gates/fixtures/review_record/`; `x review --dismiss` |
 | A3 | Enforcement runs from the trusted base in CI; reviewer credentials isolated | deferred | needs CI in the fork; ADR 0001 |
