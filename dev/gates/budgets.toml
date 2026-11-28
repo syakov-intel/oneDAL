@@ -1,0 +1,134 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+# Red zone: every change needs a current entry in dev/gates/red-zone-changes.toml.
+# Read by dev/gates/x; `x check budgets` validates the structure.
+
+# bring-up: red is reported, not blocked; enforced: a named human lands red files (ADR 0009).
+mode = "bring-up"
+
+[scan]
+exclude = ["dev/gates/fixtures/**"]
+
+[docs]
+links = [
+    "AGENTS.md",
+    "**/AGENTS.md",
+    "CLAUDE.md",
+    "docs/adr/*.md",
+    "dev/rust-migration/**/*.md",
+    "dev/formal/*/spec.md",
+    "dev/formal/_template/*.md",
+]
+
+[docs.lines]
+"AGENTS.md" = 150
+"**/AGENTS.md" = 150
+"CLAUDE.md" = 5
+"rust/AGENTS.md" = 60
+"docs/adr/README.md" = 80
+"docs/adr/[0-9][0-9][0-9][0-9]-*.md" = 60
+"dev/rust-migration/charter.md" = 120
+"dev/rust-migration/mapping.md" = 90
+"dev/rust-migration/slice-template.md" = 60
+"dev/rust-migration/tracers/*.md" = 60
+"dev/formal/*/spec.md" = 160
+"dev/formal/_template/*.md" = 60
+
+[router]
+heading = "## Rust backend"
+links = ["dev/rust-migration/charter.md", "docs/adr/README.md", "rust/AGENTS.md"]
+max_lines = 40
+
+[zones]
+red = [".github/CODEOWNERS", "dev/gates/budgets.toml", "dev/gates/baselines/**"]
+
+# One sample path per row of the zone table in dev/rust-migration/plan.md (A3).
+[zones.expect]
+"rust/kernels/covariance/src/lib.rs" = "yellow"
+"rust/ffi/src/lib.rs" = "yellow"
+"rust/isa/src/lib.rs" = "yellow"
+"rust/AGENTS.md" = "yellow"
+"dev/gates/x" = "yellow"
+"dev/gates/checks/links.py" = "yellow"
+"dev/gates/red-zone-changes.toml" = "yellow"
+"AGENTS.md" = "yellow"
+"CLAUDE.md" = "yellow"
+"docs/adr/0001-agentic-first-process.md" = "yellow"
+"dev/formal/covariance/spec.md" = "yellow"
+"dev/formal/covariance/lean/Covariance.lean" = "green"
+"dev/formal/covariance/tla/Merge.tla" = "green"
+"dev/formal/covariance/numeric/oracle.py" = "green"
+"dev/formal/lean/OnedalStats/Moments.lean" = "green"
+"dev/gates/budgets.toml" = "red"
+"dev/gates/baselines/T0.json" = "red"
+".github/CODEOWNERS" = "red"
+
+# Stage budgets (B3) and gate G thresholds are frozen at T0, before measuring.
+# "unset" until then; "n/a" where the metric does not apply to the stage.
+[stages.S1]
+frozen = false
+size_growth_pct = "unset"
+build_time_growth_pct = "unset"
+perf_margin_pct = "n/a"
+perf_repetitions = "n/a"
+perf_confidence = "n/a"
+accuracy_rel_tol = "n/a"
+peak_memory_growth_pct = "n/a"
+extra_allocations = "n/a"
+extra_copies = "n/a"
+
+[stages.S2]
+frozen = false
+size_growth_pct = "unset"
+build_time_growth_pct = "unset"
+perf_margin_pct = "unset"
+perf_repetitions = "unset"
+perf_confidence = "unset"
+accuracy_rel_tol = "unset"
+peak_memory_growth_pct = 0
+extra_allocations = 0
+extra_copies = 0
+
+[stages.S3]
+frozen = false
+size_growth_pct = "unset"
+build_time_growth_pct = "unset"
+perf_margin_pct = "unset"
+perf_repetitions = "unset"
+perf_confidence = "unset"
+accuracy_rel_tol = "unset"
+peak_memory_growth_pct = 0
+extra_allocations = 0
+extra_copies = 0
+
+[stages.S4]
+frozen = false
+size_growth_pct = "unset"
+build_time_growth_pct = "unset"
+perf_margin_pct = "unset"
+perf_repetitions = "unset"
+perf_confidence = "unset"
+accuracy_rel_tol = "unset"
+peak_memory_growth_pct = 0
+extra_allocations = 0
+extra_copies = 0
+
+# Rust must show min_benefit_pct at no performance or size cost; a tie favors C++ (ADR 0003, T0).
+[gate_g]
+frozen = false
+min_benefit_pct = "unset"
+max_perf_cost_pct = "unset"
+max_size_cost_pct = "unset"

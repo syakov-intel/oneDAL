@@ -1,0 +1,28 @@
+mode = "bring-up"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S2]
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "fast"
+
+[stages.S3]
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S4]
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[gate_g]
+frozen = false
+min_benefit_pct = "unset"

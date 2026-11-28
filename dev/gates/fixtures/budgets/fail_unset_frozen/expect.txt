@@ -1,0 +1,1 @@
+stages.S2.size_growth_pct is unset in a frozen table

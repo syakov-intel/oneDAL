@@ -1,0 +1,2 @@
+[docs]
+links = ["*.md", "docs/*.md"]

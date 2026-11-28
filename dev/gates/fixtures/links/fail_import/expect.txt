@@ -1,0 +1,1 @@
+CLAUDE.md: import NOPE.md does not resolve
