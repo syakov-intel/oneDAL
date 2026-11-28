@@ -53,7 +53,7 @@ links = ["dev/rust-migration/charter.md", "docs/adr/README.md", "rust/AGENTS.md"
 max_lines = 40
 
 [zones]
-red = [".github/CODEOWNERS", "dev/gates/budgets.toml", "dev/gates/baselines/**"]
+red = [".github/CODEOWNERS", "SECURITY.md", "MAINTAINERS.md", "dev/gates/budgets.toml", "dev/gates/baselines/**"]
 
 # One sample path per row of the zone table in dev/rust-migration/plan.md (A3).
 [zones.expect]
@@ -75,6 +75,8 @@ red = [".github/CODEOWNERS", "dev/gates/budgets.toml", "dev/gates/baselines/**"]
 "dev/gates/budgets.toml" = "red"
 "dev/gates/baselines/T0.json" = "red"
 ".github/CODEOWNERS" = "red"
+"SECURITY.md" = "red"
+"MAINTAINERS.md" = "red"
 
 # Stage budgets (B3) and gate G thresholds are frozen at T0, before measuring.
 # "unset" until then; "n/a" where the metric does not apply to the stage.

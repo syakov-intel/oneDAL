@@ -36,6 +36,8 @@ _PENDING = re.compile(r"^pending\s+(\S+?):\s*(\S.*)$")
 _LINK = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
 _CODE = re.compile(r"`([^`]+)`")
 _PATHLIKE = re.compile(r"^[\w.-]+(/[\w.*-]+)+/?$")
+# Programs a Run command may start with; a set lists the subcommands that run tests.
+RUNNERS = {"bazel": {"test", "run"}, "python": None, "python3": None, "lake": None, "sh": None, "bash": None, "java": None}
 
 
 @dataclass
@@ -75,17 +77,35 @@ def parse(text: str) -> tuple[str | None, list[Prop]]:
     return (m.group(1) if m else None), props
 
 
+def _runner_errors(ctx: Ctx, cmd: str) -> list[str]:
+    """Each step of the command is `cd`, a test runner from RUNNERS, or a script in the repository."""
+    errors = []
+    for seg in re.split(r"&&|\|\||;|\|", cmd):
+        toks = shlex.split(seg)
+        if not toks or toks[0] == "cd":
+            continue
+        prog = toks[0]
+        if prog in RUNNERS:
+            subs = RUNNERS[prog]
+            if subs and (len(toks) < 2 or toks[1] not in subs):
+                errors.append(f"{prog} must be followed by one of {', '.join(sorted(subs))}")
+        elif not ("/" in prog and ctx.exists(prog)):
+            errors.append(f"{prog} is not a test runner ({', '.join(sorted(RUNNERS))}) or a repository script")
+    return errors
+
+
 def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
     """(errors, scopes): a scope is a Bazel package, a directory or a file that the command names."""
-    errors, scopes = [], []
+    errors, scopes = _runner_errors(ctx, cmd), []
     for tok in shlex.split(cmd, posix=True):
         if tok.startswith("//"):
             pkg, _, target = tok[2:].partition(":")
             target = target or pkg.rsplit("/", 1)[-1]
             build = next((f"{pkg}/{b}" for b in ("BUILD", "BUILD.bazel") if ctx.exists(f"{pkg}/{b}")), None)
+            code = re.sub(r"#[^\n]*", "", ctx.text(build)) if build else ""
             if build is None:
                 errors.append(f"Bazel package {pkg} not found")
-            elif not re.search(rf"\bname\s*=\s*\"{re.escape(target)}\"", ctx.text(build)):
+            elif not re.search(rf"\bname\s*=\s*\"{re.escape(target)}\"", code):
                 errors.append(f"Bazel target //{pkg}:{target} is not defined in {build}")
             else:
                 scopes.append(pkg)

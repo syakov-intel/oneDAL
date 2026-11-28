@@ -1,0 +1,5 @@
+[zones]
+red = [".github/CODEOWNERS"]
+
+[zones.expect]
+"README.md" = "yellow"

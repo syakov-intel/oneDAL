@@ -23,5 +23,5 @@ reason = "E1 applies PR 3938: a trailing color on every rule; .github/CODEOWNERS
 
 [[change]]
 path = "dev/gates/budgets.toml"
-sha256 = "e786968b9b198c2e2777f69ac200b36b5368838c81ba81917903b20bb61e206a"
-reason = "E3 skeleton: mode bring-up, doc line budgets, red-zone path list, zone-table samples. Stage budgets and gate G thresholds are unset until T0, except peak memory, allocations and copies, which plan B3 fixes at equal (0) for S2 to S4."
+sha256 = "7449860192bb4ec9cc656949f9ff6e4b66d5cc1279c0ceedd8197b2f010f5ac7"
+reason = "E3 skeleton: mode bring-up, doc line budgets, red-zone path list, zone-table samples. Stage budgets and gate G thresholds are unset until T0, except peak memory, allocations and copies, which plan B3 fixes at equal (0) for S2 to S4. Review round 3 adds SECURITY.md and MAINTAINERS.md, red in CODEOWNERS since PR 3938, to zones.red; x check zones now requires the list to cover every red file."

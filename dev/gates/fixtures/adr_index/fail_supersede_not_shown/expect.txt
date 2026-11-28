@@ -1,0 +1,1 @@
+ADR 0003 supersedes 0002, so row 0002 must say 'Superseded by 0003'

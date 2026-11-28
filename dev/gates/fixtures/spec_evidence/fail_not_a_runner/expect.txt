@@ -1,0 +1,1 @@
+P1: Run: echo is not a test runner

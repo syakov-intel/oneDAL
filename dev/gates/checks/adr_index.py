@@ -64,7 +64,9 @@ def run(ctx):
     rows = {}
     for line in block.group(1).splitlines():
         m = ROW.match(line)
-        if m:
+        if m and m.group(1) in rows:
+            errors.append(f"{README}: two index rows for {m.group(1)}")
+        elif m:
             rows[m.group(1)] = m
         elif line.startswith("| ["):
             errors.append(f"{README}: malformed index row: {line}")
@@ -87,6 +89,10 @@ def run(ctx):
                 errors.append(f"{README}: row {num} says superseded by {new}, but ADR {new} does not list {num} under Supersedes")
         elif shown != status:
             errors.append(f"{README}: row {num} status {shown!r} differs from the ADR {status!r}")
+    for new, (_, _, replaced) in sorted(meta.items()):
+        for old in sorted(replaced & set(rows)):
+            if rows[old].group(4).strip() != f"Superseded by {new}":
+                errors.append(f"{README}: ADR {new} supersedes {old}, so row {old} must say 'Superseded by {new}'")
     for f, frozen in sorted(_accepted(ctx).items()):
         if not ctx.exists(f):
             errors.append(f"{f}: accepted ADR was moved or deleted")

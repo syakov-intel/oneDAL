@@ -44,14 +44,14 @@ Tier: fast
 
 ### P3. Online equals batch
 Statement: partial_compute over any split of the rows into blocks, then finalize_compute, gives the batch result of P1 and P2.
-Assumptions: as P1; splits into 1, 3 and 10 blocks as in the test.
+Assumptions: as P1; splits into 1 and 10 blocks as in the test.
 Evidence: [online.cpp](../../../cpp/oneapi/dal/algo/covariance/test/online.cpp)
 Run: `bazel test --config=host //cpp/oneapi/dal/algo/covariance:tests`
 Tier: fast
 
 ### P4. Finalize leaves the partial result unchanged
 Statement: finalize_compute does not modify partial_n_rows, partial_sum or partial_crossproduct, so a partial result can be finalized again or extended.
-Assumptions: as P1.
+Assumptions: as P1; splits into 1 and 3 blocks as in the test.
 Evidence: [online.cpp](../../../cpp/oneapi/dal/algo/covariance/test/online.cpp)
 Run: `bazel test --config=host //cpp/oneapi/dal/algo/covariance:tests`
 Tier: fast
@@ -77,9 +77,9 @@ Evidence: pending T4a: oracle and differential test under dev/formal/covariance/
 Tier: fast
 
 ### P8. Symmetry
-Statement: cov_matrix and cor_matrix are bitwise symmetric.
+Statement: cov_matrix and cor_matrix are bitwise symmetric: the bytes of [i][j] and [j][i] are equal (not `==`, which mixes up signed zeros and rejects NaN).
 Assumptions: any input; the kernel computes one triangle and mirrors it.
-Evidence: pending T4a: differential test asserting cov[i][j] == cov[j][i] for both kernels
+Evidence: pending T4a: differential test comparing the bytes of cov[i][j] and cov[j][i] for both kernels
 Tier: fast
 
 ### P9. Merge algebra

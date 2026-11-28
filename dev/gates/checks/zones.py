@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Zones (E6): the zone table samples in budgets.toml resolve to their color; red paths are red in CODEOWNERS."""
+"""Zones (E6): zone-table samples resolve to their color; zones.red and the red files of CODEOWNERS agree."""
 
 from xlib.core import BUDGETS, CODEOWNERS, glob_match
 from xlib.zone import classify, color_of, parse
@@ -27,8 +27,12 @@ def run(ctx):
     if not ctx.exists(CODEOWNERS):
         return [f"{CODEOWNERS} is missing"]
     rules = parse(ctx.text(CODEOWNERS))
-    red_files = [f for f in ctx.files() if any(glob_match(g, f) for g in zones.get("red", []))]
-    owner = classify(rules, sorted(set(expect) | set(red_files)))
+    files = ctx.files()
+    red_globs = zones.get("red", [])
+    red_files = [f for f in files if any(glob_match(g, f) for g in red_globs)]
+    red_rules = [r for r in rules if color_of(r) == "red"]
+    touched = [f for f, r in classify(red_rules, files).items() if r is not None]
+    owner = classify(rules, sorted(set(expect) | set(red_files) | set(touched)))
     errors = []
     for path, want in sorted(expect.items()):
         got = color_of(owner[path])
@@ -38,4 +42,7 @@ def run(ctx):
     for path in red_files:
         if color_of(owner[path]) != "red":
             errors.append(f"{path}: listed in zones.red but CODEOWNERS makes it {color_of(owner[path])}")
+    for path in sorted(set(touched) - set(red_files)):
+        if color_of(owner[path]) == "red":
+            errors.append(f"{path}: red in CODEOWNERS ({owner[path].where}) but not listed in {BUDGETS} zones.red")
     return errors
