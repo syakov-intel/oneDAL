@@ -1,0 +1,1 @@
+dev/gates/x: expected yellow, got None (CODEOWNERS:1 /dev/)

@@ -1,0 +1,5 @@
+[zones]
+red = []
+
+[zones.expect]
+"dev/gates/x" = "yellow"

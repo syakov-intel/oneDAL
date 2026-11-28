@@ -1,0 +1,9 @@
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[zones.expect]
+"dev/gates/x" = "yellow"
+"dev/formal/lean/A.lean" = "green"
+"dev/formal/cov/lean/B.lean" = "green"
+"dev/gates/budgets.toml" = "red"
+"other/file.txt" = "yellow"

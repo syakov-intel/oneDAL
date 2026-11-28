@@ -1,0 +1,10 @@
+[[change]]
+path = ".github/CODEOWNERS"
+sha256 = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+reason = "Color the governance files red."
+
+[[change]]
+path = "dev/gates/budgets.toml"
+sha256 = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+reason = " "
+

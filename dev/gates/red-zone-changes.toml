@@ -1,0 +1,27 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+# One entry per would-be-red file changed since the base; sha256 is of the content the reason covers.
+# `x zone --report` prints old and new values; `x check red_zone_report` fails on a missing or stale entry.
+
+[[change]]
+path = ".github/CODEOWNERS"
+sha256 = "d4187a71dc3904ac8332fce08059399f1ff14c6484a714d7a5972aef7bcf1190"
+reason = "E1 applies PR 3938: a trailing color on every rule; .github/CODEOWNERS, SECURITY.md, MAINTAINERS.md red. E6 adds the Rust backend block (rust/, dev/gates/, AGENTS.md, CLAUDE.md, docs/adr/, dev/formal/ yellow; dev/formal/**/lean|tla|numeric/ green) and red rules for dev/gates/budgets.toml and dev/gates/baselines/. No color set by PR 3938 is lowered."
+
+[[change]]
+path = "dev/gates/budgets.toml"
+sha256 = "e786968b9b198c2e2777f69ac200b36b5368838c81ba81917903b20bb61e206a"
+reason = "E3 skeleton: mode bring-up, doc line budgets, red-zone path list, zone-table samples. Stage budgets and gate G thresholds are unset until T0, except peak memory, allocations and copies, which plan B3 fixes at equal (0) for S2 to S4."

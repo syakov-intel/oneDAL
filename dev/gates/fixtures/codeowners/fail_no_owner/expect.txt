@@ -1,0 +1,1 @@
+CODEOWNERS:1 /docs/: no owners

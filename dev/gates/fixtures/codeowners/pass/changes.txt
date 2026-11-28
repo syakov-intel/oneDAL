@@ -1,0 +1,3 @@
+A docs/new.md
+A src/new.c
+M README.md

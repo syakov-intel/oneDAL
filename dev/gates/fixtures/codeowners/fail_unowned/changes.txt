@@ -1,0 +1,2 @@
+A src/new.c
+A docs/ok.md

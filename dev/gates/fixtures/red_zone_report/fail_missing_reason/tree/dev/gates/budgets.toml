@@ -1,0 +1,7 @@
+mode = "bring-up"
+
+[zones]
+red = [".github/CODEOWNERS", "dev/gates/budgets.toml"]
+
+[stages.S2]
+perf_margin_pct = 5

@@ -33,6 +33,18 @@ cpp/           @Alexandr-Solovev @avolkov-intel @icfaust @ethanglaser @david-cor
 # Tree based methods
 dtrees         @razdoburdin @ahuber21 @avolkov-intel @icfaust @david-cortes-intel #yellow
 
+# Rust backend and agentic environment; zones in docs/adr/0009-color-zones.md
+/AGENTS.md              @Vika-F @maria-Petrova @david-cortes-intel @syakov-intel #yellow
+/CLAUDE.md              @syakov-intel #yellow
+/rust/                  @syakov-intel #yellow
+/docs/adr/              @syakov-intel #yellow
+/dev/gates/             @syakov-intel #yellow
+/dev/rust-migration/    @syakov-intel #yellow
+/dev/formal/            @syakov-intel #yellow
+/dev/formal/**/lean/    @syakov-intel #green
+/dev/formal/**/tla/     @syakov-intel #green
+/dev/formal/**/numeric/ @syakov-intel #green
+
 # Platform-specific code and build scripts.
 # Keep this block last so it is not shadowed by the broader rules above.
 cpp/**/*arm*                              @uxlfoundation/onedal-cpu-aarch64 #yellow
@@ -52,3 +64,5 @@ dev/make/function_definitions/lnxriscv64* @uxlfoundation/onedal-cpu-risc-v #yell
 /MAINTAINERS.md @uxlfoundation/oneDAL-maintain #red
 /CONTRIBUTING.md @uxlfoundation/oneDAL-maintain #yellow
 /CODE_OF_CONDUCT.md @uxlfoundation/oneDAL-maintain #yellow
+/dev/gates/budgets.toml @syakov-intel #red
+/dev/gates/baselines/ @syakov-intel #red

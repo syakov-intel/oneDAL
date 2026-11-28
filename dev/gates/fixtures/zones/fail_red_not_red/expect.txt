@@ -1,0 +1,1 @@
+dev/gates/budgets.toml: listed in zones.red but CODEOWNERS makes it yellow

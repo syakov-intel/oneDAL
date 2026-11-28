@@ -1,0 +1,1 @@
+CODEOWNERS:1 *: must end with one of #blue, #green, #yellow, #red

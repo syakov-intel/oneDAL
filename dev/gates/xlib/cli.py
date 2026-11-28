@@ -79,11 +79,12 @@ def _expand(ctx: Ctx, paths: list[str]) -> list[str]:
 def _zone(args) -> int:
     ctx = Ctx(root=REPO, base=args.base)
     if args.github:
-        errs = zone.github_errors(args.github)
-        for e in errs:
-            print(f"line {e.get('line')}: {e.get('kind')}: {e.get('message', '').splitlines()[0]}")
-        print(f"{len(errs)} CODEOWNERS error(s) reported by GitHub for {args.github}")
-        return 1 if errs else 0
+        blocking, inherited = zone.github_errors(args.github, ctx.base_text(zone.CODEOWNERS))
+        for e in blocking:
+            print(f"line {e.get('line')}: {e.get('kind')}: {(e.get('message') or '').splitlines()[0]}")
+        print(f"GitHub CODEOWNERS errors for {args.github}: {len(blocking)} blocking, "
+              f"{len(inherited)} inherited (upstream owners without write access)")
+        return 1 if blocking else 0
     if args.report:
         items = zone.red_changes(ctx)
         print(zone.render_report(ctx, items))

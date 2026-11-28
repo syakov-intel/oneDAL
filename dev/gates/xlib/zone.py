@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 import tempfile
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
@@ -206,7 +207,8 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
 
 
 def render_report(ctx: Ctx, items: list[RedChange]) -> str:
-    lines = [f"Red-zone change report (mode {mode(ctx)}, base {ctx.base_ref()[:12]})"]
+    base = "fixture" if ctx.fixture else ctx.base_ref()[:12]
+    lines = [f"Red-zone change report (mode {mode(ctx)}, base {base})"]
     if not items:
         lines.append("  no would-be-red file changed")
     for c in items:
@@ -218,9 +220,20 @@ def render_report(ctx: Ctx, items: list[RedChange]) -> str:
     return "\n".join(lines)
 
 
-def github_errors(repo_ref: str) -> list[dict]:
-    """CODEOWNERS errors GitHub reports for OWNER/REPO[@REF] (needs `gh` and network)."""
+def github_errors(repo_ref: str, base_text: str | None) -> tuple[list[dict], list[dict]]:
+    """CODEOWNERS errors GitHub reports for OWNER/REPO[@REF], split into (blocking, inherited).
+
+    Inherited: an unknown owner that the base file already names (an upstream owner without
+    write access in a fork). Anything else blocks. Needs `gh` and network.
+    """
     repo, _, ref = repo_ref.partition("@")
     url = f"repos/{repo}/codeowners/errors" + (f"?ref={ref}" if ref else "")
     out = run(["gh", "api", url], check=True).stdout.decode("utf-8", "replace")
-    return json.loads(out).get("errors", [])
+    upstream = set(re.findall(r"@[\w./-]+", base_text or ""))
+    blocking, inherited = [], []
+    for e in json.loads(out).get("errors", []):
+        first = (e.get("message") or "").splitlines()[0] if e.get("message") else ""
+        owners = re.findall(r"@[\w./-]*\w", first)
+        known = e.get("kind") == "Unknown owner" and owners and all(o in upstream for o in owners)
+        (inherited if known else blocking).append(e)
+    return blocking, inherited

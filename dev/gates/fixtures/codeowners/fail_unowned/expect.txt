@@ -1,0 +1,1 @@
+src/new.c: new path has no CODEOWNERS rule

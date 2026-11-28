@@ -1,0 +1,5 @@
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[zones.expect]
+"dev/gates/x" = "yellow"
