@@ -103,8 +103,8 @@ def _runner_errors(ctx: Ctx, cmd: str) -> list[str]:
 
 
 _STARLARK = re.compile(
-    r'"""[\s\S]*?"""'
-    r"|'''[\s\S]*?'''"
+    r'"""(?:[^"\\]|\\[\s\S]|"(?!""))*"""'
+    r"|'''(?:[^'\\]|\\[\s\S]|'(?!''))*'''"
     r'|"(?:[^"\\\n]|\\.)*"'
     r"|'(?:[^'\\\n]|\\.)*'"
     r"|#[^\n]*|\w+|\S"
@@ -112,11 +112,14 @@ _STARLARK = re.compile(
 
 
 def _targets(build: str) -> set[str]:
-    """Names given as `name = "..."` keyword arguments; text in comments and strings never counts."""
+    """Names given as `name = "..."` keyword arguments inside a call; comments, strings and top-level
+    assignments never count."""
     toks = [m.group(0) for m in _STARLARK.finditer(build) if not m.group(0).startswith("#")]
-    names = set()
-    for a, b, c in zip(toks, toks[1:], toks[2:]):
-        if a == "name" and b == "=" and c[:1] in "\"'" and not c.startswith(("\"\"\"", "'''")):
+    names, depth = set(), 0
+    for i, tok in enumerate(toks):
+        depth += {"(": 1, ")": -1}.get(tok, 0)
+        c = toks[i + 2] if i + 2 < len(toks) else ""
+        if depth > 0 and tok == "name" and toks[i + 1 : i + 2] == ["="] and c[:1] in "\"'" and not c.startswith(("\"\"\"", "'''")):
             names.add(c[1:-1])
     return names
 

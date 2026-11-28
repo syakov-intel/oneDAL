@@ -20,7 +20,7 @@ throughout.
 | Step | Gate (exit 0) |
 | --- | --- |
 | S1: kernel behind the flag, flag off | `x build`, `x test`; symbols and ABI equal the baseline |
-| Oracle and differential tests | `x verify <algo>` |
+| Oracle and differential tests | `x verify <algo>`; also `--slow` when the spec, a model or the merge code changes |
 | S2: both kernels linked, legacy default | `x test` in both modes; `x bench` per cell within `[stages.S2]` |
 | S3: new kernel default | `x test`, `x bench` within `[stages.S3]`; consumers link and run |
 | S4: legacy compiled out where S3 holds | ABI identical; retired implementations counted; DAAL-include count lower |

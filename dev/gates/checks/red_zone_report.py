@@ -22,5 +22,6 @@ def run(ctx):
     items = red_changes(ctx)
     report = render_report(ctx, items)
     errors = [f"{c.path}: {c.problem}" for c in items if c.problem]
+    errors += [f"{c.path}: the report shows no old or new value for this change" for c in items if c.status in "AMD" and not c.values]
     errors += [f"{c.path}: missing from the rendered report" for c in items if f"{c.path} [" not in report]
     return errors

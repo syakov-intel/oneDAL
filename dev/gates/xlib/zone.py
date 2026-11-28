@@ -171,10 +171,11 @@ def _toml_values(old: str | None, new: str | None) -> list[str] | None:
 def values_changed(path: str, old: str | None, new: str | None) -> list[str]:
     if path.endswith(".toml"):
         vals = _toml_values(old, new)
-        if vals is not None:
+        if vals:
             return vals
-    diff = difflib.unified_diff((old or "").splitlines(), (new or "").splitlines(), lineterm="", n=0)
-    return [d for d in diff if d[:1] in "+-" and not d.startswith(("+++", "---"))]
+    diff = list(difflib.unified_diff((old or "").splitlines(), (new or "").splitlines(), lineterm="", n=0))
+    # The first two lines are the ---/+++ file headers; a changed line may itself start with --- or +++.
+    return [d for d in diff[2:] if d[:1] in "+-"]
 
 
 def red_changes(ctx: Ctx) -> list[RedChange]:

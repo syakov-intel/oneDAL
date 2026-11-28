@@ -1,0 +1,1 @@
+P3: Run: Bazel target //pkg:tests is not defined in pkg/BUILD
