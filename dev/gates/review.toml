@@ -44,7 +44,10 @@ command = ["codex", "exec", "-s", "read-only", "--skip-git-repo-check", "--ephem
            "-m", "{model}", "-c", "model_reasoning_effort=xhigh", "-"]
 env_pass = ["CODEX_HOME", "OPENAI_*", "AWS_*"]
 
+# Bedrock: needs AWS_BEARER_TOKEN_BEDROCK; host CLAUDE_CODE_* and ANTHROPIC_BASE_URL are not passed.
+# dontAsk denies every tool call that --allowedTools does not list, without waiting for input.
 [vendors.anthropic]
-model = "opus"
-command = ["claude", "-p", "--permission-mode", "plan", "--model", "{model}"]
-env_pass = ["ANTHROPIC_*", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_USE_BEDROCK", "AWS_*"]
+model = "us.anthropic.claude-opus-5-5"
+command = ["claude", "-p", "--model", "{model}", "--permission-mode", "dontAsk", "--tools", "Read,Grep,Glob,Bash",
+           "--allowedTools", "Read,Grep,Glob,Bash(git diff *),Bash(git show *),Bash(git log *)"]
+env_pass = ["AWS_*", "CLAUDE_CONFIG_DIR"]
