@@ -103,8 +103,8 @@ def load_records(directory: Path) -> list[dict]:
     return out
 
 
-def enforce(records: list[dict], base: str, diff_sha: str, author: str | None) -> list[str]:
-    """Reject a missing, stale or same-vendor record, or one without AGREE or a written dismissal."""
+def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, mode: str = "bring-up") -> list[str]:
+    """Reject a missing, stale, same-vendor or unsettled record; enforced mode also needs base config."""
     if author not in VENDORS:
         return [f"author vendor is {author or 'unknown'}: name it with --author ({' or '.join(VENDORS)})"]
     for_base = [r for r in records if r.get("base_sha") == base]
@@ -117,12 +117,18 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None) -
     valid = [r for r in current if r.get("format") == FORMAT]
     if not valid:
         return [f"unreadable: {', '.join(r['_file'] for r in current)} not in record format {FORMAT}"]
-    other = [r for r in valid if r.get("reviewer_vendor") in OTHER and r.get("reviewer_vendor") != author]
+    mine = [r for r in valid if r.get("author_vendor") == author]
+    if not mine:
+        claimed = ", ".join(sorted({str(r.get("author_vendor")) for r in valid}))
+        return [f"author mismatch: records name author {claimed}, the commits name {author}"]
+    other = [r for r in mine if r.get("reviewer_vendor") in OTHER and r.get("reviewer_vendor") != author]
     if not other:
         return [f"same-vendor: author is {author}; no record from {OTHER[author]} for this diff"]
     settled = [r for r in other if r.get("verdict") == "AGREE" or str(r.get("dismissal") or "").strip()]
     if not settled:
         return [f"unsettled: {OTHER[author]} verdict is {other[-1].get('verdict')!r} and no dismissal reason is recorded"]
+    if mode == "enforced" and not any(r.get("config_from") == "base" for r in settled):
+        return ["untrusted: in enforced mode the reviewer config must come from the base commit (config_from = base)"]
     return []
 
 

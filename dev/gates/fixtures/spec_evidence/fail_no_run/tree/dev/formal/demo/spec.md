@@ -7,6 +7,6 @@ Status: draft
 ### P1. Holds
 Statement: It holds.
 Assumptions: Finite input.
-Evidence: [evidence](evidence.txt)
+Evidence: [check](check.py)
 Tier: fast
 

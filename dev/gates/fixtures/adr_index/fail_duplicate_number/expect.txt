@@ -1,0 +1,1 @@
+docs/adr: number 0002 is used by docs/adr/0002-other.md, docs/adr/0002-second.md

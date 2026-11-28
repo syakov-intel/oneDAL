@@ -7,6 +7,7 @@
   "reviewer_vendor": "openai",
   "reviewer_cli": "codex",
   "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
   "created_utc": "2026-11-28T12:00:00Z",
   "verdict": "CHANGES REQUIRED",
   "output": "review.txt",

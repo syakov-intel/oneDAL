@@ -66,8 +66,7 @@ Reference: in-house loops over `<cmath>` in `service_math_ref.h`.
 | ExpThreshold | vExpThreshold | - | - | 5 |
 | InvSqrt | vInvSqrt | vmdInvSqrt, vmsInvSqrt | - | 1 |
 | InvSqrtI | vInvSqrtI | vmdInvSqrtI, vmsInvSqrtI | - | 3 |
-| Ln | - | vmdLn, vmsLn | - | 0 |
-| Log | vLog | - | - | 6 |
+| Log | vLog | vmdLn, vmsLn | - | 6 |
 | Log1p | vLog1p | vmdLog1p, vmsLog1p | - | 0 |
 | Powx | vPowx | vmdPowx, vmsPowx | - | 3 |
 | PowxAsLnExp | vPowxAsLnExp | - | - | 0 |

@@ -73,6 +73,31 @@ def _macro_symbols(text: str, macro: str, sym: str) -> set[str]:
     return found - {"f_name", "std", "double", "size_t", "sizeof", "static_cast"}
 
 
+_METHOD = re.compile(r"static\s+[\w\s\*:<>]*?\b(\w+)\s*\(")
+
+
+def _bodies(text: str) -> dict[str, str]:
+    """Method name -> the text of its bodies (all overloads) in a backend header."""
+    out: dict[str, str] = defaultdict(str)
+    for m in _METHOD.finditer(text):
+        i, depth = m.end(), 1
+        while i < len(text) and depth:
+            depth += {"(": 1, ")": -1}.get(text[i], 0)
+            i += 1
+        while i < len(text) and text[i] not in "{;":
+            i += 1
+        if i >= len(text) or text[i] == ";":
+            continue
+        j, depth = i, 0
+        while j < len(text):
+            depth += {"{": 1, "}": -1}.get(text[j], 0)
+            if depth == 0:
+                break
+            j += 1
+        out[m.group(1)] += text[i : j + 1]
+    return out
+
+
 def _blas_name(sym: str) -> str:
     """xsyrk, xxsyrk, dsyrk, ssyrk_, mkl_domatcopy_ -> syrk / omatcopy."""
     if sym.startswith("x"):
@@ -95,16 +120,25 @@ def _users(tree: Tree, names: list[str], prefix: str = r"\b") -> dict[str, set[s
 
 
 def _family(tree: Tree, wrapper: str, method_rx: str, name, mkl: tuple[str, str, str], ref: tuple[str, str] | None) -> list[str]:
-    """One row per routine: wrapper methods, MKL and reference symbols, files calling a wrapper."""
+    """One row per routine: wrapper methods, the MKL and reference symbols their backend bodies call,
+    and the files calling a wrapper. A symbol outside any method body gets a row of its own name."""
     methods = sorted(set(re.findall(method_rx, tree.show(f"{EXT}/{wrapper}"))))
     by_routine: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for m in methods:
         by_routine[name(m)]["wrap"].add(m)
-    for s in _macro_symbols(tree.show(f"{EXT}/{mkl[0]}"), mkl[1], mkl[2]):
-        by_routine[name(s)]["mkl"].add(s)
+    sources = [("mkl", mkl[0], lambda t: _macro_symbols(t, mkl[1], mkl[2]))]
     if ref:
-        for s in _symbols(tree.show(f"{EXT}/{ref[0]}"), ref[1]):
-            by_routine[name(s)]["ref"].add(s)
+        sources.append(("ref", ref[0], lambda t: _symbols(t, ref[1])))
+    for kind, file, find in sources:
+        text = tree.show(f"{EXT}/{file}")
+        placed = set()
+        for method, body in _bodies(text).items():
+            syms = find(body)
+            if syms:
+                by_routine[name(method)][kind] |= syms
+                placed |= syms
+        for s in find(text) - placed:
+            by_routine[name(s)][kind].add(s)
     users = _users(tree, methods)
     rows = ["| Routine | Wrapper methods | MKL | Reference | Files calling |", "|---|---|---|---|---|"]
     for r in sorted(by_routine):

@@ -7,6 +7,7 @@
   "reviewer_vendor": "anthropic",
   "reviewer_cli": "claude",
   "reviewer_model": "opus",
+  "config_from": "base",
   "created_utc": "2026-11-28T12:00:00Z",
   "verdict": "AGREE",
   "output": "review.txt",

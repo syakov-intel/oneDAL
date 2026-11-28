@@ -6,7 +6,7 @@ Status: draft
 
 ### P1. Holds
 Statement: It holds.
-Evidence: [evidence](evidence.txt)
+Evidence: [check](check.py)
 Run: `python dev/formal/demo/check.py`
 Tier: fast
 

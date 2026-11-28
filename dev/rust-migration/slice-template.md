@@ -1,7 +1,8 @@
 # Slice template
 
-Copy for each algorithm after a go at gate G ([charter.md](charter.md), "After gate G"). A slice
-walks S1 to S4 and is done only at S4. Replace `<algo>` throughout.
+Copy for each algorithm after gate G ([charter.md](charter.md), "After gate G"): the kernel is Rust
+after a go and C++ after a no-go. A slice walks S1 to S4 and is done only at S4. Replace `<algo>`
+throughout.
 
 ## Before code
 
@@ -23,7 +24,7 @@ walks S1 to S4 and is done only at S4. Replace `<algo>` throughout.
 | S2: both kernels linked, legacy default | `x test` in both modes; `x bench` per cell within `[stages.S2]` |
 | S3: new kernel default | `x test`, `x bench` within `[stages.S3]`; consumers link and run |
 | S4: legacy compiled out where S3 holds | ABI identical; retired implementations counted; DAAL-include count lower |
-| Zone promotion | ADR plus a green `CODEOWNERS` line for `rust/kernels/<algo>/` if evidence is complete; `x check zones` |
+| Zone promotion | ADR plus a green `CODEOWNERS` line for the kernel directory (`rust/kernels/<algo>/` for Rust) if evidence is complete; `x check zones` |
 
 Each step: `dev/gates/results/<algo>-<step>.json`, `x review`, `x review --enforce`.
 

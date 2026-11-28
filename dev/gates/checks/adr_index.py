@@ -38,6 +38,9 @@ def run(ctx):
     files = ctx.files()
     stray = [f for f in files if f.startswith(f"{DIR}/") and f != README and not NAME.match(f)]
     errors += [f"{f}: ADR files are named NNNN-kebab-title.md" for f in stray]
+    numbered = [(m.group(1), f) for f in files if (m := NAME.match(f))]
+    for num in sorted({n for n, _ in numbered if sum(n == k for k, _ in numbered) > 1}):
+        errors.append(f"{DIR}: number {num} is used by {', '.join(f for n, f in numbered if n == num)}")
     adrs = _adrs(files)
     meta = {}
     for num, f in sorted(adrs.items()):

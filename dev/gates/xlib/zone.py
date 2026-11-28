@@ -32,7 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from .core import BUDGETS, CODEOWNERS, RED_LEDGER, Ctx, GateError, git, glob_match, run, sha256_text
+from .core import CODEOWNERS, RED_LEDGER, Ctx, GateError, glob_match, run, scratch_git_env, sha256_text
 
 COLORS = ("blue", "green", "yellow", "red")
 RANK = {c: i for i, c in enumerate(COLORS, 1)}
@@ -71,18 +71,21 @@ def parse(text: str | None) -> list[Rule]:
 _SCRATCH: dict[str, Path] = {}
 
 
-def _scratch_repo() -> Path:
-    # An empty repository, so no .gitignore of the checkout can match a path for a rule.
+def _scratch_repo() -> tuple[Path, dict]:
+    # An empty repository with no outside git config, so only the rule under test can match.
     if "repo" not in _SCRATCH:
         tmp = Path(tempfile.mkdtemp(prefix="x-zone-"))
         atexit.register(shutil.rmtree, tmp, True)
-        run(["git", "init", "-q"], cwd=tmp)
-        _SCRATCH["repo"] = tmp
-    return _SCRATCH["repo"]
+        repo = tmp / "repo"
+        repo.mkdir()
+        env = scratch_git_env(tmp)
+        run(["git", "init", "-q"], cwd=repo, env=env)
+        _SCRATCH.update(repo=repo, env=env)
+    return _SCRATCH["repo"], _SCRATCH["env"]
 
 
-def _matches(rule: Rule, paths: list[str], repo: Path) -> set[str]:
-    rule_file = repo / f".rule-{rule.lineno}"
+def _matches(rule: Rule, paths: list[str], repo: Path, env: dict) -> set[str]:
+    rule_file = repo.parent / f"rule-{rule.lineno}"
     rule_file.write_text(rule.pattern + "\n", encoding="utf-8")
     # Case-sensitive like GitHub and the Linux runner of PR 3938, also on Windows and macOS.
     proc = run(
@@ -91,6 +94,7 @@ def _matches(rule: Rule, paths: list[str], repo: Path) -> set[str]:
         cwd=repo,
         input="\0".join(paths) + "\0",
         check=False,
+        env=env,
     )
     if proc.returncode > 1:
         raise GateError(f"git check-ignore failed on {rule.where}: {proc.stderr.decode('utf-8', 'replace')}")
@@ -102,9 +106,9 @@ def classify(rules: list[Rule], paths: list[str]) -> dict[str, Rule | None]:
     owner: dict[str, Rule | None] = {p: None for p in paths}
     if not rules or not paths:
         return owner
-    repo = _scratch_repo()
+    repo, env = _scratch_repo()
     with ThreadPoolExecutor(max_workers=8) as pool:
-        hits = list(pool.map(lambda r: _matches(r, list(paths), repo), rules))
+        hits = list(pool.map(lambda r: _matches(r, list(paths), repo, env), rules))
     for rule, matched in zip(rules, hits):
         for p in matched:
             owner[p] = rule

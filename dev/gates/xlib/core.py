@@ -45,8 +45,15 @@ class GateError(Exception):
     """A gate cannot run (bad input, missing tool); reported without a traceback."""
 
 
+_GIT_LOCATION = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR",
+                 "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX"}
+
+
 def run(cmd, cwd=REPO, input=None, check=True, env=None) -> subprocess.CompletedProcess:
+    """Run a command; git always finds its repository from cwd, never from GIT_DIR and the like."""
     data = input.encode("utf-8") if isinstance(input, str) else input
+    if env is None:
+        env = {k: v for k, v in os.environ.items() if k.upper() not in _GIT_LOCATION}
     proc = subprocess.run(cmd, cwd=cwd, input=data, capture_output=True, check=False, env=env)
     if check and proc.returncode != 0:
         err = proc.stderr.decode("utf-8", "replace").strip()
@@ -61,6 +68,15 @@ def git(*args, cwd=REPO, input=None, check=True) -> str:
 
 def git_ok(*args, cwd=REPO) -> bool:
     return run(["git", *args], cwd=cwd, check=False).returncode == 0
+
+
+def scratch_git_env(scratch: Path, **extra) -> dict[str, str]:
+    """Environment for git in a scratch repository: no GIT_* overrides, no system or global config."""
+    empty = scratch / ".x-empty-gitconfig"
+    empty.write_text("", encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=str(empty), **extra)
+    return env
 
 
 def normalize(text: str) -> str:
@@ -234,15 +250,16 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
     if not src.is_dir():
         return ctx, lambda: None
     tmp = Path(tempfile.mkdtemp(prefix="x-fixture-"))
-    shutil.copytree(src, tmp, dirs_exist_ok=True)
-    env = dict(os.environ, GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
+    repo = tmp / "repo"
+    shutil.copytree(src, repo)
+    env = scratch_git_env(tmp, GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
     ident = ["-c", "user.name=fixture", "-c", "user.email=fixture@invalid", "-c", "core.autocrlf=false",
-             "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={(tmp / '.git' / 'no-hooks').as_posix()}"]
-    run(["git", "init", "-q", "--object-format=sha1"], cwd=tmp)
-    run(["git", *ident, "add", "-A"], cwd=tmp)
-    run(["git", *ident, "commit", "-q", "-m", "fixture"], cwd=tmp, env=env)
-    ctx.repo = tmp
-    ctx.repo_head = git("rev-parse", "HEAD", cwd=tmp).strip()
+             "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={(tmp / 'no-hooks').as_posix()}"]
+    run(["git", "init", "-q", "--object-format=sha1"], cwd=repo, env=env)
+    run(["git", *ident, "add", "-A"], cwd=repo, env=env)
+    run(["git", *ident, "commit", "-q", "-m", "fixture"], cwd=repo, env=env)
+    ctx.repo = repo
+    ctx.repo_head = run(["git", "rev-parse", "HEAD"], cwd=repo, env=env).stdout.decode().strip()
     return ctx, lambda: shutil.rmtree(tmp, ignore_errors=True)
 
 

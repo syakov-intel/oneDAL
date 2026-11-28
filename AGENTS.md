@@ -98,7 +98,7 @@ Read the `AGENTS.md` nearest the files you change. When editing these files, eve
 
 This fork moves CPU kernels from DAAL to Rust (or modern C++), one tracer at a time. Process and tracers: [dev/rust-migration/charter.md](dev/rust-migration/charter.md). Decisions: [docs/adr/README.md](docs/adr/README.md). Rust code: [rust/AGENTS.md](rust/AGENTS.md).
 
-Every gate is `python dev/gates/x <verb>`, exit code 0 or 1:
+Every gate is `python dev/gates/x <verb>` (Python 3.11 or newer, standard library only), exit code 0 or 1:
 
 | Task | Command |
 | --- | --- |

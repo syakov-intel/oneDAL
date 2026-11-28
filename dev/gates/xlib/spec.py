@@ -76,7 +76,7 @@ def parse(text: str) -> tuple[str | None, list[Prop]]:
 
 
 def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
-    """(errors, scopes): a scope is a Bazel package or a path (and its directory) the command names."""
+    """(errors, scopes): a scope is a Bazel package, a directory or a file that the command names."""
     errors, scopes = [], []
     for tok in shlex.split(cmd, posix=True):
         if tok.startswith("//"):
@@ -94,7 +94,7 @@ def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
             if not ctx.exists(path):
                 errors.append(f"path {tok} not found")
             else:
-                scopes += [path, posixpath.dirname(path)] if ctx.path(path).is_file() else [path]
+                scopes.append(path)
     return errors, scopes
 
 
@@ -147,7 +147,7 @@ def validate(ctx: Ctx, rel: str) -> list[str]:
         errors += [f"{where}: Run: {e}" for e in cmd_errors]
         for full in linked:
             if not cmd_errors and not any(full == s or full.startswith(s + "/") for s in scopes):
-                errors.append(f"{where}: Run does not name {full} or a Bazel package or directory holding it")
+                errors.append(f"{where}: Run does not name {full}, nor a directory or Bazel package holding it")
     return errors
 
 

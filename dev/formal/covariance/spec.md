@@ -14,8 +14,9 @@ Options: `bias`, `assume_centered`, result options `cov_matrix`, `cor_matrix`, `
 Out of scope: CSR input, GPU, SPMD (callers are mapped at T5).
 
 Notation: data X has n rows and p columns, row x_i. Partial result (oneDAL `partial_n_rows`,
-`partial_sum`, `partial_crossproduct`; DAAL `nObservations`, `sum`, `crossProduct`): n,
-s = sum_i x_i, and the centered cross-product P = sum_i (x_i - s/n)(x_i - s/n)^T.
+`partial_sum`, `partial_crossproduct`; DAAL `nObservations`, `sum`, `crossProduct`): n, the sums
+s, and the cross-product P. By default s = sum_i x_i and P = sum_i (x_i - s/n)(x_i - s/n)^T
+(centered). With `assume_centered` the sums are not accumulated (s = 0) and P = sum_i x_i x_i^T.
 
 ## Numerical contract
 
@@ -82,8 +83,8 @@ Evidence: pending T4a: differential test asserting cov[i][j] == cov[j][i] for bo
 Tier: fast
 
 ### P9. Merge algebra
-Statement: merging (n, s, P) partial results is associative and commutative, an empty partial result is neutral, and the merge of two partials equals the partial of the concatenated rows.
-Assumptions: exact arithmetic over the reals; extends dev/formal/lean/OnedalStats/Moments.lean (count, mean, M2) to cross-products.
+Statement: in both modes of Notation, merging (n, s, P) partial results is associative and commutative, an empty partial result is neutral, and the merge of two partials equals the partial of the concatenated rows.
+Assumptions: exact arithmetic over the reals; both partials use the same `assume_centered`; extends dev/formal/lean/OnedalStats/Moments.lean (count, mean, M2) to cross-products.
 Evidence: pending T4b: Lean theorem under dev/formal/covariance/lean/
 Tier: slow
 
@@ -95,7 +96,7 @@ Tier: fast
 
 ### P11. Partial-state interchange
 Statement: a partial result produced by the legacy kernel continues in the Rust kernel and the reverse, with the P3 result.
-Assumptions: the public partial result fields listed under Notation.
+Assumptions: the public partial result fields and their two modes listed under Notation.
 Evidence: pending T4b: both-mode online test
 Tier: fast
 

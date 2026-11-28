@@ -18,8 +18,8 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
-from pathlib import Path
 
 from . import review, spec, zone
 from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures
@@ -68,13 +68,13 @@ def _check(args) -> int:
 
 def _expand(ctx: Ctx, paths: list[str]) -> list[str]:
     out = []
-    root = ctx.root.resolve()
+    root = os.path.abspath(ctx.root)
     for p in paths:
-        full = Path(p).resolve()
-        if Path(p).is_absolute() or full.exists():
-            if full != root and root not in full.parents:
+        # abspath and relpath keep the case as typed: matching is case-sensitive even on Windows.
+        if os.path.isabs(p) or os.path.exists(p):
+            p = os.path.relpath(os.path.abspath(p), root)
+            if p == os.pardir or p.startswith(os.pardir + os.sep):
                 raise GateError(f"{p} is outside the repository")
-            p = full.relative_to(root).as_posix() if full != root else "."
         p = p.replace("\\", "/").strip("/") if p not in ("/", ".") else ""
         if p == "" or ctx.path(p).is_dir():
             out += [f for f in ctx.files() if not p or f.startswith(p + "/")]
