@@ -21,7 +21,7 @@ import argparse
 import sys
 
 from . import review, spec, zone
-from .core import REPO, Ctx, GateError, discover, run_fixtures
+from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures
 
 NOT_YET = {
     "build": "Make and Bazel builds at the pin: tracer T0 (dev/rust-migration/tracers/T0.md); "
@@ -140,8 +140,11 @@ def _verify(args) -> int:
     tiers = ("fast", "slow") if args.slow else ("fast",)
     outcomes = spec.verify(ctx, rel, tiers, args.dry_run) if not errors else []
     for o in outcomes:
+        if o.state == "pending" and args.due and TRACERS.index(o.prop.pending.group(1)) > TRACERS.index(args.due):
+            o.state = "not due"
         print(f"{o.state:11} P{o.prop.num}. {o.prop.title}  {o.detail}")
-    counts = {s: sum(o.state == s for o in outcomes) for s in ("passed", "failed", "unavailable", "pending", "skipped", "listed")}
+    states = ("passed", "failed", "unavailable", "pending", "not due", "skipped", "listed")
+    counts = {s: sum(o.state == s for o in outcomes) for s in states}
     print("verify " + args.algo + ": " + ", ".join(f"{n} {s}" for s, n in counts.items() if n))
     ok = not errors and not args.dry_run and counts["failed"] == counts["unavailable"] == counts["pending"] == 0
     return 0 if ok else 1
@@ -157,6 +160,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("algo")
     p.add_argument("--slow", action="store_true", help="also run the slow tier (Lean, TLA+)")
     p.add_argument("--dry-run", action="store_true", help="list the commands without running them")
+    p.add_argument("--due", choices=TRACERS, help="allow properties pending on a later tracer")
     p = sub.add_parser("check", help="run the checks (or their fixtures)")
     p.add_argument("names", nargs="*")
     p.add_argument("--fixtures", action="store_true", help="run every check on its pass and fail fixtures")

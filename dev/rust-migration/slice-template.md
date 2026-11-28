@@ -1,0 +1,40 @@
+# Slice template
+
+Copy for each algorithm after a go at gate G ([charter.md](charter.md), "After gate G"). A slice
+walks S1 to S4 and is done only at S4. Replace `<algo>` throughout.
+
+## Before code
+
+- Spec: `dev/formal/<algo>/spec.md` from `dev/formal/_template/spec.md`; every property linked
+  or `pending <tracer>`; `x check spec_evidence` exits 0.
+- Callers and DAAL coupling: each DAAL header and symbol the algorithm uses, with file and line;
+  each `_daal_*` or `daal::` service the slice keeps is listed here as debt (ADR 0004).
+- Reuse: services from `dev/gates/reuse-inventory.md` through shims (ADR 0002); a missing
+  oneDAL-side shim is added by this slice.
+- Budgets: the slice uses the frozen `[stages.*]` of `dev/gates/budgets.toml`; a change is a
+  red-zone change with a reason.
+
+## Steps
+
+| Step | Gate (exit 0) |
+| --- | --- |
+| S1: kernel behind the flag, flag off | `x build`, `x test`; symbols and ABI equal the baseline |
+| Oracle and differential tests | `x verify <algo>` |
+| S2: both kernels linked, legacy default | `x test` in both modes; `x bench` per cell within `[stages.S2]` |
+| S3: new kernel default | `x test`, `x bench` within `[stages.S3]`; consumers link and run |
+| S4: legacy compiled out where S3 holds | ABI identical; retired implementations counted; DAAL-include count lower |
+| Zone promotion | ADR plus a green `CODEOWNERS` line for `rust/kernels/<algo>/` if evidence is complete; `x check zones` |
+
+Each step: `dev/gates/results/<algo>-<step>.json`, `x review`, `x review --enforce`.
+
+## Record
+
+| Item | Value |
+| --- | --- |
+| Algorithm | `<algo>` |
+| Spec | `dev/formal/<algo>/spec.md` |
+| Kernel | `rust/kernels/<algo>/` or the C++ arm |
+| DAAL debt kept | |
+| ADR (at most one) | |
+| Results | `dev/gates/results/<algo>-*.json` |
+| Platforms at S4 | Linux x86-64 first; others per T6 |
