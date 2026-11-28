@@ -84,14 +84,34 @@ def _runner_errors(ctx: Ctx, cmd: str) -> list[str]:
         toks = shlex.split(seg)
         if not toks or toks[0] == "cd":
             continue
-        prog = toks[0]
+        prog, args = toks[0], toks[1:]
         if prog in RUNNERS:
             subs = RUNNERS[prog]
-            if subs and (len(toks) < 2 or toks[1] not in subs):
-                errors.append(f"{prog} must be followed by one of {', '.join(sorted(subs))}")
+            first = next((a for a in args if not a.startswith("-")), None)
+            if subs and first not in subs:
+                errors.append(f"{prog} must run one of {', '.join(sorted(subs))}")
+            if "-c" in args and prog != "bazel":
+                errors.append(f"{prog} -c runs inline code, not the linked evidence")
         elif not ("/" in prog and ctx.exists(prog)):
             errors.append(f"{prog} is not a test runner ({', '.join(sorted(RUNNERS))}) or a repository script")
     return errors
+
+
+def _strip_comments(build: str) -> str:
+    """BUILD text without `#` comments; a `#` inside a string literal stays."""
+    out = []
+    for line in build.splitlines():
+        quote = None
+        for i, c in enumerate(line):
+            if quote:
+                quote = None if c == quote else quote
+            elif c in "\"'":
+                quote = c
+            elif c == "#":
+                line = line[:i]
+                break
+        out.append(line)
+    return "\n".join(out)
 
 
 def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
@@ -102,7 +122,7 @@ def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
             pkg, _, target = tok[2:].partition(":")
             target = target or pkg.rsplit("/", 1)[-1]
             build = next((f"{pkg}/{b}" for b in ("BUILD", "BUILD.bazel") if ctx.exists(f"{pkg}/{b}")), None)
-            code = re.sub(r"#[^\n]*", "", ctx.text(build)) if build else ""
+            code = _strip_comments(ctx.text(build)) if build else ""
             if build is None:
                 errors.append(f"Bazel package {pkg} not found")
             elif not re.search(rf"\bname\s*=\s*\"{re.escape(target)}\"", code):
