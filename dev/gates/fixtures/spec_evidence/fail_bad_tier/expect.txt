@@ -1,0 +1,1 @@
+P1: Tier must be one of fast, slow

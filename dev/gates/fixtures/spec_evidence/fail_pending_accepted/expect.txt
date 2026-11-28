@@ -1,0 +1,1 @@
+P2: an accepted spec cannot have pending evidence

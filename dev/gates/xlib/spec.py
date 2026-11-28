@@ -157,6 +157,7 @@ def verify(ctx: Ctx, rel: str, tiers: tuple[str, ...], dry_run: bool) -> list[Ou
     """Run the Run: command of every linked property in the given tiers."""
     _, props = parse(ctx.text(rel))
     out = []
+    ran: dict[str, int] = {}
     for p in props:
         if p.pending:
             out.append(Outcome(p, "pending", f"{p.pending.group(1)}: {p.pending.group(2)}"))
@@ -171,6 +172,7 @@ def verify(ctx: Ctx, rel: str, tiers: tuple[str, ...], dry_run: bool) -> list[Ou
         elif missing:
             out.append(Outcome(p, "unavailable", f"{', '.join(missing)} not found: {cmd}"))
         else:
-            proc = subprocess.run(cmd, shell=True, cwd=ctx.root)
-            out.append(Outcome(p, "passed" if proc.returncode == 0 else "failed", cmd))
+            if cmd not in ran:
+                ran[cmd] = subprocess.run(cmd, shell=True, cwd=ctx.root).returncode
+            out.append(Outcome(p, "passed" if ran[cmd] == 0 else "failed", cmd))
     return out
