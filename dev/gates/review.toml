@@ -1,0 +1,43 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+# `x review` runs the vendor other than the author's, read-only; the prompt goes to stdin.
+# Placeholders: $base, $head, $author, $reviewer, $diff_sha256.
+
+timeout_s = 3600
+prompt = """
+You are an independent code reviewer from $reviewer; the change was written with a model from $author.
+Review only. Do not edit, create or delete any file, do not commit and never push.
+
+Change under review: `git diff $base $head` in this repository
+(sha256 of `git diff --binary --full-index --no-color --no-ext-diff --no-renames $base $head` is $diff_sha256).
+Context: AGENTS.md (section "Rust backend"), dev/rust-migration/charter.md, the ADRs in docs/adr/
+the change touches or depends on, and dev/formal/<algo>/spec.md of any algorithm it changes.
+You may run `python dev/gates/x check` and `python dev/gates/x check --fixtures`.
+
+Report blocking findings (wrong behavior, a broken invariant, a weakened check, a gate without a
+failing fixture, a claim the repository does not support) as B1, B2, ... and non-blocking ones as
+N1, N2, ..., each with file and line and a concrete reason.
+End with exactly one line: VERDICT: AGREE or VERDICT: CHANGES REQUIRED
+"""
+
+[vendors.openai]
+model = "us.openai.gpt-6.2-sol"
+command = ["codex", "exec", "-s", "read-only", "--skip-git-repo-check", "--ephemeral",
+           "-m", "{model}", "-c", "model_reasoning_effort=\"xhigh\"", "-"]
+
+[vendors.anthropic]
+model = "opus"
+command = ["claude", "-p", "--permission-mode", "plan", "--model", "{model}"]

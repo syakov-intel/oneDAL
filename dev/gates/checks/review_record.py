@@ -1,0 +1,34 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+"""Review record (E7): a fresh, cross-vendor, settled record exists for the diff; run by `x review --enforce`."""
+
+import tomllib
+
+from xlib import review
+
+# Records live outside the tree, so `x check` leaves this to `x review --enforce` on the trusted base.
+TREE_CHECK = False
+
+
+def run(ctx):
+    if ctx.fixture:
+        meta = tomllib.loads((ctx.case / "review-case.toml").read_text(encoding="utf-8"))
+        records = review.load_records(ctx.case / "records")
+        return review.enforce(records, meta["base_sha"], meta["diff_sha256"], meta.get("author_vendor"))
+    base, head = ctx.base_ref(), ctx.opts.get("head", "HEAD")
+    author = ctx.opts.get("author") or review.author_vendor(base, head, ctx.repo)
+    dsha = review.diff_sha256(base, head, ctx.repo)
+    return review.enforce(review.load_records(review.store(ctx.repo)), base, dsha, author)

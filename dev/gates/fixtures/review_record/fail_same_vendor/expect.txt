@@ -1,0 +1,1 @@
+same-vendor: author is anthropic; no record from openai for this diff

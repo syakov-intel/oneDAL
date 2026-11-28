@@ -100,11 +100,12 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None) -
             old = ", ".join(sorted({str(r.get("diff_sha256", "?"))[:12] for r in for_base}))
             return [f"stale: records for base {base[:12]} cover diff {old}, not the current diff {diff_sha[:12]}"]
         return [f"missing: no review record for base {base[:12]} and diff {diff_sha[:12]}"]
-    bad_format = [r["_file"] for r in current if r.get("format") != FORMAT]
-    other = [r for r in current if r.get("format") == FORMAT and r.get("reviewer_vendor") in OTHER and r.get("reviewer_vendor") != author]
+    valid = [r for r in current if r.get("format") == FORMAT]
+    if not valid:
+        return [f"unreadable: {', '.join(r['_file'] for r in current)} not in record format {FORMAT}"]
+    other = [r for r in valid if r.get("reviewer_vendor") in OTHER and r.get("reviewer_vendor") != author]
     if not other:
-        msg = f"same-vendor: author is {author}; no record from {OTHER[author]} for this diff"
-        return [msg] + ([f"unknown record format in {', '.join(bad_format)}"] if bad_format else [])
+        return [f"same-vendor: author is {author}; no record from {OTHER[author]} for this diff"]
     settled = [r for r in other if r.get("verdict") == "AGREE" or str(r.get("dismissal") or "").strip()]
     if not settled:
         return [f"unsettled: {OTHER[author]} verdict is {other[-1].get('verdict')!r} and no dismissal reason is recorded"]
