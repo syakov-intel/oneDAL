@@ -36,7 +36,7 @@ End with exactly one line: VERDICT: AGREE or VERDICT: CHANGES REQUIRED
 [vendors.openai]
 model = "us.openai.gpt-6.2-sol"
 command = ["codex", "exec", "-s", "read-only", "--skip-git-repo-check", "--ephemeral",
-           "-m", "{model}", "-c", "model_reasoning_effort=\"xhigh\"", "-"]
+           "-m", "{model}", "-c", "model_reasoning_effort=xhigh", "-"]
 
 [vendors.anthropic]
 model = "opus"

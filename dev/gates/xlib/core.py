@@ -177,7 +177,7 @@ class Ctx:
         return self._cache["files"]
 
     def changes(self) -> list[tuple[str, str]]:
-        """(status, path) for files added (A), modified (M) or deleted (D) since the base."""
+        """(status, path) for every file added (A), modified (M) or deleted (D) since the base."""
         if "changes" in self._cache:
             return self._cache["changes"]
         result: list[tuple[str, str]] = []
@@ -195,8 +195,6 @@ class Ctx:
                 result.append((status[0], path))
             out = git("ls-files", "--others", "--exclude-standard", "-z", cwd=self.root)
             result += [("A", f) for f in out.split("\0") if f]
-            excl = self.budgets().get("scan", {}).get("exclude", [])
-            result = [(s, p) for s, p in result if not any(glob_match(g, p) for g in excl)]
         self._cache["changes"] = sorted(set(result), key=lambda sp: sp[1])
         return self._cache["changes"]
 
