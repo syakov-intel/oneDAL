@@ -1,0 +1,226 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+"""Color zones from CODEOWNERS with the matching of PR 3938 (.github/workflows/inform_ai_level.yaml).
+
+Each rule is checked alone with `git check-ignore --no-index`, the last matching rule wins,
+the color is the text after the rule's last `#`, and a file no rule matches is yellow.
+"""
+
+from __future__ import annotations
+
+import difflib
+import json
+import tempfile
+import tomllib
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+
+from .core import BUDGETS, CODEOWNERS, RED_LEDGER, Ctx, GateError, git, glob_match, run, sha256_text
+
+COLORS = ("blue", "green", "yellow", "red")
+RANK = {c: i for i, c in enumerate(COLORS, 1)}
+
+
+@dataclass(frozen=True)
+class Rule:
+    lineno: int
+    pattern: str
+    owners: tuple[str, ...]
+    color: str | None
+    text: str
+
+    @property
+    def where(self) -> str:
+        return f"CODEOWNERS:{self.lineno} {self.pattern}"
+
+
+def parse(text: str | None) -> list[Rule]:
+    rules = []
+    for lineno, line in enumerate((text or "").splitlines(), 1):
+        parts = line.strip().split(None, 1)
+        if not parts or parts[0].startswith("#"):
+            continue
+        rest = parts[1] if len(parts) > 1 else ""
+        owners = []
+        for tok in rest.split():
+            if tok.startswith("#"):
+                break
+            owners.append(tok)
+        color = rest.rsplit("#", 1)[1] if "#" in rest else None
+        rules.append(Rule(lineno, parts[0], tuple(owners), color, line.rstrip()))
+    return rules
+
+
+_SCRATCH: dict[str, Path] = {}
+
+
+def _scratch_repo() -> Path:
+    # An empty repository, so no .gitignore of the checkout can match a path for a rule.
+    if "repo" not in _SCRATCH:
+        tmp = Path(tempfile.mkdtemp(prefix="x-zone-"))
+        run(["git", "init", "-q"], cwd=tmp)
+        _SCRATCH["repo"] = tmp
+    return _SCRATCH["repo"]
+
+
+def _matches(rule: Rule, paths: list[str], repo: Path) -> set[str]:
+    rule_file = repo / f".rule-{rule.lineno}"
+    rule_file.write_text(rule.pattern + "\n", encoding="utf-8")
+    proc = run(
+        ["git", "-c", f"core.excludesFile={rule_file.as_posix()}", "check-ignore", "--no-index", "--stdin", "-z"],
+        cwd=repo,
+        input="\0".join(paths) + "\0",
+        check=False,
+    )
+    if proc.returncode > 1:
+        raise GateError(f"git check-ignore failed on {rule.where}: {proc.stderr.decode('utf-8', 'replace')}")
+    return {p for p in proc.stdout.decode("utf-8", "replace").split("\0") if p}
+
+
+def classify(rules: list[Rule], paths: list[str]) -> dict[str, Rule | None]:
+    """Map each path to the last rule that matches it, or None."""
+    owner: dict[str, Rule | None] = {p: None for p in paths}
+    if not rules or not paths:
+        return owner
+    repo = _scratch_repo()
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        hits = list(pool.map(lambda r: _matches(r, list(paths), repo), rules))
+    for rule, matched in zip(rules, hits):
+        for p in matched:
+            owner[p] = rule
+    return owner
+
+
+def color_of(rule: Rule | None) -> str | None:
+    """Zone color; None when the rule carries no known color (PR 3938 warns and skips it)."""
+    if rule is None:
+        return "yellow"
+    return rule.color if rule.color in RANK else None
+
+
+def level(colors) -> str:
+    known = [c for c in colors if c in RANK]
+    return max(known, key=RANK.get) if known else "none"
+
+
+def mode(ctx: Ctx) -> str:
+    return ctx.budgets().get("mode", "bring-up")
+
+
+# Red-zone change report.
+
+
+@dataclass
+class RedChange:
+    path: str
+    status: str
+    why_red: str
+    values: list[str]
+    sha256: str
+    reason: str | None
+    problem: str | None
+
+
+def _flatten(prefix: str, value, out: dict):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            _flatten(f"{prefix}.{k}" if prefix else k, v, out)
+    else:
+        out[prefix] = value
+
+
+def _toml_values(old: str | None, new: str | None) -> list[str] | None:
+    try:
+        a, b = {}, {}
+        _flatten("", tomllib.loads(old or ""), a)
+        _flatten("", tomllib.loads(new or ""), b)
+    except tomllib.TOMLDecodeError:
+        return None
+    def show(d, k):
+        return json.dumps(d[k]) if k in d else "(absent)"
+
+    keys = sorted(k for k in set(a) | set(b) if (k in a) != (k in b) or a.get(k) != b.get(k))
+    return [f"{k}: {show(a, k)} -> {show(b, k)}" for k in keys]
+
+
+def values_changed(path: str, old: str | None, new: str | None) -> list[str]:
+    if path.endswith(".toml"):
+        vals = _toml_values(old, new)
+        if vals is not None:
+            return vals
+    diff = difflib.unified_diff((old or "").splitlines(), (new or "").splitlines(), lineterm="", n=0)
+    return [d for d in diff if d[:1] in "+-" and not d.startswith(("+++", "---"))]
+
+
+def red_changes(ctx: Ctx) -> list[RedChange]:
+    changes = ctx.changes()
+    paths = [p for _, p in changes]
+    new_rules = parse(ctx.text(CODEOWNERS) if ctx.exists(CODEOWNERS) else None)
+    base_rules = parse(ctx.base_text(CODEOWNERS))
+    now, before = classify(new_rules, paths), classify(base_rules, paths)
+    red_globs = ctx.budgets().get("zones", {}).get("red", [])
+    ledger = {}
+    for entry in ctx.toml(RED_LEDGER, default={}).get("change", []):
+        ledger[entry.get("path")] = entry
+    out = []
+    for status, path in changes:
+        why = []
+        if color_of(now[path]) == "red":
+            why.append(now[path].where)
+        if color_of(before[path]) == "red":
+            why.append(f"base {before[path].where}")
+        why += [f"budgets.toml zones.red {g}" for g in red_globs if glob_match(g, path)]
+        if not why:
+            continue
+        new = ctx.text(path) if ctx.exists(path) else None
+        digest = sha256_text(new) if new is not None else "deleted"
+        entry = ledger.get(path)
+        reason = (entry or {}).get("reason", "").strip() or None
+        problem = None
+        if entry is None:
+            problem = f"no entry in {RED_LEDGER}"
+        elif entry.get("sha256") != digest:
+            problem = f"stale entry in {RED_LEDGER}: sha256 {entry.get('sha256')} != {digest}"
+        elif reason is None:
+            problem = f"empty reason in {RED_LEDGER}"
+        values = values_changed(path, ctx.base_text(path), new)
+        out.append(RedChange(path, status, "; ".join(why), values, digest, reason, problem))
+    listed = {c.path for c in out}
+    for path in sorted(set(ledger) - listed):
+        out.append(RedChange(path, "-", "ledger only", [], "", None, f"{RED_LEDGER} lists a path that is not a changed red file"))
+    return out
+
+
+def render_report(ctx: Ctx, items: list[RedChange]) -> str:
+    lines = [f"Red-zone change report (mode {mode(ctx)}, base {ctx.base_ref()[:12]})"]
+    if not items:
+        lines.append("  no would-be-red file changed")
+    for c in items:
+        lines.append(f"{c.path} [{c.status}] red by: {c.why_red}")
+        lines.append(f"  reason: {c.reason or '(none)'}")
+        if c.problem:
+            lines.append(f"  PROBLEM: {c.problem}")
+        lines += [f"  {v}" for v in c.values]
+    return "\n".join(lines)
+
+
+def github_errors(repo_ref: str) -> list[dict]:
+    """CODEOWNERS errors GitHub reports for OWNER/REPO[@REF] (needs `gh` and network)."""
+    repo, _, ref = repo_ref.partition("@")
+    url = f"repos/{repo}/codeowners/errors" + (f"?ref={ref}" if ref else "")
+    out = run(["gh", "api", url], check=True).stdout.decode("utf-8", "replace")
+    return json.loads(out).get("errors", [])

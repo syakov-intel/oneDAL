@@ -1,0 +1,18 @@
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 3899
+state = "merged"
+merge_sha = "7b5c8f11257ecdf0c61b9bb970e213e94bb13e68"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59" }]
+
+[[pr]]
+number = 2
+state = "open"
+applied = "no"

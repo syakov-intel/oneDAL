@@ -1,0 +1,185 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+"""Command line of dev/gates/x."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from . import review, spec, zone
+from .core import REPO, Ctx, GateError, discover, run_fixtures
+
+NOT_YET = {
+    "build": "Make and Bazel builds at the pin: tracer T0 (dev/rust-migration/tracers/T0.md); "
+    "the Rust staticlib: tracer T1 (dev/rust-migration/tracers/T1.md)",
+    "test": "Bazel CPU tests and the Make package smoke test: tracer T0 (dev/rust-migration/tracers/T0.md)",
+    "bench": "benchmark harness and its precision: tracer T0 (dev/rust-migration/tracers/T0.md)",
+}
+
+
+def _check(args) -> int:
+    checks = discover()
+    if args.list:
+        for c in checks:
+            print(f"{c.name:16} {'' if c.tree else '(x review --enforce) '}{c.doc}")
+        return 0
+    if args.fixtures:
+        bad = run_fixtures(checks, set(args.names) or None)
+        print(f"fixtures: {bad} failed" if bad else "fixtures: all passed")
+        return 1 if bad else 0
+    ctx = Ctx(root=REPO, base=args.base)
+    unknown = set(args.names) - {c.name for c in checks}
+    if unknown:
+        raise GateError(f"unknown check(s): {', '.join(sorted(unknown))}")
+    print(f"x check (base {ctx.base_ref()[:12]}, mode {zone.mode(ctx)})")
+    failed = 0
+    for c in checks:
+        if args.names and c.name not in args.names:
+            continue
+        if not c.tree:
+            print(f"--   {c.name}: runs in `x review --enforce` (trusted base), not on the tree")
+            continue
+        try:
+            msgs = c.run(ctx)
+        except GateError as e:
+            msgs = [f"error: {e}"]
+        print(f"{'ok  ' if not msgs else 'FAIL'} {c.name}")
+        for m in msgs:
+            print(f"       {m}")
+        failed += bool(msgs)
+    print(f"{failed} check(s) failed" if failed else "all checks passed")
+    return 1 if failed else 0
+
+
+def _expand(ctx: Ctx, paths: list[str]) -> list[str]:
+    out = []
+    for p in paths:
+        p = p.replace("\\", "/").strip("/") if p not in ("/", ".") else ""
+        if p == "" or ctx.path(p).is_dir():
+            out += [f for f in ctx.files() if not p or f.startswith(p + "/")]
+        else:
+            out.append(p)
+    return out
+
+
+def _zone(args) -> int:
+    ctx = Ctx(root=REPO, base=args.base)
+    if args.github:
+        errs = zone.github_errors(args.github)
+        for e in errs:
+            print(f"line {e.get('line')}: {e.get('kind')}: {e.get('message', '').splitlines()[0]}")
+        print(f"{len(errs)} CODEOWNERS error(s) reported by GitHub for {args.github}")
+        return 1 if errs else 0
+    if args.report:
+        items = zone.red_changes(ctx)
+        print(zone.render_report(ctx, items))
+        return 1 if any(c.problem for c in items) else 0
+    paths = [p for _, p in ctx.changes()] if args.changed else _expand(ctx, args.paths)
+    if not paths:
+        raise GateError("give paths, --changed, --report or --github")
+    owner = zone.classify(zone.parse(ctx.text(zone.CODEOWNERS)), paths)
+    colors = []
+    for p in paths:
+        c = zone.color_of(owner[p])
+        colors.append(c)
+        where = owner[p].where if owner[p] else "no rule (unowned = yellow)"
+        print(f"{c or 'unknown':7} {p}  {where}")
+    lvl = zone.level(colors)
+    md = zone.mode(ctx)
+    print(f"level: {lvl} (mode {md}: {'reported, not blocked' if md == 'bring-up' else 'red needs a named human'})")
+    return 1 if md == "enforced" and lvl == "red" else 0
+
+
+def _review(args) -> int:
+    base = args.base or Ctx(root=REPO).pin_sha()
+    head = args.head
+    author = args.author or review.author_vendor(base, head)
+    if args.enforce:
+        ctx = Ctx(root=REPO, base=base, opts={"author": author, "head": head})
+        msgs = [c for c in discover() if c.name == "review_record"][0].run(ctx)
+        for m in msgs:
+            print(f"FAIL {m}")
+        print("review record: ok" if not msgs else "review record: rejected")
+        return 1 if msgs else 0
+    if args.dismiss:
+        print(f"dismissal written to {review.dismiss(base, head, args.dismiss)}")
+        return 0
+    if author not in review.VENDORS:
+        raise GateError(f"author vendor is {author or 'unknown'}; pass --author anthropic|openai")
+    path = review.run_review(base, head, author, dry_run=args.dry_run)
+    if path:
+        rec = path.read_text(encoding="utf-8")
+        print(f"record: {path}\n{rec}")
+    return 0
+
+
+def _verify(args) -> int:
+    ctx = Ctx(root=REPO)
+    rel = f"dev/formal/{args.algo}/spec.md"
+    if not ctx.exists(rel):
+        have = ", ".join(sorted(r.split("/")[2] for r in spec.specs(ctx))) or "none"
+        raise GateError(f"no {rel}; specs: {have}")
+    errors = spec.validate(ctx, rel)
+    for e in errors:
+        print(f"FAIL {e}")
+    tiers = ("fast", "slow") if args.slow else ("fast",)
+    outcomes = spec.verify(ctx, rel, tiers, args.dry_run) if not errors else []
+    for o in outcomes:
+        print(f"{o.state:11} P{o.prop.num}. {o.prop.title}  {o.detail}")
+    counts = {s: sum(o.state == s for o in outcomes) for s in ("passed", "failed", "unavailable", "pending", "skipped", "listed")}
+    print("verify " + args.algo + ": " + ", ".join(f"{n} {s}" for s, n in counts.items() if n))
+    ok = not errors and not args.dry_run and counts["failed"] == counts["unavailable"] == counts["pending"] == 0
+    return 0 if ok else 1
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="x", description="One entry point: python dev/gates/x <verb>.")
+    sub = ap.add_subparsers(dest="verb", required=True)
+    for verb, what in NOT_YET.items():
+        p = sub.add_parser(verb, help=f"not yet: {what.split(':')[0]}")
+        p.add_argument("rest", nargs=argparse.REMAINDER)
+    p = sub.add_parser("verify", help="check an algorithm spec and run its fast-tier evidence")
+    p.add_argument("algo")
+    p.add_argument("--slow", action="store_true", help="also run the slow tier (Lean, TLA+)")
+    p.add_argument("--dry-run", action="store_true", help="list the commands without running them")
+    p = sub.add_parser("check", help="run the checks (or their fixtures)")
+    p.add_argument("names", nargs="*")
+    p.add_argument("--fixtures", action="store_true", help="run every check on its pass and fail fixtures")
+    p.add_argument("--list", action="store_true")
+    p.add_argument("--base", help="base commit for diffs (default: the pin)")
+    p = sub.add_parser("zone", help="color zone of paths; red-zone change report")
+    p.add_argument("paths", nargs="*")
+    p.add_argument("--changed", action="store_true", help="zone of every file changed since the base")
+    p.add_argument("--report", action="store_true", help="red-zone change report: old value, new value, reason")
+    p.add_argument("--base", help="base commit (default: the pin)")
+    p.add_argument("--github", metavar="OWNER/REPO[@REF]", help="CODEOWNERS errors reported by GitHub")
+    p = sub.add_parser("review", help="cross-vendor review of base..head; --enforce checks the record")
+    p.add_argument("--base", help="base commit (default: the pin)")
+    p.add_argument("--head", default="HEAD")
+    p.add_argument("--author", choices=review.VENDORS, help="vendor that wrote the diff (default: commit trailers)")
+    p.add_argument("--dry-run", action="store_true", help="print the reviewer command and prompt")
+    p.add_argument("--enforce", action="store_true", help="reject a missing, stale, same-vendor or unsettled record")
+    p.add_argument("--dismiss", metavar="REASON", help="record a written dismissal of the remaining findings")
+    args = ap.parse_args(argv)
+    try:
+        if args.verb in NOT_YET:
+            print(f"x {args.verb}: not implemented yet; {NOT_YET[args.verb]}", file=sys.stderr)
+            return 1
+        return {"check": _check, "zone": _zone, "review": _review, "verify": _verify}[args.verb](args)
+    except GateError as e:
+        print(f"x {args.verb}: {e}", file=sys.stderr)
+        return 2

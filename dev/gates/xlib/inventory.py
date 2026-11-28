@@ -1,0 +1,248 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+"""Reuse inventory: what oneDAL takes from MKL/OpenBLAS, TBB and its own helpers, read at one commit."""
+
+from __future__ import annotations
+
+import re
+from collections import defaultdict
+from pathlib import Path
+
+from .core import run
+
+OUTPUT = "dev/gates/reuse-inventory.md"
+EXT = "cpp/daal/src/externals"
+NOT_EXT = f":(exclude){EXT}"
+DAAL_INCLUDE = r'#\s*include\s*[<"](daal/|src/|include/|algorithms/|services/|data_management/)'
+
+
+class Tree:
+    """Read-only view of one commit."""
+
+    def __init__(self, repo: Path, sha: str):
+        self.repo, self.sha = repo, sha
+
+    def show(self, path: str) -> str:
+        proc = run(["git", "show", f"{self.sha}:{path}"], cwd=self.repo, check=False)
+        return proc.stdout.decode("utf-8", "replace").replace("\r\n", "\n") if proc.returncode == 0 else ""
+
+    def grep(self, pattern: str, *paths: str) -> list[tuple[str, str]]:
+        """(path, match) for every match of an extended regex."""
+        cmd = ["git", "grep", "-o", "-I", "-E", "-e", pattern, self.sha, "--", *(paths or ["."])]
+        proc = run(cmd, cwd=self.repo, check=False)
+        if proc.returncode > 1:
+            raise RuntimeError(proc.stderr.decode("utf-8", "replace"))
+        out = []
+        for line in proc.stdout.decode("utf-8", "replace").splitlines():
+            _, path, match = line.split(":", 2)
+            out.append((path, match))
+        return out
+
+    def ls(self, prefix: str, dirs: bool = False) -> list[str]:
+        args = ["git", "ls-tree", "-r", "--name-only"] + (["-d"] if dirs else []) + [self.sha, "--", prefix]
+        return run(args, cwd=self.repo).stdout.decode("utf-8", "replace").split()
+
+
+def _symbols(text: str, pattern: str) -> set[str]:
+    return {s for s in re.findall(pattern, text, re.S) if s != "f_name"}
+
+
+def _blas_name(sym: str) -> str:
+    """xsyrk, xxsyrk, dsyrk, ssyrk_, mkl_domatcopy_ -> syrk / omatcopy."""
+    if sym.startswith("x"):
+        return re.sub(r"^xx?", "", sym)
+    return re.sub(r"^(mkl_)?[sd]", "", sym).rstrip("_")
+
+
+def _vml_name(sym: str) -> str:
+    """vExp, vmdExp, vsAdd -> Exp / Add."""
+    return re.sub(r"^v(m?[sd])?(?=[A-Z])", "", sym)
+
+
+def _users(tree: Tree, names: list[str], prefix: str = r"\b") -> dict[str, set[str]]:
+    users: dict[str, set[str]] = defaultdict(set)
+    if not names:
+        return users
+    for path, match in tree.grep(prefix + "(" + "|".join(sorted(names)) + r")\s*[(<]", "cpp", NOT_EXT):
+        users[re.sub(r"[\s(<]+$", "", match)].add(path)
+    return users
+
+
+def _family(tree: Tree, wrapper: str, method_rx: str, name, mkl: tuple[str, str], ref: tuple[str, str] | None) -> list[str]:
+    """One row per routine: wrapper methods, MKL and reference symbols, files calling a wrapper."""
+    methods = sorted(set(re.findall(method_rx, tree.show(f"{EXT}/{wrapper}"))))
+    by_routine: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    for m in methods:
+        by_routine[name(m)]["wrap"].add(m)
+    for kind, src in (("mkl", mkl), ("ref", ref)):
+        if src:
+            for s in _symbols(tree.show(f"{EXT}/{src[0]}"), src[1]):
+                by_routine[name(s)][kind].add(s)
+    users = _users(tree, methods)
+    rows = ["| Routine | Wrapper methods | MKL | Reference | Files calling |", "|---|---|---|---|---|"]
+    for r in sorted(by_routine):
+        d = by_routine[r]
+        files = set().union(set(), *(users.get(m, set()) for m in d["wrap"]))
+        cells = [", ".join(sorted(d[k])) or "-" for k in ("wrap", "mkl", "ref")]
+        rows.append(f"| {r} | {' | '.join(cells)} | {len(files)} |")
+    if len(rows) == 2:
+        rows.append("| none found | - | - | - | 0 |")
+    return rows
+
+
+def _count_table(title: str, users: dict[str, set[str]], names: list[str]) -> list[str]:
+    rows = [f"| {title} | Files referencing |", "|---|---|"]
+    rows += [f"| {n} | {len(users.get(n, set()))} |" for n in sorted(names)]
+    return rows if names else rows + ["| none found | 0 |"]
+
+
+THREAD_KINDS = [
+    ("parallel for", r"threader_for"),
+    ("reduce", r"reduce"),
+    ("sort", r"sort"),
+    ("thread-local storage", r"_t?ls(_|$)"),
+    ("mutex", r"mutex"),
+    ("task group", r"task_group"),
+    ("other", r"."),
+]
+THREAD_WRAPPERS = ["threader_for", "threader_for_blocked", "static_threader_for", "threader_reduce",
+                   "static_threader_reduce", "tls", "static_tls", "ls", "parallel_sort"]
+
+
+def _thread_kind(name: str) -> str:
+    for kind, rx in THREAD_KINDS:
+        if re.search(rx, name):
+            return kind
+    return "other"
+
+
+HELPERS = [
+    ("qSort", "cpp/daal/src/algorithms/service_sort.h", ["qSort"]),
+    ("max-heap", "cpp/daal/src/algorithms/service_heap.h", ["makeMaxHeap", "popMaxHeap", "pushMaxHeap", "sortMaxHeap"]),
+    ("HashTable", "cpp/daal/src/algorithms/service_hash_table.h", ["HashTable"]),
+    ("pairwise distances", "cpp/daal/src/algorithms/service_kernel_math.h",
+     ["PairwiseDistances", "EuclideanDistances", "MinkowskiDistances", "ChebyshevDistances", "createPairwiseDistances"]),
+    ("finiteness check", "cpp/daal/src/data_management/finiteness_checker.h", ["allValuesAreFinite", "allValuesAreFiniteImpl"]),
+    ("memory", "cpp/daal/src/externals/service_memory.h",
+     ["service_malloc", "service_calloc", "service_free", "service_scalable_malloc", "service_scalable_calloc", "service_scalable_free"]),
+    ("arrays", "cpp/daal/src/services/service_arrays.h", ["TArray", "TArrayCalloc", "TArrayScalable", "TArrayScalableCalloc"]),
+]
+
+
+def generate(repo: Path, sha: str) -> str:
+    t = Tree(repo, sha)
+    out = [
+        f"# Reuse inventory at {sha}",
+        "",
+        "Generated by `python dev/gates/tools/reuse_inventory.py --write` from the commit in",
+        "`dev/gates/pin.toml`; `x check` fails when this file differs from a fresh run.",
+        "Rules: [ADR 0002](../../docs/adr/0002-reuse-versus-invent.md). \"Files calling\" counts files",
+        f"under `cpp/` outside `{EXT}/` that call a wrapper method of the routine.",
+        "",
+        "## Dense BLAS (`service_blas.h`)",
+        "",
+    ]
+    method = r"static\s+[\w\s\*:<>]*?\b(x{1,2}[a-z]\w*)\s*\("
+    ref_sym = r"\b([sd][a-z]+_)\s*\("
+    out += _family(t, "service_blas.h", method, _blas_name,
+                   ("service_blas_mkl.h", r"__DAAL_MKLFN_CALL_(?:RETURN_)?BLAS\(\s*(\w+)"), ("service_blas_ref.h", ref_sym))
+    out += ["", "## LAPACK (`service_lapack.h`)", ""]
+    out += _family(t, "service_lapack.h", method, _blas_name,
+                   ("service_lapack_mkl.h", r"__DAAL_MKLFN_CALL_(?:RETURN_)?LAPACK\(\s*(\w+)"), ("service_lapack_ref.h", ref_sym))
+    sp_methods = sorted(set(re.findall(method, t.show(f"{EXT}/service_spblas.h"))))
+    sp_mkl = sorted(_symbols(t.show(f"{EXT}/service_spblas_mkl.h"), r"\b(mkl_sparse_\w+)\s*\("))
+    sp_ref = sorted(set(re.findall(method, t.show(f"{EXT}/service_spblas_ref.h"))))
+    sp_users = _users(t, ["SpBlas", "SpBlasInst"])
+    out += ["", "## Sparse BLAS (`service_spblas.h`)", "",
+            f"Wrapper methods: {', '.join(sp_methods) or 'none'}.",
+            f"MKL calls (`service_spblas_mkl.h`): {', '.join(sp_mkl) or 'none'}.",
+            f"Reference (`service_spblas_ref.h`, in-house CSR loops): {', '.join(sp_ref) or 'none'}.",
+            f"Files referencing `SpBlas` or `SpBlasInst`: {len(set().union(set(), *sp_users.values()))}."]
+    out += ["", "## Vector math (`service_math.h`)", "",
+            "Reference: in-house loops over `<cmath>` in `service_math_ref.h`.", ""]
+    out += _family(t, "service_math.h", r"static\s+[\w\s\*:<>]*?\b(v[A-Z]\w*)\s*\(", _vml_name,
+                   ("service_math_mkl.h", r"__DAAL_MKLFN_CALL_MATH\(\s*(\w+)"), None)
+    vsl = r"__DAAL_VSLFN_CALL\w*\(\s*(\w+)"
+    rng_mkl = sorted(_symbols(t.show(f"{EXT}/service_rng_mkl.h"), vsl))
+    rng_open = sorted(_symbols(t.show(f"{EXT}/service_rng_openrng.h"), r"\b(vsl[A-Z]\w+|v[sdi]Rng\w+)\b"))
+    rng_users = _users(t, ["RNGs", "RNGsInst", "BaseRNGs", "BaseRNGsInst"])
+    out += ["", "## Random numbers (`service_rng.h`)", "", "| Backend | Calls |", "|---|---|",
+            f"| MKL VSL (`service_rng_mkl.h`) | {', '.join(rng_mkl) or '-'} |",
+            f"| OpenRNG (`service_rng_openrng.h`) | {', '.join(rng_open) or '-'} |", ""]
+    out += _count_table("RNG wrapper", rng_users, ["RNGs", "RNGsInst", "BaseRNGs", "BaseRNGsInst"])
+    stat_text = t.show(f"{EXT}/service_stat_mkl.h")
+    ss_calls = sorted(_symbols(stat_text, vsl))
+    ss_tasks = sorted(set(re.findall(r"\b(VSL_SS_(?!ERROR|ED_|MATRIX)\w+)", stat_text)))
+    stat_methods = sorted(set(re.findall(r"static\s+[\w\s\*:<>]*?\b(x\w+)\s*\(", t.show(f"{EXT}/service_stat.h"))))
+    out += ["", "## Summary statistics (`service_stat.h`)", "", "| Item | Values |", "|---|---|",
+            f"| MKL VSL SS calls | {', '.join(ss_calls) or '-'} |",
+            f"| MKL VSL SS estimates and methods | {', '.join(ss_tasks) or '-'} |",
+            "| Reference | in-house loops in `service_stat_ref.h` |", ""]
+    out += _count_table("Wrapper method", _users(t, stat_methods), stat_methods)
+
+    daal_thr = sorted(set(re.findall(r"\b(_daal_\w+)\s*\(", t.show("cpp/daal/src/threading/threading.h"))))
+    onedal_thr = sorted(set(re.findall(r"\b(_onedal_\w+)\s*\(", t.show("cpp/oneapi/dal/detail/threading.hpp"))))
+    tbb_files = sorted({p for p, _ in t.grep(r'#\s*include\s*[<"](oneapi/)?tbb/', "cpp")})
+    out += ["", "## Threading (TBB behind C entry points)", "",
+            "DAAL entry points are declared in `cpp/daal/src/threading/threading.h`, oneDAL ones in",
+            "`cpp/oneapi/dal/detail/threading.hpp`.",
+            f"Files including TBB headers directly: {', '.join(f'`{f}`' for f in tbb_files) or 'none'}.", "",
+            "| Kind | DAAL C entry points | oneDAL C entry points |", "|---|---|---|"]
+    for kind, _ in THREAD_KINDS:
+        cells = [", ".join(n for n in names if _thread_kind(n) == kind) or "-" for names in (daal_thr, onedal_thr)]
+        out.append(f"| {kind} | {' | '.join(cells)} |")
+    wrap_users = _users(t, THREAD_WRAPPERS)
+    out += ["", "| C++ wrapper | Files under `cpp/daal` | Files under `cpp/oneapi` |", "|---|---|---|"]
+    for n in THREAD_WRAPPERS:
+        files = wrap_users.get(n, set())
+        daal_n = sum(f.startswith("cpp/daal/") for f in files)
+        out.append(f"| {n} | {daal_n} | {sum(f.startswith('cpp/oneapi/') for f in files)} |")
+
+    cpu_files = [f for f in t.ls("cpp/oneapi/dal/detail") if re.match(r"cpp/oneapi/dal/detail/cpu", f)]
+    cpu_files += [f for f in t.ls("cpp/oneapi/dal/backend/dispatcher_cpu.hpp")]
+    daal_cpu = [f for f in ("cpp/daal/src/services/env_detect.cpp", "cpp/daal/src/services/cpu_type.h",
+                            "cpp/daal/src/externals/service_dispatch.h") if t.show(f)]
+    dispatch_users = _users(t, ["dispatch_by_cpu"])
+    out += ["", "## CPU detection and dispatch", "", "| Side | Files |", "|---|---|",
+            f"| oneDAL | {', '.join(f'`{f}`' for f in cpu_files) or '-'} |",
+            f"| DAAL | {', '.join(f'`{f}`' for f in daal_cpu) or '-'} |", "",
+            f"Files calling `dispatch_by_cpu`: {len(dispatch_users.get('dispatch_by_cpu', set()))}.", ""]
+
+    rows = ["| Helper | Defined in | Names | Takes NumericTable | Files referencing |", "|---|---|---|---|---|"]
+    for label, header, names in HELPERS:
+        text = t.show(header)
+        if not text:
+            continue
+        users = _users(t, names)
+        files = set().union(*(users.get(n, set()) for n in names)) - {header}
+        rows.append(f"| {label} | `{header}` | {', '.join(names)} | {'yes' if 'NumericTable' in text else 'no'} | {len(files)} |")
+    out += ["## Helpers", ""] + (rows if len(rows) > 2 else rows + ["| none found | - | - | - | 0 |"])
+
+    ipp = t.grep(r'\bipp[a-z][A-Za-z0-9_]*\s*\(|#\s*include\s*[<"]ipp|\bIpp(8u|16s|16u|32s|32u|32f|64f|Status)\b', ".")
+    ipp_vars = sorted({p for p, _ in t.grep(r"daaldep\.[a-z0-9.]*ipp\b", ".")})
+    out += ["", "## IPP", "",
+            f"IPP calls, includes or types: {len(ipp)}" + (f" ({', '.join(sorted({p for p, _ in ipp}))})" if ipp else "") + ".",
+            f"Files naming the `daaldep.*ipp` make variable: {', '.join(f'`{f}`' for f in ipp_vars) or 'none'}."]
+
+    inc = sorted({p for p, _ in t.grep(DAAL_INCLUDE, "cpp/oneapi/dal")})
+    interop = sorted({p for p, _ in t.grep(r"call_daal_kernel", "cpp/oneapi/dal/algo")})
+    cpu_algos = [d for d in t.ls("cpp/oneapi/dal/algo", dirs=True) if re.fullmatch(r"cpp/oneapi/dal/algo/[^/]+/backend/cpu", d)]
+    out += ["", "## DAAL coupling", "", "| Metric | Value |", "|---|---|",
+            f"| Files under `cpp/oneapi/dal` including DAAL headers | {len(inc)} |",
+            f"| Files under `cpp/oneapi/dal/algo` calling `call_daal_kernel*` | {len(interop)} |",
+            f"| Algorithms with `backend/cpu` | {len(cpu_algos)} |",
+            f"| Files under `cpp/daal` | {len(t.ls('cpp/daal'))} |", ""]
+    return "\n".join(out)
