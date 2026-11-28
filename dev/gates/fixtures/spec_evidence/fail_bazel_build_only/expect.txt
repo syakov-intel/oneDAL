@@ -1,1 +1,0 @@
-P3: Run: bazel must run one of run, test

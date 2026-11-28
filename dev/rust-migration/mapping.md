@@ -37,7 +37,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A3 | Zone definitions (PR 3938) and matching | ADR, gate | ADR 0009; `x zone`; `x check zones` |
 | A3 | Zone table for new paths | gate | `.github/CODEOWNERS`; `budgets.toml` `[zones.expect]`; `x check zones` |
 | A3 | No unowned new paths | gate | `x check codeowners` |
-| A3 | Last-match precedence tested | gate | `dev/gates/fixtures/zones/fail_precedence` |
+| A3 | Last-match precedence tested | gate | `dev/gates/fixtures/zones/cases.toml`, case `fail_precedence` |
 | A3 | GitHub accepts `CODEOWNERS` | gate; deferred | `x zone --github OWNER/REPO@REF`; needs a pushed branch of the fork |
 | A3 | Bring-up mode: red changes reported with old value, new value, reason | gate | `x zone --report`; `x check red_zone_report` |
 | A3 | Enforced mode is one setting, after a go | gate; deferred | `budgets.toml` `mode`; `x check budgets`; T5 |

@@ -1,5 +1,0 @@
-[[change]]
-path = ".github/CODEOWNERS"
-sha256 = "da83f29b3ece7caddefda2a83a119f0524babe4cc6671619de0c597106c70bb3"
-reason = "Downgrade secret.txt."
-

@@ -1,4 +1,0 @@
-M .github/CODEOWNERS
-M dev/gates/budgets.toml
-M src/a.c
-M SECURITY.md

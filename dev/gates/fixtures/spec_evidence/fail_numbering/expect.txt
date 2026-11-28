@@ -1,1 +1,0 @@
-P3: properties must be numbered 1..n in order (expected P2)

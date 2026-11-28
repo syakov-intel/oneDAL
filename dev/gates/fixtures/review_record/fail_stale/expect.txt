@@ -1,1 +1,0 @@
-stale: records for base aaaaaaaaaaaa cover diff cccccccccccc, not the current diff bbbbbbbbbbbb

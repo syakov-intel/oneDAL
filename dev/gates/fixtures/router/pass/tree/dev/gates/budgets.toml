@@ -1,4 +1,0 @@
-[router]
-heading = "## Rust backend"
-links = ["rust/AGENTS.md"]
-max_lines = 12

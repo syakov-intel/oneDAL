@@ -1,0 +1,563 @@
+# Fixtures of `x check spec_evidence`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common]
+
+[common.files]
+'tree/dev/formal/demo/check.py' = '''
+print('ok')
+'''
+'tree/dev/formal/demo/evidence.txt' = '''
+evidence
+'''
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test //pkg:tests`
+Tier: slow
+
+'''
+'tree/pkg/BUILD' = '''
+test_suite(
+    name = "tests",
+)
+'''
+
+[case.fail_bad_label]
+expect = ['P1: Run: Bazel package nopkg not found']
+[case.fail_bad_label.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `bazel test //nopkg:tests`
+Tier: fast
+
+'''
+
+[case.fail_bad_tier]
+expect = ['P1: Tier must be one of fast, slow']
+[case.fail_bad_tier.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: nightly
+
+'''
+
+[case.fail_bazel_build_only]
+expect = ['P3: Run: bazel must run one of run, test']
+[case.fail_bazel_build_only.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel build //pkg:tests`
+Tier: slow
+
+'''
+
+[case.fail_broken_link]
+expect = ['P1: evidence link gone.txt does not resolve']
+[case.fail_broken_link.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [gone](gone.txt)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+'''
+
+[case.fail_cd_only]
+expect = ['P1: Run: no step runs anything besides cd']
+[case.fail_cd_only.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `cd dev/formal/demo`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test //pkg:tests`
+Tier: slow
+
+'''
+
+[case.fail_inline_code]
+expect = ['P1: Run: python -c runs inline code, not the linked evidence']
+[case.fail_inline_code.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python -c pass dev/formal/demo/check.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test //pkg:tests`
+Tier: slow
+
+'''
+
+[case.fail_missing_field]
+expect = ["P1: missing 'Assumptions:'"]
+[case.fail_missing_field.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+'''
+
+[case.fail_no_run]
+expect = ["P1: linked evidence needs 'Run: `<command>`'"]
+[case.fail_no_run.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Tier: fast
+
+'''
+
+[case.fail_not_a_runner]
+expect = ['P1: Run: echo is not a test runner']
+[case.fail_not_a_runner.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `echo dev/formal/demo/check.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test //pkg:tests`
+Tier: slow
+
+'''
+
+[case.fail_numbering]
+expect = ['P3: properties must be numbered 1..n in order (expected P2)']
+[case.fail_numbering.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+'''
+
+[case.fail_or_chain]
+expect = ['P1: Run: join steps with && only']
+[case.fail_or_chain.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py || true`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test //pkg:tests`
+Tier: slow
+
+'''
+
+[case.fail_pending_accepted]
+expect = ['P2: an accepted spec cannot have pending evidence']
+[case.fail_pending_accepted.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: accepted
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test //pkg:tests`
+Tier: slow
+
+'''
+
+[case.fail_sibling_only]
+expect = ['P1: Run does not name dev/formal/demo/evidence.txt, nor a directory or Bazel package holding it']
+[case.fail_sibling_only.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [evidence](evidence.txt)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test //pkg:tests`
+Tier: slow
+
+'''
+
+[case.fail_target_in_comment]
+expect = ['P3: Run: Bazel target //pkg:tests is not defined in pkg/BUILD']
+[case.fail_target_in_comment.files]
+'tree/pkg/BUILD' = '''
+# name = "tests"
+test_suite(
+    name = "other",
+)
+'''
+
+[case.fail_target_in_string]
+expect = ['P3: Run: Bazel target //pkg:tests is not defined in pkg/BUILD']
+[case.fail_target_in_string.files]
+'tree/pkg/BUILD' = '''
+test_suite(
+    name = "other",
+    doc = "name = \"tests\"",
+)
+'''
+
+[case.fail_target_missing]
+expect = ['P3: Run: Bazel target //pkg:other is not defined in pkg/BUILD']
+[case.fail_target_missing.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test //pkg:other`
+Tier: slow
+
+'''
+'tree/other/run.py' = '''
+print('unrelated')
+'''
+
+[case.fail_target_top_level]
+expect = ['P3: Run: Bazel target //pkg:tests is not defined in pkg/BUILD']
+[case.fail_target_top_level.files]
+'tree/pkg/BUILD' = '''
+name = "tests"
+
+test_suite(
+    name = "other",
+)
+'''
+
+[case.fail_unknown_tracer]
+expect = ["P1: pending names unknown tracer 'T9'"]
+[case.fail_unknown_tracer.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T9: something
+Tier: fast
+
+'''
+
+[case.fail_unlinked]
+expect = ["P1: Evidence needs a link to runnable evidence or 'pending <tracer>: <what>'"]
+[case.fail_unlinked.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: the unit tests
+Tier: fast
+
+'''
+
+[case.fail_unrelated_run]
+expect = ['P1: Run does not name dev/formal/demo/evidence.txt, nor a directory or Bazel package holding it']
+[case.fail_unrelated_run.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [evidence](evidence.txt)
+Run: `python other/run.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test //pkg:tests`
+Tier: slow
+
+'''
+'tree/other/run.py' = '''
+print('unrelated')
+'''
+
+[case.pass]
+
+[case.pass_bazel_startup_option]
+[case.pass_bazel_startup_option.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: pending T4a: oracle
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel --batch test //pkg:tests`
+Tier: slow
+
+'''
+'tree/pkg/BUILD' = '''
+test_suite(
+    name = "tests",  # the suite "x#y"
+    tags = ["a#b"],
+)
+'''

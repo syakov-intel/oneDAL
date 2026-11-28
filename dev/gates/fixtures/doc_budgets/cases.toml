@@ -1,0 +1,49 @@
+# Fixtures of `x check doc_budgets`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common]
+
+[common.files]
+'tree/dev/gates/budgets.toml' = '''
+[docs.lines]
+"README.md" = 3
+'''
+
+[case.fail_ascii]
+expect = ['README.md:2: non-ASCII byte']
+changes = ['M README.md']
+[case.fail_ascii.files]
+'tree/README.md' = """
+one
+tw\u00F6
+"""
+
+[case.fail_lines]
+expect = ['README.md: 4 lines, budget 3']
+[case.fail_lines.files]
+'tree/README.md' = '''
+one
+two
+three
+four
+'''
+
+[case.fail_no_match]
+expect = ["docs.lines.'docs/*.md' matches no file"]
+[case.fail_no_match.files]
+'tree/dev/gates/budgets.toml' = '''
+[docs.lines]
+"README.md" = 3
+"docs/*.md" = 10
+'''
+'tree/README.md' = '''
+one
+'''
+
+[case.pass]
+changes = ['A README.md']
+[case.pass.files]
+'tree/README.md' = '''
+one
+two
+three
+'''

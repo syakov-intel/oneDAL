@@ -1,0 +1,53 @@
+# Fixtures of `x check codeowners`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[case.fail_bad_owner]
+expect = ["CODEOWNERS:1 /docs/: bad owner 'alice'"]
+[case.fail_bad_owner.files]
+'tree/.github/CODEOWNERS' = '''
+/docs/ alice #blue
+'''
+
+[case.fail_bad_pattern]
+expect = ['CODEOWNERS:1 !/docs/: GitHub CODEOWNERS does not support']
+[case.fail_bad_pattern.files]
+'tree/.github/CODEOWNERS' = '''
+!/docs/ @alice #blue
+'''
+
+[case.fail_no_color]
+expect = ['CODEOWNERS:1 *: must end with one of #blue, #green, #yellow, #red']
+[case.fail_no_color.files]
+'tree/.github/CODEOWNERS' = '''
+*  @alice
+'''
+
+[case.fail_no_owner]
+expect = ['CODEOWNERS:1 /docs/: no owners']
+[case.fail_no_owner.files]
+'tree/.github/CODEOWNERS' = '''
+/docs/ #blue
+'''
+
+[case.fail_two_colors]
+expect = ['CODEOWNERS:1 *: must end with one of']
+[case.fail_two_colors.files]
+'tree/.github/CODEOWNERS' = '''
+*  @alice #yellow #red
+'''
+
+[case.fail_unowned]
+expect = ['src/new.c: new path has no CODEOWNERS rule']
+changes = ['A src/new.c', 'A docs/ok.md']
+[case.fail_unowned.files]
+'tree/.github/CODEOWNERS' = '''
+/docs/  @alice #blue
+'''
+
+[case.pass]
+changes = ['A docs/new.md', 'A src/new.c', 'M README.md']
+[case.pass.files]
+'tree/.github/CODEOWNERS' = '''
+# Owners
+*       @org/team #yellow
+/docs/  @alice user@example.com #blue
+'''

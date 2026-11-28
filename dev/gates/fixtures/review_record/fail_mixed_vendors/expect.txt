@@ -1,1 +1,0 @@
-commits name both vendors; review each vendor's commits separately

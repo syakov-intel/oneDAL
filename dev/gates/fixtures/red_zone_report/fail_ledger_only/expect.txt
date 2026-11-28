@@ -1,1 +1,0 @@
-src/a.c: dev/gates/red-zone-changes.toml lists a path that is not a changed red file

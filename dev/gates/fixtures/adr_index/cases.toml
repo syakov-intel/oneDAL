@@ -1,0 +1,327 @@
+# Fixtures of `x check adr_index`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common]
+
+[common.files]
+'base/docs/adr/0001-first.md' = '''
+# 0001. First decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Evidence
+Runs.
+
+## Consequences
+Effects.
+
+## Supersedes
+None.
+
+'''
+'tree/docs/adr/0001-first.md' = '''
+# 0001. First decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Evidence
+Runs.
+
+## Consequences
+Effects.
+
+## Supersedes
+None.
+
+'''
+'tree/docs/adr/0002-second.md' = '''
+# 0002. Second decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Evidence
+Runs.
+
+## Consequences
+Effects.
+
+## Supersedes
+None.
+
+'''
+'tree/docs/adr/0003-third.md' = '''
+# 0003. Third decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Evidence
+Runs.
+
+## Consequences
+Effects.
+
+## Supersedes
+0002
+
+'''
+'tree/docs/adr/README.md' = '''
+# ADRs
+
+<!-- index:start -->
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-first.md) | First decision | Accepted |
+| [0002](0002-second.md) | Second decision | Superseded by 0003 |
+| [0003](0003-third.md) | Third decision | Accepted |
+<!-- index:end -->
+'''
+
+[case.fail_duplicate_number]
+expect = ['docs/adr: number 0002 is used by docs/adr/0002-other.md, docs/adr/0002-second.md']
+[case.fail_duplicate_number.files]
+'base/docs/adr/0001-first.md' = false
+'tree/docs/adr/0002-other.md' = '''
+# 0002. Second decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Evidence
+Runs.
+
+## Consequences
+Effects.
+
+## Supersedes
+None.
+
+'''
+
+[case.fail_duplicate_row]
+expect = ['two index rows for 0003']
+[case.fail_duplicate_row.files]
+'tree/docs/adr/README.md' = '''
+# ADRs
+
+<!-- index:start -->
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-first.md) | First decision | Accepted |
+| [0002](0002-second.md) | Second decision | Superseded by 0003 |
+| [0003](0003-third.md) | Third decision | Accepted |
+| [0003](0003-third.md) | Third decision | Accepted |
+<!-- index:end -->
+'''
+
+[case.fail_edited_accepted]
+expect = ['docs/adr/0001-first.md: accepted ADR was edited']
+[case.fail_edited_accepted.files]
+'tree/docs/adr/0001-first.md' = '''
+# 0001. First decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Evidence
+Runs.
+
+## Consequences
+Effects.
+
+## Supersedes
+None.
+
+Edited later.
+'''
+
+[case.fail_missing_row]
+expect = ['index has no row for docs/adr/0002-second.md']
+[case.fail_missing_row.files]
+'base/docs/adr/0001-first.md' = false
+'tree/docs/adr/README.md' = '''
+# ADRs
+
+<!-- index:start -->
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-first.md) | First decision | Accepted |
+| [0003](0003-third.md) | Third decision | Accepted |
+<!-- index:end -->
+'''
+
+[case.fail_moved]
+expect = ['docs/adr/0001-first.md: accepted ADR was moved or deleted']
+[case.fail_moved.files]
+'tree/docs/adr/0001-first.md' = false
+'tree/docs/adr/0001-renamed.md' = '''
+# 0001. First decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Evidence
+Runs.
+
+## Consequences
+Effects.
+
+## Supersedes
+None.
+
+'''
+'tree/docs/adr/README.md' = '''
+# ADRs
+
+<!-- index:start -->
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-renamed.md) | First decision | Accepted |
+| [0002](0002-second.md) | Second decision | Superseded by 0003 |
+| [0003](0003-third.md) | Third decision | Accepted |
+<!-- index:end -->
+'''
+
+[case.fail_section]
+expect = ["docs/adr/0003-third.md: missing '## Evidence'"]
+[case.fail_section.files]
+'base/docs/adr/0001-first.md' = false
+'tree/docs/adr/0003-third.md' = '''
+# 0003. Third decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Consequences
+Effects.
+
+## Supersedes
+0002
+
+'''
+
+[case.fail_status]
+expect = ["row 0003 status 'Proposed' differs from the ADR 'Accepted'"]
+[case.fail_status.files]
+'base/docs/adr/0001-first.md' = false
+'tree/docs/adr/README.md' = '''
+# ADRs
+
+<!-- index:start -->
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-first.md) | First decision | Accepted |
+| [0002](0002-second.md) | Second decision | Superseded by 0003 |
+| [0003](0003-third.md) | Third decision | Proposed |
+<!-- index:end -->
+'''
+
+[case.fail_supersede]
+expect = ['row 0002 says superseded by 0003, but ADR 0003 does not list 0002 under Supersedes']
+[case.fail_supersede.files]
+'base/docs/adr/0001-first.md' = false
+'tree/docs/adr/0003-third.md' = '''
+# 0003. Third decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Evidence
+Runs.
+
+## Consequences
+Effects.
+
+## Supersedes
+None.
+
+'''
+
+[case.fail_supersede_not_shown]
+expect = ["ADR 0003 supersedes 0002, so row 0002 must say 'Superseded by 0003'"]
+[case.fail_supersede_not_shown.files]
+'tree/docs/adr/README.md' = '''
+# ADRs
+
+<!-- index:start -->
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-first.md) | First decision | Accepted |
+| [0002](0002-second.md) | Second decision | Accepted |
+| [0003](0003-third.md) | Third decision | Accepted |
+<!-- index:end -->
+'''
+
+[case.fail_supersede_unknown]
+expect = ['docs/adr/0003-third.md: supersedes 0007, but there is no ADR 0007']
+[case.fail_supersede_unknown.files]
+'tree/docs/adr/0003-third.md' = '''
+# 0003. Third decision
+
+Status: Accepted
+
+## Context
+Why.
+
+## Decision
+What.
+
+## Evidence
+Runs.
+
+## Consequences
+Effects.
+
+## Supersedes
+0002, 0007
+
+'''
+
+[case.pass]

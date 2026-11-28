@@ -1,1 +1,0 @@
-stages.S2.perf_margin_pct must be a number, "unset" or "n/a"

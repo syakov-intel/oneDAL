@@ -1,1 +1,0 @@
-row 0002 says superseded by 0003, but ADR 0003 does not list 0002 under Supersedes

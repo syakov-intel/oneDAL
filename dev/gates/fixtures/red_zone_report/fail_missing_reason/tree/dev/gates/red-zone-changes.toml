@@ -1,5 +1,0 @@
-[[change]]
-path = ".github/CODEOWNERS"
-sha256 = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
-reason = "Color the governance files red."
-

@@ -243,6 +243,55 @@ def discover() -> list[Check]:
     return checks
 
 
+CASE_NAME = re.compile(r"^(pass|fail)(_[a-z0-9]+)*$")
+CASE_KEYS = {"expect", "changes", "files"}
+
+
+def _case_path(p: str) -> bool:
+    parts = p.split("/")
+    return bool(p) and "\\" not in p and ":" not in p and not p.startswith("/") and ".." not in parts and "" not in parts
+
+
+def load_cases(path: Path) -> dict[str, dict]:
+    """fixtures/<check>/cases.toml -> {name: {"expect": [...], "files": {path: text}}}.
+
+    A case is [common] plus its own keys: `files` adds or replaces files (false drops a common
+    one), `changes` replaces the common list and becomes changes.txt.
+    """
+    rel = path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else str(path)
+    try:
+        data = tomllib.loads(normalize(path.read_text(encoding="utf-8")))
+    except tomllib.TOMLDecodeError as e:
+        raise GateError(f"{rel}: {e}") from e
+    common = data.pop("common", {})
+    cases = data.pop("case", {})
+    if data or set(common) - {"changes", "files"}:
+        raise GateError(f"{rel}: only [common] and [case.<name>] tables, with {', '.join(sorted(CASE_KEYS))}")
+    out = {}
+    for name, case in cases.items():
+        if not CASE_NAME.match(name) or not isinstance(case, dict) or set(case) - CASE_KEYS:
+            raise GateError(f"{rel}: case {name!r} must be named pass* or fail* and hold only {', '.join(sorted(CASE_KEYS))}")
+        files = {**common.get("files", {}), **case.get("files", {})}
+        changes = case.get("changes", common.get("changes"))
+        if changes is not None:
+            files["changes.txt"] = "".join(f"{c}\n" for c in changes)
+        for p, t in files.items():
+            if not _case_path(p) or not (isinstance(t, str) or t is False):
+                raise GateError(f"{rel}: case {name}: {p!r} must be a relative path to a string or false")
+        expect = case.get("expect", [])
+        if not isinstance(expect, list) or not all(isinstance(e, str) and e.strip() for e in expect):
+            raise GateError(f"{rel}: case {name}: expect is a list of non-empty strings")
+        out[name] = {"expect": expect, "files": {p: t for p, t in files.items() if t is not False}}
+    return out
+
+
+def write_case(case: dict, dest: Path) -> None:
+    for p, text in case["files"].items():
+        f = dest / p
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(text.encode("utf-8"))
+
+
 def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
     """Context for one fixture case; a `git/` directory becomes a throwaway repository."""
     ctx = Ctx(root=case / "tree", case=case)
@@ -264,44 +313,55 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
 
 
 def run_fixtures(checks: list[Check], only: set[str] | None = None) -> int:
-    """Run each check on its pass*/fail* cases; a fail case must fail with every line of expect.txt."""
+    """Run each check on the cases of fixtures/<check>/cases.toml, each written to a scratch
+    directory; a pass case must report nothing, a fail case every line of its expect."""
     bad = 0
     names = {c.name for c in checks}
-    for orphan in sorted(p.name for p in FIXTURES_DIR.iterdir() if p.is_dir() and p.name not in names):
-        print(f"FAIL fixtures/{orphan}: no check of that name")
-        bad += 1
+    for entry in sorted(FIXTURES_DIR.iterdir()):
+        if entry.name not in names:
+            print(f"FAIL fixtures/{entry.name}: no check of that name")
+            bad += 1
+        elif not entry.is_dir() or sorted(p.name for p in entry.iterdir()) != ["cases.toml"]:
+            print(f"FAIL fixtures/{entry.name}: a check's fixture directory holds only cases.toml")
+            bad += 1
     for chk in checks:
         if only and chk.name not in only:
             continue
-        cdir = FIXTURES_DIR / chk.name
-        cases = sorted(p for p in cdir.iterdir() if p.is_dir()) if cdir.is_dir() else []
-        kinds = {c.name.split("_")[0] for c in cases}
-        if not {"pass", "fail"} <= kinds or kinds - {"pass", "fail"}:
-            print(f"FAIL {chk.name}: cases in {cdir.relative_to(REPO).as_posix()} are pass* or fail*, at least one of each")
+        cfile = FIXTURES_DIR / chk.name / "cases.toml"
+        try:
+            cases = load_cases(cfile) if cfile.is_file() else {}
+        except GateError as e:
+            print(f"FAIL {chk.name}: {e}")
             bad += 1
             continue
-        for case in cases:
-            label = f"{chk.name}/{case.name}"
-            expect_file = case / "expect.txt"
-            if case.name.startswith("fail") and not expect_file.exists():
-                print(f"FAIL {label}: a fail case names its expected messages in expect.txt")
+        if not {"pass", "fail"} <= {n.split("_")[0] for n in cases}:
+            print(f"FAIL {chk.name}: {cfile.relative_to(REPO).as_posix()} needs at least one pass* and one fail* case")
+            bad += 1
+            continue
+        for name in sorted(cases):
+            label, expect = f"{chk.name}/{name}", cases[name]["expect"]
+            if name.startswith("fail") != bool(expect):
+                print(f"FAIL {label}: a fail case, and only a fail case, names its expected messages in expect")
                 bad += 1
                 continue
-            ctx, cleanup = fixture_ctx(case)
+            tmp = Path(tempfile.mkdtemp(prefix="x-case-"))
             try:
-                msgs = chk.run(ctx)
+                write_case(cases[name], tmp / name)
+                ctx, cleanup = fixture_ctx(tmp / name)
+                try:
+                    msgs = chk.run(ctx)
+                finally:
+                    cleanup()
             except Exception as e:  # noqa: BLE001
                 msgs = [f"error: {type(e).__name__}: {e}"]
             finally:
-                cleanup()
-            if case.name.startswith("pass"):
-                ok = not msgs
-                why = "; ".join(msgs)
+                shutil.rmtree(tmp, ignore_errors=True)
+            joined = "\n".join(msgs)
+            if not expect:
+                ok, why = not msgs, "; ".join(msgs)
             else:
-                expect = [l for l in normalize(expect_file.read_text(encoding="utf-8")).splitlines() if l.strip()]
-                joined = "\n".join(msgs)
                 missing = [e for e in expect if e not in joined]
-                ok = bool(expect) and not missing and not joined.startswith("error:")
+                ok = not missing and not joined.startswith("error:")
                 why = "check passed" if not msgs else f"missing expected {missing}; got: {joined}"
             print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {why}"))
             bad += 0 if ok else 1

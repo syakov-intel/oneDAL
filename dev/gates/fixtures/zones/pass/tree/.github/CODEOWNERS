@@ -1,3 +1,0 @@
-/dev/                    @a #yellow
-/dev/formal/**/lean/     @a #green
-/dev/gates/budgets.toml  @a #red

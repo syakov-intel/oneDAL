@@ -1,1 +1,0 @@
-SECURITY.md: red in CODEOWNERS (CODEOWNERS:2 /SECURITY.md) but not listed in dev/gates/budgets.toml zones.red

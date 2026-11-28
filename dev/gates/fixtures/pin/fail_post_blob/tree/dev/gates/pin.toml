@@ -1,8 +1,0 @@
-[pin]
-sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
-
-[[pr]]
-number = 1
-state = "open"
-applied = "full"
-files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59" }]

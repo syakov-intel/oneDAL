@@ -1,0 +1,87 @@
+# Fixtures of `x check pin`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[case.fail_not_ancestor]
+expect = ['PR 9999: merge_sha 111111111111 is not an ancestor of the pin']
+[case.fail_not_ancestor.files]
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 9999
+state = "merged"
+merge_sha = "1111111111111111111111111111111111111111"
+'''
+
+[case.fail_post_blob]
+expect = ['PR 1: demo.txt never had the PR post-image blob 1549b67ca59']
+[case.fail_post_blob.files]
+'tree/demo.txt' = '''
+demo, edited
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59" }]
+'''
+
+[case.fail_pre_blob]
+expect = ['PR 1: README.md at the pin is 3149c770adc, PR pre-image is 00000000000']
+[case.fail_pre_blob.files]
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "README.md", pre = "00000000000", post = "1549b67ca59" }]
+'''
+'tree/README.md' = '''
+demo
+'''
+
+[case.fail_wrong_pr]
+expect = ['PR 3980: the subject of merge_sha 7b5c8f11257e does not name (#3980)']
+[case.fail_wrong_pr.files]
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 3980
+state = "merged"
+merge_sha = "7b5c8f11257ecdf0c61b9bb970e213e94bb13e68"
+'''
+
+[case.pass]
+[case.pass.files]
+'tree/demo.txt' = '''
+demo
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 3899
+state = "merged"
+merge_sha = "7b5c8f11257ecdf0c61b9bb970e213e94bb13e68"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59" }]
+
+[[pr]]
+number = 2
+state = "open"
+applied = "no"
+'''

@@ -1,0 +1,39 @@
+# dev/gates
+
+Run `python dev/gates/x <verb>` from the repository root (Python 3.11+, standard library only).
+`x --help` lists the verbs, `x check --list` the checks.
+
+## Adding a check
+
+A check is `checks/<name>.py`, found by name:
+
+- The first docstring line says what it enforces and since which step.
+- `run(ctx)` returns one message per violation; an empty list means the rule holds.
+- `ctx` (`Ctx` in `xlib/core.py`) is the repository or a fixture case. Read files and changes
+  through it (`files`, `text`, `toml`, `changes`, `base_text`); git-reading checks use `ctx.repo`.
+- `TREE_CHECK = False` keeps it out of `x check`; `review_record` runs in `x review --enforce`.
+
+## Fixtures
+
+`fixtures/<name>/cases.toml` holds every case of check `<name>`. `x check --fixtures` writes
+each case to a scratch directory and runs the check on it. A check has at least one `pass*` case,
+which must report nothing, and one `fail*` case, each of whose `expect` lines must appear in a message.
+
+```toml
+[common]                                   # every case starts from this
+changes = ["M dev/gates/budgets.toml"]     # ctx.changes(): A, M or D and a path
+[common.files]
+"tree/dev/gates/budgets.toml" = '''...'''  # the checked tree
+"base/dev/gates/budgets.toml" = '''...'''  # the base commit (ctx.base_text)
+
+[case.pass]
+
+[case.fail_stale]
+expect = ["dev/gates/budgets.toml: stale"]
+[case.fail_stale.files]
+"tree/dev/gates/budgets.toml" = '''...'''  # replaces the common file
+"base/dev/gates/budgets.toml" = false      # drops it
+```
+
+Files under `git/` are committed to a throwaway repository (`ctx.repo`, used by `pin` and
+`inventory`). Other files (`records/`, `review-case.toml`) are read by their check.

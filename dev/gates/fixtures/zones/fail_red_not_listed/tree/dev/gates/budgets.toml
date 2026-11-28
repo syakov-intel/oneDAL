@@ -1,5 +1,0 @@
-[zones]
-red = []
-
-[zones.expect]
-"README.md" = "yellow"

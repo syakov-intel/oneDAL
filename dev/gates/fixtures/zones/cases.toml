@@ -1,0 +1,81 @@
+# Fixtures of `x check zones`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common]
+
+[common.files]
+'tree/dev/gates/budgets.toml' = '''
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[zones.expect]
+"dev/gates/x" = "yellow"
+"dev/formal/lean/A.lean" = "green"
+"dev/formal/cov/lean/B.lean" = "green"
+"dev/gates/budgets.toml" = "red"
+"other/file.txt" = "yellow"
+"DEV/gates/budgets.toml" = "yellow"
+"DEV/formal/lean/A.lean" = "yellow"
+'''
+
+[case.fail_precedence]
+expect = ['dev/gates/budgets.toml: expected red, got yellow (CODEOWNERS:3 /dev/)']
+[case.fail_precedence.files]
+'tree/.github/CODEOWNERS' = '''
+/dev/gates/budgets.toml  @a #red
+/dev/formal/**/lean/     @a #green
+/dev/                    @a #yellow
+'''
+
+[case.fail_red_not_listed]
+expect = ['SECURITY.md: red in CODEOWNERS (CODEOWNERS:2 /SECURITY.md) but not listed in dev/gates/budgets.toml zones.red']
+[case.fail_red_not_listed.files]
+'tree/.github/CODEOWNERS' = '''
+*            @a #yellow
+/SECURITY.md @a #red
+'''
+'tree/dev/gates/budgets.toml' = '''
+[zones]
+red = []
+
+[zones.expect]
+"README.md" = "yellow"
+'''
+'tree/SECURITY.md' = '''
+policy
+'''
+
+[case.fail_red_not_red]
+expect = ['dev/gates/budgets.toml: listed in zones.red but CODEOWNERS makes it yellow']
+[case.fail_red_not_red.files]
+'tree/.github/CODEOWNERS' = '''
+/dev/ @a #yellow
+'''
+'tree/dev/gates/budgets.toml' = '''
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[zones.expect]
+"dev/gates/x" = "yellow"
+'''
+
+[case.fail_unknown_color]
+expect = ['dev/gates/x: expected yellow, got None (CODEOWNERS:1 /dev/)']
+[case.fail_unknown_color.files]
+'tree/.github/CODEOWNERS' = '''
+/dev/ @a #purple
+'''
+'tree/dev/gates/budgets.toml' = '''
+[zones]
+red = []
+
+[zones.expect]
+"dev/gates/x" = "yellow"
+'''
+
+[case.pass]
+[case.pass.files]
+'tree/.github/CODEOWNERS' = '''
+/dev/                    @a #yellow
+/dev/formal/**/lean/     @a #green
+/dev/gates/budgets.toml  @a #red
+'''

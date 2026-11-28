@@ -1,0 +1,84 @@
+# Fixtures of `x check router`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common]
+
+[common.files]
+'tree/AGENTS.md' = '''
+# Repo
+
+## Rust backend
+
+Rules: [rust](rust/AGENTS.md).
+
+- `x build`, `x test`, `x bench`
+- `x verify covariance`
+- `x check`
+- `x zone <paths>`
+- `x review`
+
+## Next
+'''
+'tree/CLAUDE.md' = '''
+# CLAUDE.md
+
+@AGENTS.md
+'''
+'tree/dev/gates/budgets.toml' = '''
+[router]
+heading = "## Rust backend"
+links = ["rust/AGENTS.md"]
+max_lines = 12
+'''
+'tree/rust/AGENTS.md' = '''
+# rust
+'''
+
+[case.fail_claude]
+expect = ['CLAUDE.md must exist and import @AGENTS.md']
+[case.fail_claude.files]
+'tree/CLAUDE.md' = false
+
+[case.fail_long]
+expect = ['lines, budget 12']
+[case.fail_long.files]
+'tree/AGENTS.md' = '''
+# Repo
+
+## Rust backend
+
+Rules: [rust](rust/AGENTS.md).
+
+- `x build`, `x test`, `x bench`
+- `x verify covariance`
+- `x check`
+- `x zone <paths>`
+- `x review`
+- filler
+- filler
+- filler
+- filler
+- filler
+- filler
+
+## Next
+'''
+
+[case.fail_verb]
+expect = ["AGENTS.md '## Rust backend': does not name `x review`"]
+[case.fail_verb.files]
+'tree/AGENTS.md' = '''
+# Repo
+
+## Rust backend
+
+Rules: [rust](rust/AGENTS.md).
+
+- `x build`, `x test`, `x bench`
+- `x verify covariance`
+- `x check`
+- `x zone <paths>`
+
+## Next
+'''
+
+[case.pass]

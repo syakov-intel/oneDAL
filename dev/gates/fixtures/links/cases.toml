@@ -1,0 +1,50 @@
+# Fixtures of `x check links`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common]
+
+[common.files]
+'tree/dev/gates/budgets.toml' = '''
+[docs]
+links = ["*.md", "docs/*.md"]
+'''
+'tree/docs/a.md' = '''
+Back to [the readme](../README.md#top).
+'''
+
+[case.fail_import]
+expect = ['CLAUDE.md: import NOPE.md does not resolve']
+[case.fail_import.files]
+'tree/CLAUDE.md' = '''
+@NOPE.md
+'''
+'tree/README.md' = '''
+Fine.
+'''
+
+[case.fail_link]
+expect = ['README.md: link missing.md does not resolve']
+[case.fail_link.files]
+'tree/README.md' = '''
+See [gone](missing.md).
+'''
+
+[case.fail_verb]
+expect = ['README.md: `x deploy` is not a verb of dev/gates/x']
+[case.fail_verb.files]
+'tree/README.md' = '''
+Run `x deploy` first.
+'''
+
+[case.pass]
+[case.pass.files]
+'tree/CLAUDE.md' = '''
+@README.md
+'''
+'tree/README.md' = '''
+See [a](docs/a.md), [site](https://example.com) and [here](#top).
+Run `x check` or `python dev/gates/x zone a`.
+
+```
+[not a link](nowhere.md)
+```
+'''
