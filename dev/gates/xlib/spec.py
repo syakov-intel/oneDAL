@@ -78,12 +78,15 @@ def parse(text: str) -> tuple[str | None, list[Prop]]:
 
 
 def _runner_errors(ctx: Ctx, cmd: str) -> list[str]:
-    """Each step of the command is `cd`, a test runner from RUNNERS, or a script in the repository."""
-    errors = []
-    for seg in re.split(r"&&|\|\||;|\|", cmd):
+    """Steps joined by `&&` only; each is `cd`, a test runner from RUNNERS or a repository script."""
+    if re.search(r"\|\||(?<!&)&(?!&)|;|\||[<>]", cmd):
+        return ["join steps with && only (no ||, |, ;, & or redirection), so a failing runner fails the command"]
+    errors, runs = [], 0
+    for seg in cmd.split("&&"):
         toks = shlex.split(seg)
         if not toks or toks[0] == "cd":
             continue
+        runs += 1
         prog, args = toks[0], toks[1:]
         if prog in RUNNERS:
             subs = RUNNERS[prog]
@@ -94,24 +97,28 @@ def _runner_errors(ctx: Ctx, cmd: str) -> list[str]:
                 errors.append(f"{prog} -c runs inline code, not the linked evidence")
         elif not ("/" in prog and ctx.exists(prog)):
             errors.append(f"{prog} is not a test runner ({', '.join(sorted(RUNNERS))}) or a repository script")
+    if not runs:
+        errors.append("no step runs anything besides cd")
     return errors
 
 
-def _strip_comments(build: str) -> str:
-    """BUILD text without `#` comments; a `#` inside a string literal stays."""
-    out = []
-    for line in build.splitlines():
-        quote = None
-        for i, c in enumerate(line):
-            if quote:
-                quote = None if c == quote else quote
-            elif c in "\"'":
-                quote = c
-            elif c == "#":
-                line = line[:i]
-                break
-        out.append(line)
-    return "\n".join(out)
+_STARLARK = re.compile(
+    r'"""[\s\S]*?"""'
+    r"|'''[\s\S]*?'''"
+    r'|"(?:[^"\\\n]|\\.)*"'
+    r"|'(?:[^'\\\n]|\\.)*'"
+    r"|#[^\n]*|\w+|\S"
+)
+
+
+def _targets(build: str) -> set[str]:
+    """Names given as `name = "..."` keyword arguments; text in comments and strings never counts."""
+    toks = [m.group(0) for m in _STARLARK.finditer(build) if not m.group(0).startswith("#")]
+    names = set()
+    for a, b, c in zip(toks, toks[1:], toks[2:]):
+        if a == "name" and b == "=" and c[:1] in "\"'" and not c.startswith(("\"\"\"", "'''")):
+            names.add(c[1:-1])
+    return names
 
 
 def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
@@ -122,10 +129,9 @@ def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
             pkg, _, target = tok[2:].partition(":")
             target = target or pkg.rsplit("/", 1)[-1]
             build = next((f"{pkg}/{b}" for b in ("BUILD", "BUILD.bazel") if ctx.exists(f"{pkg}/{b}")), None)
-            code = _strip_comments(ctx.text(build)) if build else ""
             if build is None:
                 errors.append(f"Bazel package {pkg} not found")
-            elif not re.search(rf"\bname\s*=\s*\"{re.escape(target)}\"", code):
+            elif target not in _targets(ctx.text(build)):
                 errors.append(f"Bazel target //{pkg}:{target} is not defined in {build}")
             else:
                 scopes.append(pkg)

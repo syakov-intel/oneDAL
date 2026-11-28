@@ -180,7 +180,7 @@ Files naming the `daaldep.*ipp` make variable: `dev/make/deps.mkl.mk`, `makefile
 
 | Metric | Value |
 |---|---|
-| Files under `cpp/oneapi/dal` including DAAL headers | 101 |
+| Files under `cpp/oneapi/dal` including DAAL headers | 102 |
 | Files under `cpp/oneapi/dal/algo` calling `call_daal_kernel*` | 47 |
 | Algorithms with `backend/cpu` | 26 |
 | Files under `cpp/daal` | 1522 |

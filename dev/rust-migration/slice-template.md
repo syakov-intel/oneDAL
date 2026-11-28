@@ -26,7 +26,8 @@ throughout.
 | S4: legacy compiled out where S3 holds | ABI identical; retired implementations counted; DAAL-include count lower |
 | Zone promotion | ADR plus a green `CODEOWNERS` line for the kernel directory (`rust/kernels/<algo>/` for Rust) if evidence is complete; `x check zones` |
 
-Each step: `dev/gates/results/<algo>-<step>.json`, `x review`, `x review --enforce`.
+Each step adds its entry to the one results file of the slice, `dev/gates/results/<algo>.json`, and
+gets `x review` and `x review --enforce`.
 
 ## Record
 
@@ -37,5 +38,5 @@ Each step: `dev/gates/results/<algo>-<step>.json`, `x review`, `x review --enfor
 | Kernel | `rust/kernels/<algo>/` or the C++ arm |
 | DAAL debt kept | |
 | ADR (at most one) | |
-| Results | `dev/gates/results/<algo>-*.json` |
+| Results | `dev/gates/results/<algo>.json`, one entry per step |
 | Platforms at S4 | Linux x86-64 first; others per T6 |

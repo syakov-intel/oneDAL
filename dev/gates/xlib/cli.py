@@ -133,7 +133,7 @@ def _review(args) -> int:
         raise GateError(err)
     if author not in review.VENDORS:
         raise GateError("no Co-Authored-By trailer names a vendor; pass --author anthropic|openai")
-    path = review.run_review(base, head, author, dry_run=args.dry_run)
+    path = review.run_review(base, head, author, dry_run=args.dry_run, trust_tree=args.trust_tree_config)
     if path:
         rec = path.read_text(encoding="utf-8")
         print(f"record: {path}\n{rec}")
@@ -191,6 +191,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("--dry-run", action="store_true", help="print the reviewer command and prompt")
     p.add_argument("--enforce", action="store_true", help="reject a missing, stale, same-vendor or unsettled record")
     p.add_argument("--dismiss", metavar="REASON", help="record a written dismissal of the remaining findings")
+    p.add_argument("--trust-tree-config", action="store_true",
+                   help="use the work-tree review.toml when the base has none (bootstrap; config_from = tree)")
     args = ap.parse_args(argv)
     try:
         if args.verb in NOT_YET:

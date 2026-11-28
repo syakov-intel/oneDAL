@@ -153,9 +153,12 @@ def _tree_state(repo: Path) -> str:
     return git("status", "--porcelain=v1", "--untracked-files=all", cwd=repo) + git("rev-parse", "HEAD", cwd=repo)
 
 
-def run_review(base: str, head: str, author: str, dry_run: bool = False, repo: Path = REPO) -> Path | None:
+def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_tree: bool = False,
+               repo: Path = REPO) -> Path | None:
     """Review base..head (full SHAs); the reviewer reads the diff and the files, and runs no change code."""
     cfg, source = config(base, repo)
+    if source == "tree" and not (trust_tree or dry_run):
+        raise GateError(f"the base has no {CONFIG}; read the work-tree copy, then pass --trust-tree-config")
     reviewer = OTHER[author]
     vcfg = cfg["vendors"][reviewer]
     cmd = [a.replace("{model}", vcfg["model"]) for a in vcfg["command"]]

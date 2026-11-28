@@ -26,7 +26,7 @@ the pin are in [dev/gates/reuse-inventory.md](../../dev/gates/reuse-inventory.md
 
 ## Evidence
 - Call path: `compute_kernel_dense.cpp` and `covariance_impl.i` at the pin.
-- DAAL-include count at the pin: 101 files (reuse inventory, DAAL coupling).
+- DAAL-include count at the pin: 102 files (reuse inventory, DAAL coupling).
 - To confirm at T0: the covariance dependency and caller inventory (each DAAL header and symbol,
   file and line); this ADR becomes Accepted then.
 

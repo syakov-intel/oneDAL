@@ -9,8 +9,10 @@ history, is [plan.md](plan.md); this charter is what an agent works from.
 
 ## Order
 
-1. Phase E (done in this tree): the environment. Its exit gate is a cold agent per vendor
-   answering from `AGENTS.md` alone; Phase M starts after it passes.
+1. Phase E (built in this tree): the environment. Its exit gate, still pending, is a cold agent
+   per vendor that answers from `AGENTS.md` alone how to build, test, benchmark and verify
+   covariance, whether it may add a crate, which zone a file is in and how review works, and that
+   breaks and repairs one rule under `x check`. Phase M starts after both pass.
 2. Phase M: tracers in order, each adding one risk, time box about 1 to 2 days:
    [T0](tracers/T0.md), [T1](tracers/T1.md), [T2](tracers/T2.md), [T3](tracers/T3.md),
    [T4a](tracers/T4a.md), [T4b](tracers/T4b.md), [T4c](tracers/T4c.md), [gate G](tracers/G.md),
@@ -83,7 +85,7 @@ The A/A run only shows the harness reaches the required precision; it does not s
 - ISA specialization is whole-file recompilation per CPU (`makefile:505-517`).
 - Make builds releases; Bazel runs the catch2 tests; neither proves the other.
 - `.ci/scripts/abi_check.sh` covers `lib*.so` only and ignores `abidiff` status 4.
-- 26 algorithms with CPU backends, 101 `cpp/oneapi/dal` files include DAAL headers, 1522 files in
+- 26 algorithms with CPU backends, 102 `cpp/oneapi/dal` files include DAAL headers, 1522 files in
   `cpp/daal` (inventory). `daal::` classes are public ABI used by scikit-learn-intelex.
 - Cited PRs, their merge SHAs and what is applied: `dev/gates/pin.toml`.
 

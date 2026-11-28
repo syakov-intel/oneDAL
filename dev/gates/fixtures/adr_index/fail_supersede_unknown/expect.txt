@@ -1,0 +1,1 @@
+docs/adr/0003-third.md: supersedes 0007, but there is no ADR 0007

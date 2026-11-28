@@ -56,6 +56,17 @@ class Tree:
         return run(args, cwd=self.repo).stdout.decode("utf-8", "replace").split()
 
 
+def daal_include_files(t: "Tree") -> list[str]:
+    """Files under cpp/oneapi/dal that include a DAAL header: by DAAL include root, or by a bare
+    name that only cpp/daal has (such as daal_version.h in onedal_dll.rc)."""
+    found = {p for p, _ in t.grep(DAAL_INCLUDE, "cpp/oneapi/dal")}
+    only_daal = {f.rsplit("/", 1)[-1] for f in t.ls("cpp/daal")} - {f.rsplit("/", 1)[-1] for f in t.ls("cpp/oneapi")}
+    for path, m in t.grep(r'#\s*include\s*[<"][^/<>"]+[>"]', "cpp/oneapi/dal"):
+        if re.sub(r'.*[<"]([^<>"]+)[>"].*', r"\1", m) in only_daal:
+            found.add(path)
+    return sorted(found)
+
+
 def _symbols(text: str, pattern: str) -> set[str]:
     return {s for s in re.findall(pattern, text, re.S) if s != "f_name"}
 
@@ -294,7 +305,7 @@ def generate(repo: Path, sha: str) -> str:
             f"IPP calls, includes or types: {len(ipp)}" + (f" ({', '.join(sorted({p for p, _ in ipp}))})" if ipp else "") + ".",
             f"Files naming the `daaldep.*ipp` make variable: {', '.join(f'`{f}`' for f in ipp_vars) or 'none'}."]
 
-    inc = sorted({p for p, _ in t.grep(DAAL_INCLUDE, "cpp/oneapi/dal")})
+    inc = daal_include_files(t)
     interop = sorted({p for p, _ in t.grep(r"call_daal_kernel", "cpp/oneapi/dal/algo")})
     cpu_algos = [d for d in t.ls("cpp/oneapi/dal/algo", dirs=True) if re.fullmatch(r"cpp/oneapi/dal/algo/[^/]+/backend/cpu", d)]
     out += ["", "## DAAL coupling", "", "| Metric | Value |", "|---|---|",

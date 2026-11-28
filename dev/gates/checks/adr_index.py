@@ -90,6 +90,8 @@ def run(ctx):
         elif shown != status:
             errors.append(f"{README}: row {num} status {shown!r} differs from the ADR {status!r}")
     for new, (_, _, replaced) in sorted(meta.items()):
+        for old in sorted(replaced - set(adrs)):
+            errors.append(f"{adrs[new]}: supersedes {old}, but there is no ADR {old}")
         for old in sorted(replaced & set(rows)):
             if rows[old].group(4).strip() != f"Superseded by {new}":
                 errors.append(f"{README}: ADR {new} supersedes {old}, so row {old} must say 'Superseded by {new}'")

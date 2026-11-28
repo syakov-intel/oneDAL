@@ -22,7 +22,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A3 | Kernels called from `backend/cpu`, plain buffers, no `NumericTable` | ADR, gate | ADR 0004; T4a gate |
 | A3 | oneDAL-side services first; DAAL ones listed as debt | ADR | ADR 0004; slice template record |
 | A3 | DAAL class is a thin adapter onto the same kernel | ADR, gate | ADR 0004; T4a gate |
-| A3 | No new `daal/` include; DAAL-include count only falls | deferred | check activated at T0 (101 files at the pin) |
+| A3 | No new `daal/` include; DAAL-include count only falls | deferred | check activated at T0 (102 files at the pin) |
 | A3 | Correctness tiers: spec, oracle, Lean, TLA+, evidence check | gate | `x verify <algo>` (`--slow` for Lean and TLA+); `x check spec_evidence` |
 | A3 | Spec evidence check tested on fixtures | gate | `dev/gates/fixtures/spec_evidence/` |
 | A3 | Oracle: exact rationals or high precision with residual checks; adversarial inputs; differential test | deferred | covariance spec P7, P10 (T4a, T4b); slice template |
