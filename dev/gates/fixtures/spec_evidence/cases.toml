@@ -136,6 +136,94 @@ Tier: fast
 ```
 '''
 
+# An indented heading, a setext heading and a tilde fence end or hide fields too.
+[case.fail_borrowed_fields_markdown]
+expect = ["P1: missing 'Evidence:'", "P1: missing 'Tier:'", "P2: missing 'Evidence:'", "P2: missing 'Tier:'"]
+[case.fail_borrowed_fields_markdown.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+
+  ## Notes
+
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+
+~~~text
+Tier: fast
+~~~
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+
+Notes
+-----
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+'''
+
+# A shorter fence inside a longer one does not close it, so the property after it is read.
+[case.fail_nested_fence]
+expect = ["P2: missing 'Evidence:'"]
+[case.fail_nested_fence.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+
+````markdown
+```
+````
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Tier: fast
+'''
+
+# Fields after a fenced example still belong to the property; a heading inside the fence is code.
+[case.pass_fenced_example]
+[case.pass_fenced_example.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+
+~~~~markdown
+### P2. Not a property
+~~~
+Tier: slow
+~~~~
+
+Evidence: [check](check.py)
+Run: `python dev/formal/demo/check.py`
+Tier: fast
+'''
+
 [case.fail_broken_link]
 expect = ['P1: evidence link gone.txt does not resolve']
 [case.fail_broken_link.files]

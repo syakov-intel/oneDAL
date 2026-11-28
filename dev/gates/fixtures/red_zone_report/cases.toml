@@ -168,6 +168,22 @@ expect = ['dev/gates/budgets.toml: stale new sha256 in dev/gates/red-zone-change
 tree 100755 dev/gates/budgets.toml
 '''
 
+# An unstaged executable bit counts when core.fileMode is unset, as in git.
+[case.fail_unstaged_mode]
+expect = ['dev/gates/budgets.toml: stale new sha256 in dev/gates/red-zone-changes.toml: 820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd != 820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd mode 100755']
+[case.fail_unstaged_mode.files]
+'modes.txt' = '''
+work 100755 dev/gates/budgets.toml
+'''
+
+# With core.fileMode false git ignores the work-tree executable bit.
+[case.pass_filemode_off]
+[case.pass_filemode_off.files]
+'modes.txt' = '''
+config core.fileMode false
+work 100755 dev/gates/budgets.toml
+'''
+
 # A changed line that starts with --- (a Markdown divider) is shown, not taken for a diff header.
 [case.pass_markdown_divider]
 changes = ['M .github/CODEOWNERS', 'M dev/gates/budgets.toml', 'M src/a.c', 'M SECURITY.md']

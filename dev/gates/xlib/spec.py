@@ -17,11 +17,14 @@
 
 from __future__ import annotations
 
+import errno
+import os
 import posixpath
 import re
 import shlex
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 
 from .core import TRACERS, Ctx
@@ -29,9 +32,13 @@ from .core import TRACERS, Ctx
 FIELDS = ("Statement", "Assumptions", "Evidence", "Tier")
 TIERS = ("fast", "slow")
 STATUSES = ("draft", "accepted")
-_PROP = re.compile(r"^### P(\d+)\.\s+(\S.*)$")
+_PROP = re.compile(r"^ {0,3}### P(\d+)\.\s+(\S.*)$")
 _FIELD = re.compile(r"^(Statement|Assumptions|Evidence|Run|Tier):\s*(.*)$")
-_STATUS = re.compile(r"^Status:\s*(\S+)\s*$", re.M)
+_STATUS = re.compile(r"^Status:\s*(\S+)\s*$")
+# CommonMark block starts: a code fence, an ATX heading, a setext underline (after paragraph text).
+_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]|$)")
+_SETEXT = re.compile(r"^ {0,3}(?:=+|-+)[ \t]*$")
 _PENDING = re.compile(r"^pending\s+(\S+?):\s*(\S.*)$")
 _LINK = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
 _CODE = re.compile(r"`([^`]+)`")
@@ -70,27 +77,35 @@ def specs(ctx: Ctx) -> list[str]:
 
 
 def parse(text: str) -> tuple[str | None, list[Prop]]:
-    m = _STATUS.search(text)
-    props: list[Prop] = []
-    current, fenced = None, False
+    """(status, properties). As in Markdown, fenced code is never read, and a property's fields end
+    at the next heading, so a property cannot take fields from an example or a later section."""
+    status, props, current, fence, para = None, [], None, "", False
     for i, line in enumerate(text.splitlines(), 1):
-        if line.startswith("```"):
-            fenced = not fenced
+        if fence:
+            # A closing fence repeats the opening character at least as many times, with nothing after it.
+            if re.match(rf"^ {{0,3}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$", line):
+                fence = ""
             continue
-        if fenced:
+        om = _FENCE.match(line)
+        if om and not (om.group(1)[0] == "`" and "`" in om.group(2)):
+            fence, para = om.group(1), False
             continue
         pm = _PROP.match(line)
         if pm:
-            current = Prop(int(pm.group(1)), pm.group(2), i)
+            current, para = Prop(int(pm.group(1)), pm.group(2), i), False
             props.append(current)
             continue
-        if line.startswith("#"):
-            current = None
+        if _HEADING.match(line) or (para and _SETEXT.match(line)):
+            current, para = None, False
             continue
+        para = bool(line.strip())
+        sm = _STATUS.match(line)
+        if sm and status is None:
+            status = sm.group(1)
         fm = _FIELD.match(line)
         if fm and current:
             current.fields.setdefault(fm.group(1), fm.group(2).strip())
-    return (m.group(1) if m else None), props
+    return status, props
 
 
 _STARLARK = re.compile(
@@ -333,7 +348,15 @@ def _run_steps(ctx: Ctx, cmd: str) -> int:
             cwd = _resolve(cwd, toks[1]) or ""
             continue
         prog = str(ctx.path(_resolve(cwd, toks[0]) or toks[0])) if "/" in toks[0] else shutil.which(toks[0])
-        rc = subprocess.run([prog, *toks[1:]], cwd=ctx.path(cwd)).returncode
+        try:
+            rc = subprocess.run([prog or toks[0], *toks[1:]], cwd=ctx.path(cwd)).returncode
+        except OSError as e:
+            # A POSIX shell runs an executable file without a shebang as a shell script.
+            if e.errno == errno.ENOEXEC and os.name == "posix":
+                rc = subprocess.run(["/bin/sh", prog, *toks[1:]], cwd=ctx.path(cwd)).returncode
+            else:
+                print(f"x verify: cannot run {toks[0]}: {e}", file=sys.stderr)
+                rc = 126
         if rc:
             return rc
     return 0

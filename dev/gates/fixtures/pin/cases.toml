@@ -36,7 +36,7 @@ files = [{ path = "demo.txt", pre = "00000000000" }, { path = "other.txt", pre =
 
 # The PR post-image is executable; the applied file is not.
 [case.fail_post_mode]
-expect = ['PR 1: demo.txt has mode 100644, the PR post-image mode is 100755']
+expect = ['PR 1: demo.txt never had the PR post-image blob 1549b67ca59 with mode 100755 (now 1549b67ca59 mode 100644)']
 [case.fail_post_mode.files]
 'tree/demo.txt' = '''
 demo
@@ -60,6 +60,52 @@ tree 100755 demo.txt
 '''
 'tree/demo.txt' = '''
 demo
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", mode = "100755" }]
+'''
+
+# A faithful import whose content and mode were changed by a later commit.
+[case.pass_history_mode]
+[case.pass_history_mode.files]
+'history.txt' = '''
+100644 fb6a2c23676000a4d4251d1ca2d154bca2c18791 demo.txt
+100755 1549b67ca5936e6893c89221d508697e7e97d42b demo.txt
+'''
+'tree/demo.txt' = '''
+demo, edited
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", mode = "100755" }]
+'''
+
+# The post-image bytes and mode were never seen together.
+[case.fail_history_split]
+expect = ['PR 1: demo.txt never had the PR post-image blob 1549b67ca59 with mode 100755 (now fb6a2c23676 mode 100755)']
+[case.fail_history_split.files]
+'history.txt' = '''
+100755 fb6a2c23676000a4d4251d1ca2d154bca2c18791 demo.txt
+100644 1549b67ca5936e6893c89221d508697e7e97d42b demo.txt
+'''
+'modes.txt' = '''
+tree 100755 demo.txt
+'''
+'tree/demo.txt' = '''
+demo, edited
 '''
 'tree/dev/gates/pin.toml' = '''
 [pin]

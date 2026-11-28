@@ -17,27 +17,32 @@
 
 import re
 
-from xlib.core import PIN, git, git_ok
+from xlib.core import PIN, git, git_ok, normalize
 
 STATES = ("merged", "open")
 BLOB = re.compile(r"^[0-9a-f]{7,40}$")
 APPLIED = ("full", "partial", "no")
 
 
-def _blob_now(ctx, path):
+def _now(ctx, path):
+    """(mode, blob) of path in the work tree; None if absent."""
     if not ctx.exists(path):
         return None
-    return git("hash-object", "--no-filters", "--", str(ctx.path(path)), cwd=ctx.repo).strip()
+    return ctx.mode(path), git("hash-object", "--no-filters", "--", str(ctx.path(path)), cwd=ctx.repo).strip()
 
 
-def _blob_in_history(ctx, path, prefix, pin):
+def _history(ctx, path, pin):
+    """(mode, blob) of path in each commit after the pin; a fixture lists them in history.txt as `<mode> <blob> <path>`."""
     if ctx.fixture:
-        return False
+        listing = ctx.case / "history.txt"
+        lines = normalize(listing.read_text(encoding="utf-8")).splitlines() if listing.exists() else []
+        return [(w[0], w[1]) for line in lines if len(w := line.split(None, 2)) == 3 and w[2] == path]
+    entries = []
     for commit in git("log", "--format=%H", f"{pin}..HEAD", "--", path, cwd=ctx.repo).split():
-        blob = git("rev-parse", "--verify", "-q", f"{commit}:{path}", cwd=ctx.repo, check=False).strip()
-        if blob.startswith(prefix):
-            return True
-    return False
+        w = git("ls-tree", commit, "--", path, cwd=ctx.repo).split()
+        if len(w) >= 3:
+            entries.append((w[0], w[2]))
+    return entries
 
 
 def run(ctx):
@@ -81,10 +86,10 @@ def run(ctx):
             base_blob = git("rev-parse", "--verify", "-q", f"{pin}:{path}", cwd=ctx.repo, check=False).strip()
             if (pre.strip("0") == "" and base_blob) or (pre.strip("0") and not base_blob.startswith(pre)):
                 errors.append(f"{where}: {path} at the pin is {base_blob[:11] or 'absent'}, PR pre-image is {pre}")
-            want = f.get("mode", "100644")
-            if ctx.exists(path) and ctx.mode(path) != want:
-                errors.append(f"{where}: {path} has mode {ctx.mode(path)}, the PR post-image mode is {want}")
-            now = _blob_now(ctx, path)
-            if not (now and now.startswith(post)) and not _blob_in_history(ctx, path, post, pin):
-                errors.append(f"{where}: {path} never had the PR post-image blob {post} (now {(now or 'absent')[:11]})")
+            # The post-image is a blob and a mode together, in the work tree or a commit after the pin.
+            want, now = f.get("mode", "100644"), _now(ctx, path)
+            seen = ([now] if now else []) + _history(ctx, path, pin)
+            if not any(mode == want and blob.startswith(post) for mode, blob in seen):
+                got = f"{now[1][:11]} mode {now[0]}" if now else "absent"
+                errors.append(f"{where}: {path} never had the PR post-image blob {post} with mode {want} (now {got})")
     return errors

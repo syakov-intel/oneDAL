@@ -215,23 +215,36 @@ class Ctx:
         return self._cache["changes"]
 
     def _fixture_modes(self) -> dict[tuple[str, str], str]:
-        """modes.txt of a fixture case: lines `base|tree <mode> <path>`; other files are 100644."""
+        """modes.txt of a fixture case: lines `base|tree|work <mode> <path>` and `config core.fileMode
+        <bool>`; tree is the index mode (default 100644), work the work-tree mode (default: tree)."""
         listing = self.case / "modes.txt"
         lines = normalize(listing.read_text(encoding="utf-8")).splitlines() if listing.exists() else []
-        return {(w[0], w[2]): w[1] for line in lines if len(w := line.split(None, 2)) == 3}
+        modes = {}
+        for kind, a, b in (w for line in lines if len(w := line.split(None, 2)) == 3):
+            if kind == "config":
+                modes[(kind, a)] = b
+            else:
+                modes[(kind, b)] = a
+        return modes
 
     def mode(self, rel: str) -> str | None:
-        """Git file mode of rel in the tree (the index entry, else 100644); None if absent."""
+        """Git file mode of rel in the work tree, as git status sees it; None if absent. With core.fileMode
+        on (git's default when unset) a regular file's executable bit comes from the work tree."""
         if not self.exists(rel):
             return None
         if self.fixture:
-            return self._fixture_modes().get(("tree", rel), "100644")
-        out = git("ls-files", "--stage", "--", rel, cwd=self.root).split()
-        index = out[0] if out else "100644"
-        if "filemode" not in self._cache:
-            self._cache["filemode"] = git("config", "--bool", "core.fileMode", cwd=self.root, check=False).strip() == "true"
-        if not self._cache["filemode"] or index not in ("100644", "100755"):
+            modes = self._fixture_modes()
+            index, filemode = modes.get(("tree", rel), "100644"), modes.get(("config", "core.fileMode"), "")
+        else:
+            out = git("ls-files", "--stage", "--", rel, cwd=self.root).split()
+            index = out[0] if out else "100644"
+            if "filemode" not in self._cache:
+                self._cache["filemode"] = git("config", "--bool", "core.fileMode", cwd=self.root, check=False).strip()
+            filemode = self._cache["filemode"]
+        if filemode == "false" or index not in ("100644", "100755"):
             return index
+        if self.fixture:
+            return modes.get(("work", rel), index)
         return "100755" if self.path(rel).stat().st_mode & 0o100 else "100644"
 
     def base_mode(self, rel: str) -> str | None:
