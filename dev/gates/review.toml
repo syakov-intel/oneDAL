@@ -49,5 +49,6 @@ env_pass = ["CODEX_HOME", "OPENAI_*", "AWS_*"]
 [vendors.anthropic]
 model = "us.anthropic.claude-opus-5-5"
 command = ["claude", "-p", "--model", "{model}", "--permission-mode", "dontAsk", "--tools", "Read,Grep,Glob,Bash",
-           "--allowedTools", "Read,Grep,Glob,Bash(git diff *),Bash(git show *),Bash(git log *)"]
+           "--allowedTools", "Read,Grep,Glob,Bash(git diff *),Bash(git show *),Bash(git log *)",
+           "--disallowedTools", "Bash(git diff *--output*),Bash(git show *--output*),Bash(git log *--output*)"]
 env_pass = ["AWS_*", "CLAUDE_CONFIG_DIR"]
