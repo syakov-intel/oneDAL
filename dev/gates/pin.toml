@@ -1,0 +1,105 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+# Checked by `x check pin`: merge_sha must be an ancestor of the pin; applied files must
+# match the PR pre-image at the pin and its post-image blob (abbreviated ids from `gh pr diff`).
+
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+upstream = "uxlfoundation/oneDAL"
+fork = "syakov-intel/oneDAL"
+branch = "phase-e/a-opus-builds"
+recorded = "2026-11-28"
+prompt_cited_prs = 11
+prompt_cited_unknown = "the original prompt cites 11 PRs; only the numbers below are known here, the rest are unrecorded"
+
+[[pr]]
+number = 3899
+state = "merged"
+title = "Use dual form for ridge regression coefficients in case nRows < nColumns"
+merge_sha = "7b5c8f11257ecdf0c61b9bb970e213e94bb13e68"
+
+[[pr]]
+number = 3980
+state = "merged"
+title = "Remove excessive int casts in math functions wrappers"
+merge_sha = "12193a212d240a3c13f9187565fa616cf22fec08"
+
+[[pr]]
+number = 3988
+state = "merged"
+title = "Update CPU block size rule in Covariance and PCA"
+merge_sha = "38c4695b6b6e5181a8e4364943a0d7287367fcc2"
+
+[[pr]]
+number = 3999
+state = "merged"
+title = "Fix qsort in order to be able to process arrays beyond 2^24 elements"
+merge_sha = "307531602d2f893f0cee1ad068327505aed0554a"
+
+[[pr]]
+number = 4014
+state = "merged"
+title = "fix(basic_statistics): merge the centered sums of squares without cancellation on CPU and GPU"
+merge_sha = "57ad43420faff7d1f9a46880472f59f5c53ea178"
+
+[[pr]]
+number = 3693
+state = "open"
+title = "Add abicheck source+binary ABI scan, running in parallel with libabigail"
+head_sha = "565812630708ef5d0ec70addd49762f24cd55529"
+applied = "no"
+
+[[pr]]
+number = 3915
+state = "open"
+title = "ci: usage map scripts - per-consumer coverage and removal candidates"
+head_sha = "e0c1e4733a70a5f4adda38e24e7df5ab1f2b1fe8"
+applied = "no"
+
+[[pr]]
+number = 3938
+state = "open"
+title = "[Maintenance] Add color rule scheme to AI assistance for repository"
+head_sha = "08b1b50d4d9ef424a777903ca2152cb3d6761380"
+applied = "full"
+files = [
+    { path = ".github/CODEOWNERS", pre = "3e87bbf1975", post = "69495fcc947" },
+    { path = ".github/workflows/inform_ai_level.yaml", pre = "00000000000", post = "d49ab35bdb0" },
+]
+
+[[pr]]
+number = 4015
+state = "open"
+title = "dev(formal): TLA+ and Lean experiments for basic_statistics merge"
+head_sha = "25d489b6793c9c54f49ea00361018603d15979f6"
+applied = "partial"
+not_applied = [".github/.licenserc.yaml"]
+files = [
+    { path = "dev/formal/.gitignore", pre = "00000000000", post = "41f403ec38a" },
+    { path = "dev/formal/README.md", pre = "00000000000", post = "36ee19bb7b2" },
+    { path = "dev/formal/lean/AxiomCheck.lean", pre = "00000000000", post = "88b804f37ef" },
+    { path = "dev/formal/lean/OnedalStats.lean", pre = "00000000000", post = "e961fa4abf2" },
+    { path = "dev/formal/lean/OnedalStats/Moments.lean", pre = "00000000000", post = "c669024e025" },
+    { path = "dev/formal/lean/lake-manifest.json", pre = "00000000000", post = "611ed99d17d" },
+    { path = "dev/formal/lean/lakefile.toml", pre = "00000000000", post = "d97b45925a0" },
+    { path = "dev/formal/lean/lean-toolchain", pre = "00000000000", post = "d0eb99ff68d" },
+    { path = "dev/formal/numeric/cancellation.py", pre = "00000000000", post = "36e1c75d161" },
+    { path = "dev/formal/numeric/experiment.py", pre = "00000000000", post = "af731352b69" },
+    { path = "dev/formal/numeric/replica.cpp", pre = "00000000000", post = "6a42b2f4a73" },
+    { path = "dev/formal/numeric/summarize.py", pre = "00000000000", post = "8cb634960c3" },
+    { path = "dev/formal/tla/MergeBlocks.tla", pre = "00000000000", post = "c411f6bf6aa" },
+    { path = "dev/formal/tla/run.sh", pre = "00000000000", post = "8e438994f18" },
+]
