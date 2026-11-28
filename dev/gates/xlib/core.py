@@ -238,7 +238,8 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
     tmp = Path(tempfile.mkdtemp(prefix="x-fixture-"))
     shutil.copytree(src, tmp, dirs_exist_ok=True)
     env = dict(os.environ, GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
-    ident = ["-c", "user.name=fixture", "-c", "user.email=fixture@invalid", "-c", "core.autocrlf=false"]
+    ident = ["-c", "user.name=fixture", "-c", "user.email=fixture@invalid", "-c", "core.autocrlf=false",
+             "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={(tmp / '.git' / 'no-hooks').as_posix()}"]
     run(["git", "init", "-q"], cwd=tmp)
     run(["git", *ident, "add", "-A"], cwd=tmp)
     run(["git", *ident, "commit", "-q", "-m", "fixture"], cwd=tmp, env=env)

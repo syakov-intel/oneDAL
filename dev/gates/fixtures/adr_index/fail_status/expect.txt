@@ -1,0 +1,1 @@
+row 0003 status 'Proposed' differs from the ADR 'Accepted'

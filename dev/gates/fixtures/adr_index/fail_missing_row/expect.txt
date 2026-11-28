@@ -1,0 +1,1 @@
+index has no row for docs/adr/0002-second.md
