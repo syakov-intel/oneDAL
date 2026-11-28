@@ -300,13 +300,15 @@ class Outcome:
 
 
 def _missing_programs(ctx: Ctx, cmd: str) -> list[str]:
-    missing = []
-    for seg in re.split(r"&&|\|\||;|\|", cmd):
+    """Programs of a validated command that are not available; a path is looked up from the cd before it."""
+    missing, cwd = [], ""
+    for seg in cmd.split("&&"):
         toks = shlex.split(seg)
-        if not toks or toks[0] == "cd":
+        if toks[:1] == ["cd"]:
+            cwd = _resolve(cwd, toks[1]) or ""
             continue
         prog = toks[0]
-        found = ctx.exists(prog) if "/" in prog else shutil.which(prog) is not None
+        found = ctx.exists(_resolve(cwd, prog) or prog) if "/" in prog else shutil.which(prog) is not None
         if not found:
             missing.append(prog)
     return missing

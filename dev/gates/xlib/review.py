@@ -111,6 +111,10 @@ def load_records(directory: Path) -> list[dict]:
         except json.JSONDecodeError:
             continue
         rec["_file"] = p.name
+        # The reviewer output the verdict was parsed from; a plain file name next to the record.
+        name = str(rec.get("output") or "")
+        text = directory / name if name and Path(name).name == name else None
+        rec["_output"] = text.read_text(encoding="utf-8", errors="replace") if text and text.is_file() else None
         out.append(rec)
     return out
 
@@ -136,7 +140,12 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     other = [r for r in mine if r.get("reviewer_vendor") in OTHER and r.get("reviewer_vendor") != author]
     if not other:
         return [f"same-vendor: author is {author}; no record from {OTHER[author]} for this diff"]
-    settled = [r for r in other if r.get("verdict") == "AGREE" or str(r.get("dismissal") or "").strip()]
+    agree = [r for r in other if r.get("verdict") == "AGREE"]
+    settled = [r for r in other if (r in agree and parse_verdict(r.get("_output") or "") == "AGREE")
+               or str(r.get("dismissal") or "").strip()]
+    if not settled and agree:
+        return [f"unsettled: {agree[-1]['_file']} says AGREE, but the last line of its output "
+                f"{agree[-1].get('output')!r} is not 'VERDICT: AGREE'"]
     if not settled:
         return [f"unsettled: {OTHER[author]} verdict is {other[-1].get('verdict')!r} and no dismissal reason is recorded"]
     if mode == "enforced" and not any(r.get("config_from") == "base" for r in settled):
@@ -145,29 +154,35 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
 
 
 def parse_verdict(output: str) -> str:
-    found = _VERDICT.findall(output)
-    return found[-1] if found else "UNKNOWN"
+    """The verdict on the last non-empty line; a verdict quoted earlier in the output does not count."""
+    lines = [line for line in output.splitlines() if line.strip()]
+    m = _VERDICT.match(lines[-1]) if lines else None
+    return m.group(1) if m else "UNKNOWN"
 
 
 def _tree_state(repo: Path) -> str:
-    """HEAD, refs, local git config, status, the content of tracked changes and untracked files, and
-    the path, size and mtime of ignored files."""
-    diff = run(["git", "diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv"], cwd=repo).stdout
-    untracked = [f for f in git("ls-files", "--others", "--exclude-standard", "-z", cwd=repo).split("\0") if f]
-    blobs = git("hash-object", "--no-filters", "--stdin-paths", cwd=repo, input="\n".join(untracked)) if untracked else ""
-    ignored = []
-    for f in git("ls-files", "--others", "--ignored", "--exclude-standard", "-z", cwd=repo).split("\0"):
-        if f:
-            st = (repo / f).stat() if (repo / f).exists() else None
-            ignored.append(f"{f} {st.st_size} {st.st_mtime_ns}" if st else f"{f} -")
+    """HEAD, refs, local git config, the index, and every directory, link and file byte of the work tree."""
+    h = hashlib.sha256()
+    for root, dirs, files in os.walk(repo):
+        here = Path(root)
+        if here == repo:
+            dirs[:] = [d for d in dirs if d != ".git"]
+            files = [f for f in files if f != ".git"]
+        dirs.sort()
+        for name in sorted(files) + [d for d in dirs if (here / d).is_symlink()]:
+            f = here / name
+            h.update(f.relative_to(repo).as_posix().encode("utf-8", "surrogateescape") + b"\0")
+            try:
+                h.update(os.readlink(f).encode() if f.is_symlink() else hashlib.sha256(f.read_bytes()).digest())
+            except OSError as e:
+                h.update(f"unreadable {e.errno}".encode())
+        h.update(b"dir " + here.relative_to(repo).as_posix().encode("utf-8", "surrogateescape") + b"\0")
     return "\0".join([
         git("rev-parse", "HEAD", cwd=repo),
         git("for-each-ref", "--format=%(refname) %(objectname)", cwd=repo),
         git("config", "--local", "--list", cwd=repo, check=False),
-        git("status", "--porcelain=v1", "--untracked-files=all", "-z", cwd=repo),
-        hashlib.sha256(diff).hexdigest(),
-        blobs,
-        "\n".join(ignored),
+        git("ls-files", "--stage", "-z", cwd=repo),
+        h.hexdigest(),
     ])
 
 
@@ -237,6 +252,7 @@ def dismiss(base: str, head: str, reason: str, repo: Path = REPO) -> Path:
     for rec in reversed(load_records(directory)):
         if rec.get("base_sha") == base and rec.get("diff_sha256") == dsha:
             path = directory / rec.pop("_file")
+            rec.pop("_output", None)
             rec["dismissal"] = reason
             path.write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
             return path

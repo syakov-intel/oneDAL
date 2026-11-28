@@ -188,9 +188,10 @@ def main(argv: list[str]) -> int:
     p.add_argument("--base", help="base commit (default: the pin)")
     p.add_argument("--head", default="HEAD")
     p.add_argument("--author", choices=review.VENDORS, help="vendor that wrote the diff (default: commit trailers)")
-    p.add_argument("--dry-run", action="store_true", help="print the reviewer command and prompt")
-    p.add_argument("--enforce", action="store_true", help="reject a missing, stale, same-vendor or unsettled record")
-    p.add_argument("--dismiss", metavar="REASON", help="record a written dismissal of the remaining findings")
+    modes = p.add_mutually_exclusive_group()
+    modes.add_argument("--dry-run", action="store_true", help="print the reviewer command and prompt")
+    modes.add_argument("--enforce", action="store_true", help="reject a missing, stale, same-vendor or unsettled record")
+    modes.add_argument("--dismiss", metavar="REASON", help="record a written dismissal of the remaining findings")
     p.add_argument("--trust-tree-config", action="store_true",
                    help="use the work-tree review.toml when the base has none (bootstrap; config_from = tree)")
     args = ap.parse_args(argv)

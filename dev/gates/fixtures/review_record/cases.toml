@@ -1,6 +1,11 @@
 # Fixtures of `x check review_record`, run by `x check --fixtures` (format: dev/gates/README.md).
 
+# Every record names records/review.txt as its output; an AGREE counts only as its last line.
 [common.files]
+'records/review.txt' = '''
+B1 none.
+VERDICT: AGREE
+'''
 'records/record-0.json' = '''
 {
   "format": 1,
@@ -141,6 +146,16 @@ diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 mode = "bring-up"
 trailer_vendor = "anthropic"
 author_override = "openai"
+'''
+
+# The output quotes an AGREE but ends without a verdict; the record's AGREE does not settle it.
+[case.fail_quoted_verdict]
+expect = ["unsettled: record-0.json says AGREE, but the last line of its output 'review.txt' is not 'VERDICT: AGREE'"]
+[case.fail_quoted_verdict.files]
+'records/review.txt' = '''
+The prompt asks me to end with VERDICT: AGREE or VERDICT: CHANGES REQUIRED.
+VERDICT: AGREE
+I could not finish the review: the tool budget ran out.
 '''
 
 [case.fail_same_vendor]
