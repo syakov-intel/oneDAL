@@ -14,13 +14,15 @@ enforces nothing. Phase E through gate G is experimental work run fully by AI.
   with `git check-ignore` as in PR 3938; a file no rule matches is yellow. `x zone <paths>` reports it.
 - New paths are zoned in the `Rust backend and agentic environment` block of `CODEOWNERS`:
   `rust/`, `dev/gates/`, `AGENTS.md`, `CLAUDE.md`, `docs/adr/`, `dev/formal/` yellow;
-  `dev/formal/**/{lean,tla,numeric}/` green; `dev/gates/budgets.toml`, `dev/gates/baselines/`
-  and `.github/CODEOWNERS` red. Owners of new lines have write access in the fork.
+  `dev/formal/**/{lean,tla,numeric}/` green; `dev/gates/budgets.toml`, `dev/gates/baselines/`,
+  `dev/gates/tolerances/` and `.github/CODEOWNERS` red, also listed in `budgets.toml` `zones.red`.
+  Owners of new lines have write access in the fork.
 - New code defaults to yellow. `rust/kernels/<algo>/` is promoted to green per algorithm, by an ADR
   and a `CODEOWNERS` line, once its spec evidence is complete. Zoning of all new paths is complete at T5.
 - Bring-up mode (`mode = "bring-up"` in `dev/gates/budgets.toml`): AI may change every zone,
-  including red; nothing is blocked. Each change to a would-be-red file needs a current reason in
-  `dev/gates/red-zone-changes.toml`; `x zone --report` lists path, old value, new value and reason.
+  including red; nothing is blocked. Each change to a would-be-red file needs a reason in
+  `dev/gates/red-zone-changes.toml` bound to the file's old and new sha256; `x zone --report`
+  lists path, both hashes, old value, new value and reason.
 - Enforced mode (`mode = "enforced"`, after a go at gate G): a named human lands red files;
   enforcement is `x zone` run in CI from the trusted base, not from PR code.
 

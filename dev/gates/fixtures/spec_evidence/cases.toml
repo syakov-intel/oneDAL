@@ -1,7 +1,5 @@
 # Fixtures of `x check spec_evidence`, run by `x check --fixtures` (format: dev/gates/README.md).
 
-[common]
-
 [common.files]
 'tree/dev/formal/demo/check.py' = '''
 print('ok')
@@ -82,7 +80,7 @@ Tier: nightly
 '''
 
 [case.fail_bazel_build_only]
-expect = ['P3: Run: bazel must run one of run, test']
+expect = ['P3: Run: bazel must run test']
 [case.fail_bazel_build_only.files]
 'tree/dev/formal/demo/spec.md' = '''
 # Demo specification
@@ -502,7 +500,7 @@ Status: draft
 Statement: It holds.
 Assumptions: Finite input.
 Evidence: [evidence](evidence.txt)
-Run: `python other/run.py`
+Run: `bazel test //pkg:tests`
 Tier: fast
 
 ### P2. Holds
@@ -519,8 +517,279 @@ Run: `bazel test //pkg:tests`
 Tier: slow
 
 '''
+
+# Interpreter options such as --version exit 0 without running the script.
+[case.fail_python_option]
+expect = [
+    'P1: Run: python runs a script under dev/formal/ directly, without python options',
+]
+[case.fail_python_option.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python --version dev/formal/demo/check.py`
+Tier: fast
+'''
+
+# A script outside dev/formal/ is not evidence, even when it names the file.
+[case.fail_script_outside_formal]
+expect = [
+    'P1: Run: other/run.py is not a script under dev/formal/',
+]
+[case.fail_script_outside_formal.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `python other/run.py dev/formal/demo/check.py`
+Tier: fast
+'''
 'tree/other/run.py' = '''
 print('unrelated')
+'''
+
+# Bazel options outside the allow list (--version, --nobuild, ...) are rejected.
+[case.fail_bazel_option]
+expect = [
+    'P1: Run: bazel startup option --version is not allowed',
+    'P2: Run: bazel test option --nobuild is not allowed',
+]
+[case.fail_bazel_option.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel --version test //pkg:tests`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel test --nobuild //pkg:tests`
+Tier: fast
+'''
+
+# pytest options outside the allow list (--collect-only, --version, ...) are rejected.
+[case.fail_pytest_option]
+expect = [
+    'P1: Run: pytest option --collect-only is not allowed',
+    'P2: Run: pytest option --version is not allowed',
+]
+[case.fail_pytest_option.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [test](test_demo.py)
+Run: `pytest --collect-only dev/formal/demo/test_demo.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [test](test_demo.py)
+Run: `python -m pytest --version dev/formal/demo/test_demo.py`
+Tier: fast
+'''
+'tree/dev/formal/demo/test_demo.py' = '''
+def test_ok():
+    assert True
+'''
+'tree/dev/formal/demo/lean/lakefile.toml' = '''
+name = "demo"
+'''
+'tree/dev/formal/demo/lean/Demo.lean' = '''
+theorem demo : 1 + 1 = 2 := rfl
+'''
+'tree/dev/formal/demo/tla/run.sh' = '''
+#!/bin/sh
+exit 0
+'''
+'tree/dev/formal/demo/tla/Merge.tla' = '''
+---- MODULE Merge ----
+====
+'''
+
+# lake runs in a Lake package, and only build or env lean.
+[case.fail_lake]
+expect = [
+    'P1: Run: lake needs a lakefile in the repository root',
+    'P2: Run: lake must run `lake build [<target>...]` or `lake env lean <existing file>`',
+]
+[case.fail_lake.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [Demo](lean/Demo.lean)
+Run: `lake build`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [Demo](lean/Demo.lean)
+Run: `cd dev/formal/demo/lean && lake exe demo`
+Tier: fast
+'''
+'tree/dev/formal/demo/test_demo.py' = '''
+def test_ok():
+    assert True
+'''
+'tree/dev/formal/demo/lean/lakefile.toml' = '''
+name = "demo"
+'''
+'tree/dev/formal/demo/lean/Demo.lean' = '''
+theorem demo : 1 + 1 = 2 := rfl
+'''
+'tree/dev/formal/demo/tla/run.sh' = '''
+#!/bin/sh
+exit 0
+'''
+'tree/dev/formal/demo/tla/Merge.tla' = '''
+---- MODULE Merge ----
+====
+'''
+
+# cd sets the directory of later steps; it does not make that directory evidence.
+[case.fail_cd_scope]
+expect = [
+    'P1: Run does not name dev/formal/demo/evidence.txt, nor a directory or Bazel package holding it',
+]
+[case.fail_cd_scope.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [evidence](evidence.txt)
+Run: `cd dev/formal/demo && python check.py`
+Tier: fast
+'''
+
+# Every allowed runner form, each naming its evidence.
+[case.pass_runner_forms]
+[case.pass_runner_forms.files]
+'tree/dev/formal/demo/spec.md' = '''
+# Demo specification
+
+Status: draft
+
+## Properties
+
+### P1. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [test](test_demo.py)
+Run: `python -m pytest -q dev/formal/demo/test_demo.py`
+Tier: fast
+
+### P2. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [test](test_demo.py)
+Run: `pytest dev/formal/demo/test_demo.py::test_ok`
+Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [Demo](lean/Demo.lean)
+Run: `cd dev/formal/demo/lean && lake build`
+Tier: fast
+
+### P4. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [Demo](lean/Demo.lean)
+Run: `cd dev/formal/demo/lean && lake env lean Demo.lean`
+Tier: fast
+
+### P5. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [Merge](tla/Merge.tla)
+Run: `sh dev/formal/demo/tla/run.sh dev/formal/demo/tla/Merge.tla`
+Tier: fast
+
+### P6. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [Merge](tla/Merge.tla)
+Run: `dev/formal/demo/tla/run.sh dev/formal/demo/tla/Merge.tla`
+Tier: fast
+
+### P7. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [check](check.py)
+Run: `cd dev/formal && python demo/check.py`
+Tier: fast
+
+### P8. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [BUILD](../../../pkg/BUILD)
+Run: `bazel --batch test --config=host --test_output=errors //pkg:tests`
+Tier: fast
+'''
+'tree/dev/formal/demo/test_demo.py' = '''
+def test_ok():
+    assert True
+'''
+'tree/dev/formal/demo/lean/lakefile.toml' = '''
+name = "demo"
+'''
+'tree/dev/formal/demo/lean/Demo.lean' = '''
+theorem demo : 1 + 1 = 2 := rfl
+'''
+'tree/dev/formal/demo/tla/run.sh' = '''
+#!/bin/sh
+exit 0
+'''
+'tree/dev/formal/demo/tla/Merge.tla' = '''
+---- MODULE Merge ----
+====
 '''
 
 [case.pass]

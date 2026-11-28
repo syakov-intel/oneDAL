@@ -13,15 +13,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-# One entry per would-be-red file changed since the base; sha256 is of the content the reason covers.
-# `x zone --report` prints old and new values; `x check red_zone_report` fails on a missing or stale entry.
+# One entry per would-be-red file changed since the base. old and new are the sha256 of the file
+# (LF line endings) at the base and now, "(absent)" where it does not exist, so a reason covers
+# exactly one transition. `x zone --report` prints both with the changed values;
+# `x check red_zone_report` fails on a missing, duplicate or stale entry.
 
 [[change]]
 path = ".github/CODEOWNERS"
-sha256 = "d4187a71dc3904ac8332fce08059399f1ff14c6484a714d7a5972aef7bcf1190"
-reason = "E1 applies PR 3938: a trailing color on every rule; .github/CODEOWNERS, SECURITY.md, MAINTAINERS.md red. E6 adds the Rust backend block (rust/, dev/gates/, AGENTS.md, CLAUDE.md, docs/adr/, dev/formal/ yellow; dev/formal/**/lean|tla|numeric/ green) and red rules for dev/gates/budgets.toml and dev/gates/baselines/. No color set by PR 3938 is lowered."
+old = "67fd34bbfc5329360105883961ba66c4bed8e084910ba46187fd3bbc41b47f63"
+new = "727da35e3b1eba227fc27dfc835a3cd0a85a06e41188b9750daa07a4cfcd372c"
+reason = "E1 applies PR 3938: a trailing color on every rule; .github/CODEOWNERS, SECURITY.md, MAINTAINERS.md red. E6 adds the Rust backend block (rust/, dev/gates/, AGENTS.md, CLAUDE.md, docs/adr/, dev/formal/ yellow; dev/formal/**/lean|tla|numeric/ green) and red rules for dev/gates/budgets.toml and dev/gates/baselines/; after review round 5, dev/gates/tolerances/ is red as plan A3 lists it. No color set by PR 3938 is lowered."
 
 [[change]]
 path = "dev/gates/budgets.toml"
-sha256 = "7449860192bb4ec9cc656949f9ff6e4b66d5cc1279c0ceedd8197b2f010f5ac7"
-reason = "E3 skeleton: mode bring-up, doc line budgets, red-zone path list, zone-table samples. Stage budgets and gate G thresholds are unset until T0, except peak memory, allocations and copies, which plan B3 fixes at equal (0) for S2 to S4. Review round 3 adds SECURITY.md and MAINTAINERS.md, red in CODEOWNERS since PR 3938, to zones.red; x check zones now requires the list to cover every red file."
+old = "(absent)"
+new = "e069547c7d3574a4faf3d0d2df29df836f8c0d7973bb84dcee40235728a039ca"
+reason = "E3 skeleton: mode bring-up, doc line budgets, red-zone path list, zone-table samples. Stage budgets and gate G thresholds are unset until T0, except peak memory, allocations and copies, which plan B3 fixes at equal (0) for S2 to S4. Review round 3 adds SECURITY.md and MAINTAINERS.md, red in CODEOWNERS since PR 3938, to zones.red; x check zones now requires the list to cover every red file. After review round 5: dev/gates/tolerances/** joins zones.red with a zone sample, dev/gates/README.md and dev/rust-migration/phase-e-exit.md get line budgets, and the README joins the link check. No budget is loosened."

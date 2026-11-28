@@ -1,7 +1,5 @@
 # Fixtures of `x check inventory`, run by `x check --fixtures` (format: dev/gates/README.md).
 
-[common]
-
 [common.files]
 'git/cpp/daal/src/algorithms/covariance/covariance_impl.i' = '''
     BlasInst<algorithmFPType, cpu>::xsyrk(&uplo);

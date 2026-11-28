@@ -10,9 +10,8 @@ history, is [plan.md](plan.md); this charter is what an agent works from.
 ## Order
 
 1. Phase E (built in this tree): the environment. Its exit gate, still pending, is a cold agent
-   per vendor that answers from `AGENTS.md` alone how to build, test, benchmark and verify
-   covariance, whether it may add a crate, which zone a file is in and how review works, and that
-   breaks and repairs one rule under `x check`. Phase M starts after both pass.
+   per vendor answering from `AGENTS.md` alone ([phase-e-exit.md](phase-e-exit.md)). Phase M
+   starts after both pass.
 2. Phase M: tracers in order, each adding one risk, time box about 1 to 2 days:
    [T0](tracers/T0.md), [T1](tracers/T1.md), [T2](tracers/T2.md), [T3](tracers/T3.md),
    [T4a](tracers/T4a.md), [T4b](tracers/T4b.md), [T4c](tracers/T4c.md), [gate G](tracers/G.md),
@@ -31,7 +30,8 @@ history, is [plan.md](plan.md); this charter is what an agent works from.
 - Review: `x review` by the other vendor before a human; `x review --enforce` checks the record.
   In CI both run from a checkout of the trusted base with `--base <base SHA> --head <change SHA>`,
   so no code of the change runs where reviewer credentials are, and the record says
-  `config_from = base`; enforced mode accepts only such records (CI is not set up in the fork yet).
+  `config_from = base`; enforced mode accepts only such records. That isolated CI job is deferred
+  until the fork has CI; what a local review confines: [ADR 0010](../../docs/adr/0010-agentic-first-process-and-confined-review.md).
 - Zones: `x zone <paths>`; bring-up mode until T5 switches to enforced after a go at gate G
   ([ADR 0009](../../docs/adr/0009-color-zones.md)).
   Changes to would-be-red files get a reason in `dev/gates/red-zone-changes.toml` (`x zone --report`).

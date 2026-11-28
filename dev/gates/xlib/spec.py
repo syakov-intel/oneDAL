@@ -35,9 +35,15 @@ _STATUS = re.compile(r"^Status:\s*(\S+)\s*$", re.M)
 _PENDING = re.compile(r"^pending\s+(\S+?):\s*(\S.*)$")
 _LINK = re.compile(r"\[[^\]]+\]\(([^)\s]+)\)")
 _CODE = re.compile(r"`([^`]+)`")
-_PATHLIKE = re.compile(r"^[\w.-]+(/[\w.*-]+)+/?$")
-# Programs a Run command may start with; a set lists the subcommands that run tests.
-RUNNERS = {"bazel": {"test", "run"}, "python": None, "python3": None, "lake": None, "sh": None, "bash": None, "java": None}
+FORMAL = "dev/formal/"
+PYTHONS = ("python", "python3")
+# The runner forms a Run step may take. Options are allow-listed because some (--version,
+# --help, --nobuild, --collect-only, ...) exit 0 without running anything.
+FORMS = ("bazel test //<package>:<target>", "pytest <path>", "python -m pytest <path>",
+         "python <script under dev/formal/>", "sh <script under dev/formal/>", "lake build", "lake env lean <file>")
+BAZEL_STARTUP = ("--batch", "--nohome_rc", "--nosystem_rc", "--output_base=", "--output_user_root=")
+BAZEL_TEST = ("--config=", "--test_output=", "--verbose_failures", "--nocache_test_results", "--device=")
+PYTEST = ("-q", "-v", "-x", "-s")
 
 
 @dataclass
@@ -77,31 +83,6 @@ def parse(text: str) -> tuple[str | None, list[Prop]]:
     return (m.group(1) if m else None), props
 
 
-def _runner_errors(ctx: Ctx, cmd: str) -> list[str]:
-    """Steps joined by `&&` only; each is `cd`, a test runner from RUNNERS or a repository script."""
-    if re.search(r"\|\||(?<!&)&(?!&)|;|\||[<>]", cmd):
-        return ["join steps with && only (no ||, |, ;, & or redirection), so a failing runner fails the command"]
-    errors, runs = [], 0
-    for seg in cmd.split("&&"):
-        toks = shlex.split(seg)
-        if not toks or toks[0] == "cd":
-            continue
-        runs += 1
-        prog, args = toks[0], toks[1:]
-        if prog in RUNNERS:
-            subs = RUNNERS[prog]
-            first = next((a for a in args if not a.startswith("-")), None)
-            if subs and first not in subs:
-                errors.append(f"{prog} must run one of {', '.join(sorted(subs))}")
-            if "-c" in args and prog != "bazel":
-                errors.append(f"{prog} -c runs inline code, not the linked evidence")
-        elif not ("/" in prog and ctx.exists(prog)):
-            errors.append(f"{prog} is not a test runner ({', '.join(sorted(RUNNERS))}) or a repository script")
-    if not runs:
-        errors.append("no step runs anything besides cd")
-    return errors
-
-
 _STARLARK = re.compile(
     r'"""(?:[^"\\]|\\[\s\S]|"(?!""))*"""'
     r"|'''(?:[^'\\]|\\[\s\S]|'(?!''))*'''"
@@ -124,27 +105,138 @@ def _targets(build: str) -> set[str]:
     return names
 
 
-def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
-    """(errors, scopes): a scope is a Bazel package, a directory or a file that the command names."""
-    errors, scopes = _runner_errors(ctx, cmd), []
-    for tok in shlex.split(cmd, posix=True):
-        if tok.startswith("//"):
-            pkg, _, target = tok[2:].partition(":")
+def _allowed(opt: str, allowed: tuple[str, ...]) -> bool:
+    return any(opt == a or (a.endswith("=") and opt.startswith(a)) for a in allowed)
+
+
+def _resolve(cwd: str, p: str) -> str | None:
+    """Repository-relative path of p given relative to cwd; None if absolute or outside."""
+    if not p or p.startswith(("/", "~")) or "\\" in p or re.match(r"^[A-Za-z]:", p):
+        return None
+    q = posixpath.normpath(posixpath.join(cwd, p))
+    return "" if q == "." else None if q == ".." or q.startswith("../") else q
+
+
+class _Steps:
+    """Checks the steps of one Run command and collects the paths they run (scopes)."""
+
+    def __init__(self, ctx: Ctx):
+        self.ctx, self.cwd, self.errors, self.scopes = ctx, "", [], []
+
+    def existing(self, arg: str) -> str | None:
+        p = _resolve(self.cwd, arg)
+        return p if p is not None and self.ctx.exists(p) else None
+
+    def script(self, script: str, args: list[str]) -> None:
+        p = self.existing(script)
+        if p is None or not self.ctx.path(p).is_file():
+            self.errors.append(f"script {script} not found")
+        elif not p.startswith(FORMAL):
+            self.errors.append(f"{script} is not a script under {FORMAL}")
+        else:
+            # The script and the existing paths it is given; whether it reads them is up to the script.
+            self.scopes += [p] + [q for a in args if not a.startswith("-") and (q := self.existing(a))]
+
+    def bazel(self, args: list[str]) -> None:
+        i = 0
+        while i < len(args) and args[i].startswith("-"):
+            if not _allowed(args[i], BAZEL_STARTUP):
+                self.errors.append(f"bazel startup option {args[i]} is not allowed ({', '.join(BAZEL_STARTUP)})")
+            i += 1
+        if args[i : i + 1] != ["test"]:
+            self.errors.append("bazel must run test")
+            return
+        labels = [a for a in args[i + 1 :] if a.startswith("//")]
+        for a in args[i + 1 :]:
+            if a.startswith("-") and not _allowed(a, BAZEL_TEST):
+                self.errors.append(f"bazel test option {a} is not allowed ({', '.join(BAZEL_TEST)})")
+            elif not a.startswith(("-", "//")):
+                self.errors.append(f"bazel test takes //<package>:<target> labels, not {a}")
+        if not labels:
+            self.errors.append("bazel test names no //<package>:<target>")
+        for label in labels:
+            pkg, _, target = label[2:].partition(":")
             target = target or pkg.rsplit("/", 1)[-1]
-            build = next((f"{pkg}/{b}" for b in ("BUILD", "BUILD.bazel") if ctx.exists(f"{pkg}/{b}")), None)
+            build = next((f"{pkg}/{b}" for b in ("BUILD", "BUILD.bazel") if self.ctx.exists(f"{pkg}/{b}")), None)
             if build is None:
-                errors.append(f"Bazel package {pkg} not found")
-            elif target not in _targets(ctx.text(build)):
-                errors.append(f"Bazel target //{pkg}:{target} is not defined in {build}")
+                self.errors.append(f"Bazel package {pkg} not found")
+            elif target not in _targets(self.ctx.text(build)):
+                self.errors.append(f"Bazel target //{pkg}:{target} is not defined in {build}")
             else:
-                scopes.append(pkg)
-        elif _PATHLIKE.match(tok) and "*" not in tok:
-            path = tok.rstrip("/")
-            if not ctx.exists(path):
-                errors.append(f"path {tok} not found")
+                self.scopes.append(pkg)
+
+    def pytest(self, args: list[str]) -> None:
+        paths = [a for a in args if not a.startswith("-")]
+        self.errors += [f"pytest option {a} is not allowed ({', '.join(PYTEST)})"
+                        for a in args if a.startswith("-") and a not in PYTEST]
+        if not paths:
+            self.errors.append("pytest names no test path")
+        for a in paths:
+            p = self.existing(a.split("::", 1)[0])
+            if p is None:
+                self.errors.append(f"path {a} not found")
             else:
-                scopes.append(path)
-    return errors, scopes
+                self.scopes.append(p)
+
+    def lake(self, args: list[str]) -> None:
+        if not any(self.ctx.exists(posixpath.join(self.cwd, f)) for f in ("lakefile.toml", "lakefile.lean")):
+            self.errors.append(f"lake needs a lakefile in {self.cwd or 'the repository root'}; cd to the Lake package first")
+        elif args[:1] == ["build"] and not any(a.startswith("-") for a in args[1:]):
+            self.scopes.append(self.cwd)
+        elif args[:2] == ["env", "lean"] and len(args) == 3 and (p := self.existing(args[2])):
+            self.scopes.append(p)
+        else:
+            self.errors.append("lake must run `lake build [<target>...]` or `lake env lean <existing file>`")
+
+    def step(self, toks: list[str]) -> None:
+        prog, args = toks[0], toks[1:]
+        if prog == "bazel":
+            self.bazel(args)
+        elif prog == "pytest":
+            self.pytest(args)
+        elif prog in PYTHONS and args[:2] == ["-m", "pytest"]:
+            self.pytest(args[2:])
+        elif prog in PYTHONS and args[:1] == ["-c"]:
+            self.errors.append(f"{prog} -c runs inline code, not the linked evidence")
+        elif prog in PYTHONS + ("sh", "bash"):
+            if not args or args[0].startswith("-"):
+                self.errors.append(f"{prog} runs a script under {FORMAL} directly, without {prog} options")
+            else:
+                self.script(args[0], args[1:])
+        elif prog == "lake":
+            self.lake(args)
+        elif "/" in prog:
+            self.script(prog, args)
+        else:
+            self.errors.append(f"{prog} is not a test runner; a step is one of: {'; '.join(FORMS)}")
+
+
+def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
+    """(errors, scopes): steps joined by `&&` only, each `cd <dir>` or one of FORMS. A scope is a
+    Bazel package, a Lake package, a test path or a script (with its path arguments) that a step runs."""
+    if re.search(r"\|\||(?<!&)&(?!&)|;|\||[<>`$]", cmd):
+        return ["join steps with && only (no ||, |, ;, &, redirection or substitution), "
+                "so a failing runner fails the command"], []
+    steps, runs = _Steps(ctx), 0
+    for seg in cmd.split("&&"):
+        try:
+            toks = shlex.split(seg)
+        except ValueError as e:
+            return [f"not a valid command: {e}"], []
+        if not toks:
+            steps.errors.append("empty step")
+        elif toks[0] == "cd":
+            p = steps.existing(toks[1]) if len(toks) == 2 else None
+            if p is None or not ctx.path(p).is_dir():
+                steps.errors.append(f"cd needs one directory of the repository, not {' '.join(toks[1:]) or 'nothing'}")
+            else:
+                steps.cwd = p
+        else:
+            runs += 1
+            steps.step(toks)
+    if not runs:
+        steps.errors.append("no step runs anything besides cd")
+    return steps.errors, steps.scopes
 
 
 def validate(ctx: Ctx, rel: str) -> list[str]:

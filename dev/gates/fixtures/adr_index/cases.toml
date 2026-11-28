@@ -1,7 +1,5 @@
 # Fixtures of `x check adr_index`, run by `x check --fixtures` (format: dev/gates/README.md).
 
-[common]
-
 [common.files]
 'base/docs/adr/0001-first.md' = '''
 # 0001. First decision

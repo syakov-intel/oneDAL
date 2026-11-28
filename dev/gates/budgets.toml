@@ -26,6 +26,7 @@ exclude = ["dev/gates/fixtures/**"]
 links = [
     "AGENTS.md",
     "**/AGENTS.md",
+    "dev/gates/README.md",
     "CLAUDE.md",
     "docs/adr/*.md",
     "dev/rust-migration/**/*.md",
@@ -38,11 +39,13 @@ links = [
 "**/AGENTS.md" = 150
 "CLAUDE.md" = 5
 "rust/AGENTS.md" = 60
+"dev/gates/README.md" = 60
 "docs/adr/README.md" = 80
 "docs/adr/[0-9][0-9][0-9][0-9]-*.md" = 60
 "dev/rust-migration/charter.md" = 120
 "dev/rust-migration/mapping.md" = 90
 "dev/rust-migration/slice-template.md" = 60
+"dev/rust-migration/phase-e-exit.md" = 40
 "dev/rust-migration/tracers/*.md" = 60
 "dev/formal/*/spec.md" = 160
 "dev/formal/_template/*.md" = 60
@@ -53,7 +56,8 @@ links = ["dev/rust-migration/charter.md", "docs/adr/README.md", "rust/AGENTS.md"
 max_lines = 40
 
 [zones]
-red = [".github/CODEOWNERS", "SECURITY.md", "MAINTAINERS.md", "dev/gates/budgets.toml", "dev/gates/baselines/**"]
+red = [".github/CODEOWNERS", "SECURITY.md", "MAINTAINERS.md", "dev/gates/budgets.toml", "dev/gates/baselines/**",
+       "dev/gates/tolerances/**"]
 
 # One sample path per row of the zone table in dev/rust-migration/plan.md (A3).
 [zones.expect]
@@ -74,6 +78,7 @@ red = [".github/CODEOWNERS", "SECURITY.md", "MAINTAINERS.md", "dev/gates/budgets
 "dev/formal/lean/OnedalStats/Moments.lean" = "green"
 "dev/gates/budgets.toml" = "red"
 "dev/gates/baselines/T0.json" = "red"
+"dev/gates/tolerances/covariance.toml" = "red"
 ".github/CODEOWNERS" = "red"
 "SECURITY.md" = "red"
 "MAINTAINERS.md" = "red"

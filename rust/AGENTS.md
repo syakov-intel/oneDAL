@@ -10,6 +10,7 @@ Rust CPU kernels for oneDAL, linked into `libonedal_core` behind the C ABI. Noth
 
 ## Rules for Changes
 - Stable Rust only, pinned in the repository (T1). Miri is an optional developer tool on FFI-free kernels.
+- Consumers of shipped builds (packages, scikit-learn-intelex) need no Rust toolchain (T1, T6).
 - `#![no_std]` and no `alloc`: callers own every buffer, kernels do not allocate.
 - No third-party crates. Adding one needs an ADR and passes the dependency allowlist check (T1).
 - `#![forbid(unsafe_code)]` in `kernels/`. `unsafe` lives in `ffi/` and `isa/`, and every block has a `// SAFETY:` comment (checked from T1).

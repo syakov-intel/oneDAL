@@ -96,7 +96,7 @@ Read the `AGENTS.md` nearest the files you change. When editing these files, eve
 
 ## Rust backend
 
-This fork moves CPU kernels from DAAL to Rust (or modern C++), one tracer at a time. Process and tracers: [dev/rust-migration/charter.md](dev/rust-migration/charter.md). Decisions: [docs/adr/README.md](docs/adr/README.md). Rust code: [rust/AGENTS.md](rust/AGENTS.md).
+This fork moves CPU kernels from DAAL to Rust or modern C++, one tracer at a time. Process, tracers and stages: [charter](dev/rust-migration/charter.md). Decisions: [ADR index](docs/adr/README.md). Rust code: [rust/AGENTS.md](rust/AGENTS.md).
 
 Every gate is `python dev/gates/x <verb>` (Python 3.11 or newer, standard library only), exit code 0 or 1:
 
@@ -108,12 +108,6 @@ Every gate is `python dev/gates/x <verb>` (Python 3.11 or newer, standard librar
 | Zone of a file | `x zone <paths>`; `x zone --report` lists changes to would-be-red files |
 | Cross-vendor review | `x review` runs the other vendor's CLI on the diff; `x review --enforce` checks the record |
 
-Invariants:
-- Shipped builds: stable Rust, no Rayon or other runtime, no new BLAS, C ABI only, no `target-cpu=native`; consumers need no Rust toolchain.
-- No third-party crates; adding one needs an ADR.
-- Kernels are called from `cpp/oneapi/dal/algo/<algo>/backend/cpu/`, not through `interop::call_daal_kernel`, take plain buffers and include no `daal/` header ([ADR 0004](docs/adr/0004-onedal-interfaces-first.md)).
-- Reuse BLAS, LAPACK, VML, RNG, threading and CPU detection through C shims over `service_*` and `_onedal_threader_*`; never reimplement them ([ADR 0002](docs/adr/0002-reuse-versus-invent.md), [inventory](dev/gates/reuse-inventory.md)).
-- Every spec property links runnable evidence or is `pending <tracer>` ([dev/formal/_template/spec.md](dev/formal/_template/spec.md)).
-- A new rule is a check in `dev/gates/checks/` with pass and fail fixtures, not a paragraph here.
-- Zone: trailing `#color` of the last matching `.github/CODEOWNERS` rule; no rule means yellow. `mode` in `dev/gates/budgets.toml`: in bring-up AI may change red files, each with a reason in `dev/gates/red-zone-changes.toml`.
-- A model from another vendor reviews every change before a human; name the models in the PR description.
+- Crates, `unsafe`, FFI, panics, threads, shipped-build limits: [rust/AGENTS.md](rust/AGENTS.md). Kernel entry and DAAL: [ADR 0004](docs/adr/0004-onedal-interfaces-first.md). BLAS, LAPACK, VML, RNG, threading: reuse, never reimplement ([ADR 0002](docs/adr/0002-reuse-versus-invent.md), [inventory](dev/gates/reuse-inventory.md)).
+- Spec properties and their evidence: [template](dev/formal/_template/spec.md). Zones and red-zone reasons: [ADR 0009](docs/adr/0009-color-zones.md). Review: [ADR 0010](docs/adr/0010-agentic-first-process-and-confined-review.md); name both models in the PR description.
+- A new rule is a check with fixtures ([dev/gates/README.md](dev/gates/README.md)), not a paragraph here.

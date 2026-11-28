@@ -1,7 +1,5 @@
 # Fixtures of `x check links`, run by `x check --fixtures` (format: dev/gates/README.md).
 
-[common]
-
 [common.files]
 'tree/dev/gates/budgets.toml' = '''
 [docs]

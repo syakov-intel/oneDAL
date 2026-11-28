@@ -131,7 +131,9 @@ def mode(ctx: Ctx) -> str:
     return ctx.budgets().get("mode", "bring-up")
 
 
-# Red-zone change report.
+# Red-zone change report: a ledger reason is bound to one old -> new transition of a file.
+
+ABSENT = "(absent)"
 
 
 @dataclass
@@ -140,7 +142,8 @@ class RedChange:
     status: str
     why_red: str
     values: list[str]
-    sha256: str
+    old: str
+    new: str
     reason: str | None
     problem: str | None
 
@@ -185,8 +188,9 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
     base_rules = parse(ctx.base_text(CODEOWNERS))
     now, before = classify(new_rules, paths), classify(base_rules, paths)
     red_globs = ctx.budgets().get("zones", {}).get("red", [])
-    ledger = {}
+    ledger, twice = {}, set()
     for entry in ctx.toml(RED_LEDGER, default={}).get("change", []):
+        twice |= {entry.get("path")} & set(ledger)
         ledger[entry.get("path")] = entry
     out = []
     for status, path in changes:
@@ -198,22 +202,28 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
         why += [f"budgets.toml zones.red {g}" for g in red_globs if glob_match(g, path)]
         if not why:
             continue
-        new = ctx.text(path) if ctx.exists(path) else None
-        digest = sha256_text(new) if new is not None else "deleted"
+        old_text, new_text = ctx.base_text(path), ctx.text(path) if ctx.exists(path) else None
+        old, new = (sha256_text(t) if t is not None else ABSENT for t in (old_text, new_text))
         entry = ledger.get(path)
         reason = (entry or {}).get("reason", "").strip() or None
         problem = None
         if entry is None:
             problem = f"no entry in {RED_LEDGER}"
-        elif entry.get("sha256") != digest:
-            problem = f"stale entry in {RED_LEDGER}: sha256 {entry.get('sha256')} != {digest}"
+        elif path in twice:
+            problem = f"listed more than once in {RED_LEDGER}"
+        elif "old" not in entry or "new" not in entry:
+            problem = f"entry in {RED_LEDGER} needs old and new (sha256 or {ABSENT})"
+        elif entry.get("old") != old:
+            problem = f"stale old sha256 in {RED_LEDGER}: {entry.get('old')} != {old}"
+        elif entry.get("new") != new:
+            problem = f"stale new sha256 in {RED_LEDGER}: {entry.get('new')} != {new}"
         elif reason is None:
             problem = f"empty reason in {RED_LEDGER}"
-        values = values_changed(path, ctx.base_text(path), new)
-        out.append(RedChange(path, status, "; ".join(why), values, digest, reason, problem))
+        values = values_changed(path, old_text, new_text)
+        out.append(RedChange(path, status, "; ".join(why), values, old, new, reason, problem))
     listed = {c.path for c in out}
     for path in sorted(set(ledger) - listed):
-        out.append(RedChange(path, "-", "ledger only", [], "", None, f"{RED_LEDGER} lists a path that is not a changed red file"))
+        out.append(RedChange(path, "-", "ledger only", [], "", "", None, f"{RED_LEDGER} lists a path that is not a changed red file"))
     return out
 
 
@@ -224,6 +234,8 @@ def render_report(ctx: Ctx, items: list[RedChange]) -> str:
         lines.append("  no would-be-red file changed")
     for c in items:
         lines.append(f"{c.path} [{c.status}] red by: {c.why_red}")
+        if c.status != "-":
+            lines.append(f"  sha256: {c.old} -> {c.new}")
         lines.append(f"  reason: {c.reason or '(none)'}")
         if c.problem:
             lines.append(f"  PROBLEM: {c.problem}")

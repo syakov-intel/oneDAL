@@ -1,7 +1,8 @@
 # Fixtures of `x check red_zone_report`, run by `x check --fixtures` (format: dev/gates/README.md).
+# Ledger hashes are sha256 of the base and tree files below.
 
 [common]
-changes = ['M .github/CODEOWNERS', 'M dev/gates/budgets.toml']
+changes = ['M .github/CODEOWNERS', 'M dev/gates/budgets.toml', 'M src/a.c']
 
 [common.files]
 'base/.github/CODEOWNERS' = '''
@@ -33,7 +34,107 @@ perf_margin_pct = 5
 'tree/src/a.c' = '''
 int a;
 '''
+'tree/dev/gates/red-zone-changes.toml' = '''
+[[change]]
+path = ".github/CODEOWNERS"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+reason = "Color the governance files red."
 
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+reason = "Loosen the S2 margin from 2 to 5 percent while the harness is noisy."
+'''
+
+[case.pass]
+
+# An added red file has old "(absent)", a deleted one new "(absent)".
+[case.pass_added_and_deleted]
+changes = ['M .github/CODEOWNERS', 'M dev/gates/budgets.toml', 'A dev/gates/tolerances/covariance.toml', 'D dev/gates/baselines/T0.json']
+[case.pass_added_and_deleted.files]
+'base/.github/CODEOWNERS' = '''
+*  @a #yellow
+/dev/gates/baselines/ @a #red
+'''
+'base/dev/gates/baselines/T0.json' = '''
+{"size": 1}
+'''
+'tree/.github/CODEOWNERS' = '''
+*  @a #yellow
+/.github/CODEOWNERS @a #red
+/dev/gates/budgets.toml @a #red
+/dev/gates/baselines/ @a #red
+/dev/gates/tolerances/ @a #red
+'''
+'tree/dev/gates/tolerances/covariance.toml' = '''
+accuracy_rel_tol = 1e-12
+'''
+'tree/dev/gates/red-zone-changes.toml' = '''
+[[change]]
+path = ".github/CODEOWNERS"
+old = "b7f5d297df172f538e11280998cc8f8c447a04302d915d0c67e05b0aac97ccf8"
+new = "37ef24243fbfdf7c50dcf57a2735ec0868394a0a34f17ed8f9cb5b1a8faeace2"
+reason = "Color the gate inputs red."
+
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+reason = "Loosen the S2 margin from 2 to 5 percent while the harness is noisy."
+
+[[change]]
+path = "dev/gates/tolerances/covariance.toml"
+old = "(absent)"
+new = "51bed0ff5d3c0bc00c49d4585239916bf70f03dc7128a34e65d320db78f03a10"
+reason = "First covariance tolerance."
+
+[[change]]
+path = "dev/gates/baselines/T0.json"
+old = "81654ef85465b07e47301c9342b1594bae274b596ca138b1831088b4f7265f73"
+new = "(absent)"
+reason = "Baseline retired."
+'''
+
+# A changed line that starts with --- (a Markdown divider) is shown, not taken for a diff header.
+[case.pass_markdown_divider]
+changes = ['M .github/CODEOWNERS', 'M dev/gates/budgets.toml', 'M src/a.c', 'M SECURITY.md']
+[case.pass_markdown_divider.files]
+'base/SECURITY.md' = '''
+# Security
+'''
+'tree/.github/CODEOWNERS' = '''
+*  @a #yellow
+/.github/CODEOWNERS @a #red
+/dev/gates/budgets.toml @a #red
+/SECURITY.md @a #red
+'''
+'tree/dev/gates/red-zone-changes.toml' = '''
+[[change]]
+path = ".github/CODEOWNERS"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "4dd8b359762d4bdd2a679f899872d6232a33f25301db44468bc738519963f5c9"
+reason = "Color the governance files red."
+
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+reason = "Loosen the S2 margin from 2 to 5 percent while the harness is noisy."
+
+[[change]]
+path = "SECURITY.md"
+old = "9efcc3ccba113a86dcca90b2b899588159b48b270014ffb47558b04ae2fef1b3"
+new = "a2228ab28eafdeafab9aa2fcca010f82916a83da5d6596b022f642d750f8a33d"
+reason = "Add a divider."
+'''
+'tree/SECURITY.md' = '''
+# Security
+---
+'''
+
+# A file that was red at the base and is not red now still needs a reason.
 [case.fail_downgrade]
 expect = ['secret.txt: no entry in dev/gates/red-zone-changes.toml']
 changes = ['M .github/CODEOWNERS', 'M secret.txt']
@@ -55,9 +156,9 @@ red = [".github/CODEOWNERS"]
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = ".github/CODEOWNERS"
-sha256 = "da83f29b3ece7caddefda2a83a119f0524babe4cc6671619de0c597106c70bb3"
+old = "aade5b586817dd952d29abcba2db11f863022ba41649269c0300a6d30dbd8e7c"
+new = "da83f29b3ece7caddefda2a83a119f0524babe4cc6671619de0c597106c70bb3"
 reason = "Downgrade secret.txt."
-
 '''
 'tree/secret.txt' = '''
 new value
@@ -69,36 +170,38 @@ expect = ['dev/gates/budgets.toml: empty reason']
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = ".github/CODEOWNERS"
-sha256 = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
 reason = "Color the governance files red."
 
 [[change]]
 path = "dev/gates/budgets.toml"
-sha256 = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
 reason = " "
-
 '''
 
 [case.fail_ledger_only]
 expect = ['src/a.c: dev/gates/red-zone-changes.toml lists a path that is not a changed red file']
-changes = ['M .github/CODEOWNERS', 'M dev/gates/budgets.toml', 'M src/a.c']
 [case.fail_ledger_only.files]
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = ".github/CODEOWNERS"
-sha256 = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
 reason = "Color the governance files red."
 
 [[change]]
 path = "dev/gates/budgets.toml"
-sha256 = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
 reason = "Loosen the S2 margin from 2 to 5 percent while the harness is noisy."
 
 [[change]]
 path = "src/a.c"
-sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+old = "(absent)"
+new = "386593f1475dc210d45a5f3d4b6bb11c065fc6fe2e08ebdd00ab4cf3a0848744"
 reason = "Not red."
-
 '''
 
 [case.fail_missing_reason]
@@ -107,72 +210,107 @@ expect = ['dev/gates/budgets.toml: no entry in dev/gates/red-zone-changes.toml']
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = ".github/CODEOWNERS"
-sha256 = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
 reason = "Color the governance files red."
-
 '''
 
-[case.fail_stale]
-expect = ['dev/gates/budgets.toml: stale entry in dev/gates/red-zone-changes.toml']
-[case.fail_stale.files]
+[case.fail_duplicate]
+expect = ['dev/gates/budgets.toml: listed more than once in dev/gates/red-zone-changes.toml']
+[case.fail_duplicate.files]
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = ".github/CODEOWNERS"
-sha256 = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
 reason = "Color the governance files red."
 
 [[change]]
 path = "dev/gates/budgets.toml"
-sha256 = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
-reason = "Old reason."
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+reason = "Loosen the S2 margin from 2 to 5 percent while the harness is noisy."
 
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+reason = "A second, different reason."
 '''
 
-[case.pass]
-changes = ['M .github/CODEOWNERS', 'M dev/gates/budgets.toml', 'M src/a.c']
-[case.pass.files]
+# The pre-transition format with one sha256 binds a reason to the new content only.
+[case.fail_no_old_new]
+expect = ['dev/gates/budgets.toml: entry in dev/gates/red-zone-changes.toml needs old and new']
+[case.fail_no_old_new.files]
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = ".github/CODEOWNERS"
-sha256 = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
 reason = "Color the governance files red."
 
 [[change]]
 path = "dev/gates/budgets.toml"
 sha256 = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
 reason = "Loosen the S2 margin from 2 to 5 percent while the harness is noisy."
-
 '''
 
-[case.pass_markdown_divider]
-changes = ['M .github/CODEOWNERS', 'M dev/gates/budgets.toml', 'M src/a.c', 'M SECURITY.md']
-[case.pass_markdown_divider.files]
-'base/SECURITY.md' = '''
-# Security
+# The reason was written against another base: the new content matches, the old does not.
+[case.fail_stale_old]
+expect = ['dev/gates/budgets.toml: stale old sha256 in dev/gates/red-zone-changes.toml: 0000000000000000000000000000000000000000000000000000000000000000 != 063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5']
+[case.fail_stale_old.files]
+'tree/dev/gates/red-zone-changes.toml' = '''
+[[change]]
+path = ".github/CODEOWNERS"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+reason = "Color the governance files red."
+
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "0000000000000000000000000000000000000000000000000000000000000000"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+reason = "Loosen the S2 margin from 2 to 5 percent while the harness is noisy."
+'''
+
+# The files changed after the reasons were written; a deleted file's new value is "(absent)".
+[case.fail_stale_new]
+expect = [
+    'dev/gates/budgets.toml: stale new sha256 in dev/gates/red-zone-changes.toml: 063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5 != 820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd',
+    'dev/gates/baselines/T0.json: stale new sha256 in dev/gates/red-zone-changes.toml: 81654ef85465b07e47301c9342b1594bae274b596ca138b1831088b4f7265f73 != (absent)',
+]
+changes = ['M .github/CODEOWNERS', 'M dev/gates/budgets.toml', 'D dev/gates/baselines/T0.json']
+[case.fail_stale_new.files]
+'base/.github/CODEOWNERS' = '''
+*  @a #yellow
+/dev/gates/baselines/ @a #red
+'''
+'base/dev/gates/baselines/T0.json' = '''
+{"size": 1}
 '''
 'tree/.github/CODEOWNERS' = '''
 *  @a #yellow
 /.github/CODEOWNERS @a #red
 /dev/gates/budgets.toml @a #red
-/SECURITY.md @a #red
+/dev/gates/baselines/ @a #red
+/dev/gates/tolerances/ @a #red
 '''
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = ".github/CODEOWNERS"
-sha256 = "4dd8b359762d4bdd2a679f899872d6232a33f25301db44468bc738519963f5c9"
-reason = "Color the governance files red."
+old = "b7f5d297df172f538e11280998cc8f8c447a04302d915d0c67e05b0aac97ccf8"
+new = "37ef24243fbfdf7c50dcf57a2735ec0868394a0a34f17ed8f9cb5b1a8faeace2"
+reason = "Color the gate inputs red."
 
 [[change]]
 path = "dev/gates/budgets.toml"
-sha256 = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
-reason = "Loosen the S2 margin from 2 to 5 percent while the harness is noisy."
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+reason = "Written before the margin changed."
 
 [[change]]
-path = "SECURITY.md"
-sha256 = "a2228ab28eafdeafab9aa2fcca010f82916a83da5d6596b022f642d750f8a33d"
-reason = "Add a divider."
-'''
-'tree/SECURITY.md' = '''
-# Security
----
+path = "dev/gates/baselines/T0.json"
+old = "81654ef85465b07e47301c9342b1594bae274b596ca138b1831088b4f7265f73"
+new = "81654ef85465b07e47301c9342b1594bae274b596ca138b1831088b4f7265f73"
+reason = "Written before the baseline was deleted."
 '''

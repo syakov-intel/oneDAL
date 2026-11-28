@@ -31,6 +31,15 @@ Tier: fast | slow
 ```
 
 - Evidence links runnable evidence (a test, a proof or a model run), not a test name.
+- `Run` joins steps with `&&`. A step is `cd <dir>` or one of: `bazel test //<package>:<target>`
+  (options `--config=`, `--test_output=`, `--device=`, `--verbose_failures`, `--nocache_test_results`),
+  `pytest <path>` or `python -m pytest <path>` (`-q -v -x -s`), `python <script>` or
+  `sh <script>` with the script under `dev/formal/`, `lake build` or `lake env lean <file>` in a
+  Lake package. It must name each linked file or the Bazel package, Lake package or test
+  directory holding it.
+- Limit: `x check` checks the form only. It cannot prove that the command exercises the evidence
+  (a target that does not build the linked file, a script that ignores it); running it in
+  `x verify <algo>` and reviewing the evidence code are the proof.
 - `pending` names a tracer from `dev/rust-migration/tracers/` and is allowed only while `Status: draft`.
 - `fast` runs in `x verify <algo>` (spec, oracle, differential tests); `slow` only with `--slow`
   (Lean, TLA+), required when the spec, a model or the merge code changes.

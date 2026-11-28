@@ -1,7 +1,5 @@
 # Fixtures of `x check zones`, run by `x check --fixtures` (format: dev/gates/README.md).
 
-[common]
-
 [common.files]
 'tree/dev/gates/budgets.toml' = '''
 [zones]
@@ -78,4 +76,41 @@ red = []
 /dev/                    @a #yellow
 /dev/formal/**/lean/     @a #green
 /dev/gates/budgets.toml  @a #red
+/dev/gates/tolerances/   @a #red
+'''
+'tree/dev/gates/budgets.toml' = '''
+[zones]
+red = ["dev/gates/budgets.toml", "dev/gates/tolerances/**"]
+
+[zones.expect]
+"dev/gates/x" = "yellow"
+"dev/formal/lean/A.lean" = "green"
+"dev/formal/cov/lean/B.lean" = "green"
+"dev/gates/budgets.toml" = "red"
+"dev/gates/tolerances/covariance.toml" = "red"
+"other/file.txt" = "yellow"
+"DEV/gates/budgets.toml" = "yellow"
+"DEV/formal/lean/A.lean" = "yellow"
+'''
+'tree/dev/gates/tolerances/covariance.toml' = '''
+accuracy_rel_tol = 1e-12
+'''
+
+# zones.red lists the tolerances, but no red CODEOWNERS rule covers them.
+[case.fail_tolerances_not_red]
+expect = ['dev/gates/tolerances/covariance.toml: listed in zones.red but CODEOWNERS makes it yellow']
+[case.fail_tolerances_not_red.files]
+'tree/.github/CODEOWNERS' = '''
+/dev/                    @a #yellow
+/dev/gates/budgets.toml  @a #red
+'''
+'tree/dev/gates/budgets.toml' = '''
+[zones]
+red = ["dev/gates/budgets.toml", "dev/gates/tolerances/**"]
+
+[zones.expect]
+"dev/gates/budgets.toml" = "red"
+'''
+'tree/dev/gates/tolerances/covariance.toml' = '''
+accuracy_rel_tol = 1e-12
 '''
