@@ -36,4 +36,5 @@ expect = ["dev/gates/budgets.toml: stale"]
 ```
 
 Files under `git/` are committed to a throwaway repository (`ctx.repo`, used by `pin` and
-`inventory`). Other files (`records/`, `review-case.toml`) are read by their check.
+`inventory`). `modes.txt` lines `base|tree <git mode> <path>` set file modes (default 100644).
+Other files (`records/`, `review-case.toml`) are read by their check.

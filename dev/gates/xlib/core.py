@@ -214,6 +214,28 @@ class Ctx:
         self._cache["changes"] = sorted(set(result), key=lambda sp: sp[1])
         return self._cache["changes"]
 
+    def _fixture_modes(self) -> dict[tuple[str, str], str]:
+        """modes.txt of a fixture case: lines `base|tree <mode> <path>`; other files are 100644."""
+        listing = self.case / "modes.txt"
+        lines = normalize(listing.read_text(encoding="utf-8")).splitlines() if listing.exists() else []
+        return {(w[0], w[2]): w[1] for line in lines if len(w := line.split(None, 2)) == 3}
+
+    def mode(self, rel: str) -> str | None:
+        """Git file mode of rel in the tree (the index entry, else 100644); None if absent."""
+        if not self.exists(rel):
+            return None
+        if self.fixture:
+            return self._fixture_modes().get(("tree", rel), "100644")
+        out = git("ls-files", "--stage", "--", rel, cwd=self.root).split()
+        return out[0] if out else "100644"
+
+    def base_mode(self, rel: str) -> str | None:
+        """Git file mode of rel at the base; None if absent."""
+        if self.fixture:
+            return self._fixture_modes().get(("base", rel), "100644") if (self.case / "base" / rel).exists() else None
+        out = git("ls-tree", self.base_ref(), "--", rel, cwd=self.root).split()
+        return out[0] if out else None
+
     def base_text(self, rel: str) -> str | None:
         if self.fixture:
             p = self.case / "base" / rel

@@ -14,8 +14,8 @@
 # limitations under the License.
 #===============================================================================
 # One entry per would-be-red file changed since the base. old and new are the sha256 of the file
-# (LF line endings) at the base and now, "(absent)" where it does not exist, so a reason covers
-# exactly one transition. `x zone --report` prints both with the changed values;
+# (LF line endings) at the base and now, followed by " mode <git mode>" unless the mode is 100644,
+# or "(absent)" where it does not exist, so a reason covers exactly one transition. `x zone --report` prints both with the changed values;
 # `x check red_zone_report` fails on a missing, duplicate or stale entry.
 
 [[change]]

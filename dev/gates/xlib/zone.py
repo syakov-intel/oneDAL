@@ -211,7 +211,9 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
         if not why:
             continue
         old_text, new_text = ctx.base_text(path), ctx.text(path) if ctx.exists(path) else None
-        old, new = (sha256_text(t) if t is not None else ABSENT for t in (old_text, new_text))
+        old_mode, new_mode = ctx.base_mode(path), ctx.mode(path)
+        old, new = (ABSENT if t is None else sha256_text(t) if m in (None, "100644") else f"{sha256_text(t)} mode {m}"
+                    for t, m in ((old_text, old_mode), (new_text, new_mode)))
         entry = ledger.get(path)
         reason = (entry or {}).get("reason", "").strip() or None
         problem = None
@@ -228,6 +230,8 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
         elif reason is None:
             problem = f"empty reason in {RED_LEDGER}"
         values = values_changed(path, old_text, new_text)
+        if old_mode and new_mode and old_mode != new_mode:
+            values = [f"mode: {old_mode} -> {new_mode}"] + [v for v in values if not v.startswith("no change after")]
         out.append(RedChange(path, status, "; ".join(why), values, old, new, reason, problem))
     listed = {c.path for c in out}
     for path in sorted(set(ledger) - listed):

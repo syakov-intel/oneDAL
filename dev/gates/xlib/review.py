@@ -37,7 +37,7 @@ VENDORS = ("anthropic", "openai")
 OTHER = {"anthropic": "openai", "openai": "anthropic"}
 _VENDOR_WORDS = {"anthropic": re.compile(r"claude|anthropic", re.I), "openai": re.compile(r"codex|openai|\bgpt", re.I)}
 _TRAILER = re.compile(r"^co-authored-by:\s*(.+)$", re.I | re.M)
-_VERDICT = re.compile(r"^\s*VERDICT:\s*(AGREE|CHANGES REQUIRED)\s*$", re.M)
+_VERDICT = re.compile(r"^VERDICT: (AGREE|CHANGES REQUIRED)\s*$")
 
 
 def config(base: str, repo: Path = REPO) -> tuple[dict, str]:
@@ -110,6 +110,8 @@ def load_records(directory: Path) -> list[dict]:
             rec = json.loads(p.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             continue
+        if not isinstance(rec, dict):
+            continue
         rec["_file"] = p.name
         # The reviewer output the verdict was parsed from; a plain file name next to the record.
         name = str(rec.get("output") or "")
@@ -140,12 +142,13 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     other = [r for r in mine if r.get("reviewer_vendor") in OTHER and r.get("reviewer_vendor") != author]
     if not other:
         return [f"same-vendor: author is {author}; no record from {OTHER[author]} for this diff"]
-    agree = [r for r in other if r.get("verdict") == "AGREE"]
-    settled = [r for r in other if (r in agree and parse_verdict(r.get("_output") or "") == "AGREE")
-               or str(r.get("dismissal") or "").strip()]
-    if not settled and agree:
-        return [f"unsettled: {agree[-1]['_file']} says AGREE, but the last line of its output "
-                f"{agree[-1].get('output')!r} is not 'VERDICT: AGREE'"]
+    # A record counts only with its reviewer output, whose last line gives the recorded verdict.
+    consistent = [r for r in other if r.get("_output") is not None and parse_verdict(r["_output"]) == r.get("verdict")]
+    settled = [r for r in consistent if r.get("verdict") == "AGREE" or str(r.get("dismissal") or "").strip()]
+    if not settled and len(consistent) < len(other):
+        r = [r for r in other if r not in consistent][-1]
+        got = "is missing" if r.get("_output") is None else f"ends with verdict {parse_verdict(r['_output'])}"
+        return [f"unsettled: {r['_file']} records verdict {r.get('verdict')!r}, but its output {r.get('output')!r} {got}"]
     if not settled:
         return [f"unsettled: {OTHER[author]} verdict is {other[-1].get('verdict')!r} and no dismissal reason is recorded"]
     if mode == "enforced" and not any(r.get("config_from") == "base" for r in settled):
@@ -161,7 +164,8 @@ def parse_verdict(output: str) -> str:
 
 
 def _tree_state(repo: Path) -> str:
-    """HEAD, refs, local git config, the index, and every directory, link and file byte of the work tree."""
+    """HEAD, refs, local git config, the index, status, and every directory, link, file mode and file
+    byte of the work tree."""
     h = hashlib.sha256()
     for root, dirs, files in os.walk(repo):
         here = Path(root)
@@ -173,6 +177,7 @@ def _tree_state(repo: Path) -> str:
             f = here / name
             h.update(f.relative_to(repo).as_posix().encode("utf-8", "surrogateescape") + b"\0")
             try:
+                h.update(oct(f.lstat().st_mode).encode())
                 h.update(os.readlink(f).encode() if f.is_symlink() else hashlib.sha256(f.read_bytes()).digest())
             except OSError as e:
                 h.update(f"unreadable {e.errno}".encode())
@@ -182,6 +187,7 @@ def _tree_state(repo: Path) -> str:
         git("for-each-ref", "--format=%(refname) %(objectname)", cwd=repo),
         git("config", "--local", "--list", cwd=repo, check=False),
         git("ls-files", "--stage", "-z", cwd=repo),
+        git("status", "--porcelain=v1", "--untracked-files=all", "-z", cwd=repo),
         h.hexdigest(),
     ])
 

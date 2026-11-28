@@ -11,8 +11,9 @@ Question: is Rust better than modern C++ here? Adds no new risk: it measures the
 
 ## Gate
 
-Both arms pass the T4a and T4b gates; the comparison is in `dev/gates/results/T4c.json`.
-The result is provisional and feeds gate G.
+Both arms pass the T4a gates, and the T4b gates unless T4b kept online covariance on the legacy
+kernel; then the comparison is batch only and says so. The comparison is in
+`dev/gates/results/T4c.json`; it is provisional and feeds gate G.
 
 ## Kill or branch
 

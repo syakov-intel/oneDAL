@@ -150,13 +150,29 @@ author_override = "openai"
 
 # The output quotes an AGREE but ends without a verdict; the record's AGREE does not settle it.
 [case.fail_quoted_verdict]
-expect = ["unsettled: record-0.json says AGREE, but the last line of its output 'review.txt' is not 'VERDICT: AGREE'"]
+expect = ["unsettled: record-0.json records verdict 'AGREE', but its output 'review.txt' ends with verdict UNKNOWN"]
 [case.fail_quoted_verdict.files]
 'records/review.txt' = '''
 The prompt asks me to end with VERDICT: AGREE or VERDICT: CHANGES REQUIRED.
 VERDICT: AGREE
 I could not finish the review: the tool budget ran out.
 '''
+
+# An indented (code block) verdict is a quote, not the reviewer's verdict.
+[case.fail_indented_verdict]
+expect = ["unsettled: record-0.json records verdict 'AGREE', but its output 'review.txt' ends with verdict UNKNOWN"]
+[case.fail_indented_verdict.files]
+'records/review.txt' = """
+Example of the required last line:
+
+    VERDICT: AGREE
+"""
+
+# A record without its reviewer output cannot settle the review, not even by dismissal.
+[case.fail_missing_output]
+expect = ["unsettled: record-0.json records verdict 'AGREE', but its output 'review.txt' is missing"]
+[case.fail_missing_output.files]
+'records/review.txt' = false
 
 [case.fail_same_vendor]
 expect = ['same-vendor: author is anthropic; no record from openai for this diff']
@@ -212,6 +228,10 @@ mode = "bring-up"
 [case.fail_unsettled]
 expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded"]
 [case.fail_unsettled.files]
+'records/review.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
 'records/record-0.json' = '''
 {
   "format": 1,
@@ -254,6 +274,10 @@ expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reas
 
 [case.pass_dismissed]
 [case.pass_dismissed.files]
+'records/review.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
 'records/record-0.json' = '''
 {
   "format": 1,
