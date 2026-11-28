@@ -28,7 +28,7 @@ infinity) keep today's DAAL behavior, recorded at T4a.
 ## Properties
 
 ### P1. Definition
-Statement: cov_matrix = P / (n - 1), or P / n with `bias`; with `assume_centered`, P = sum_i x_i x_i^T; means = s / n.
+Statement: cov_matrix = P / (n - 1), or P / n with `bias`; means = s / n. With `assume_centered`, P = sum_i x_i x_i^T and means are zero.
 Assumptions: finite inputs, n >= 2; double two-pass reference of the test fixture; DAAL-backed kernel at the pin; tolerance from `te::get_tolerance` in the fixture.
 Evidence: [batch.cpp](../../../cpp/oneapi/dal/algo/covariance/test/batch.cpp), [fixture.hpp](../../../cpp/oneapi/dal/algo/covariance/test/fixture.hpp)
 Run: `bazel test --config=host //cpp/oneapi/dal/algo/covariance:tests`

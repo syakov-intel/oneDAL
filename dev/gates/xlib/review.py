@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import datetime
+import fnmatch
 import hashlib
 import json
 import os
@@ -39,8 +40,21 @@ _TRAILER = re.compile(r"^co-authored-by:\s*(.+)$", re.I | re.M)
 _VERDICT = re.compile(r"^\s*VERDICT:\s*(AGREE|CHANGES REQUIRED)\s*$", re.M)
 
 
-def config(repo: Path = REPO) -> dict:
-    return tomllib.loads(normalize((repo / CONFIG).read_text(encoding="utf-8")))
+def config(base: str, repo: Path = REPO) -> tuple[dict, str]:
+    """Reviewer config from the base commit when it has one (trusted), else from the work tree."""
+    proc = run(["git", "show", f"{base}:{CONFIG}"], cwd=repo, check=False)
+    if proc.returncode == 0:
+        return tomllib.loads(normalize(proc.stdout.decode("utf-8"))), "base"
+    return tomllib.loads(normalize((repo / CONFIG).read_text(encoding="utf-8"))), "tree"
+
+
+def resolve(ref: str, repo: Path = REPO) -> str:
+    return git("rev-parse", "--verify", "-q", f"{ref}^{{commit}}", cwd=repo).strip()
+
+
+def scrubbed_env(patterns: list[str]) -> dict[str, str]:
+    """Only the variables the reviewer CLI needs, so it sees no other credentials of the caller."""
+    return {k: v for k, v in os.environ.items() if any(fnmatch.fnmatchcase(k.upper(), p.upper()) for p in patterns)}
 
 
 def diff_bytes(base: str, head: str, repo: Path = REPO) -> bytes:
@@ -122,7 +136,8 @@ def _tree_state(repo: Path) -> str:
 
 
 def run_review(base: str, head: str, author: str, dry_run: bool = False, repo: Path = REPO) -> Path | None:
-    cfg = config(repo)
+    """Review base..head (full SHAs); the reviewer reads the diff and the files, and runs no change code."""
+    cfg, source = config(base, repo)
     reviewer = OTHER[author]
     vcfg = cfg["vendors"][reviewer]
     cmd = [a.replace("{model}", vcfg["model"]) for a in vcfg["command"]]
@@ -130,16 +145,18 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, repo: P
     prompt = string.Template(cfg["prompt"]).substitute(
         base=base, head=head, author=author, reviewer=reviewer, diff_sha256=dsha
     )
+    env = scrubbed_env(cfg.get("env_pass", []) + vcfg.get("env_pass", []))
     if dry_run:
+        print(f"config from {source}; environment: {', '.join(sorted(env))}")
         print(" ".join(cmd) + "  < prompt")
         print(prompt)
         return None
-    exe = shutil.which(cmd[0])
+    exe = shutil.which(cmd[0], path=env.get("PATH") or env.get("Path"))
     if exe is None:
         raise GateError(f"{cmd[0]} (the {reviewer} CLI) is not on PATH")
     before = _tree_state(repo)
     proc = subprocess.run([exe, *cmd[1:]], cwd=repo, input=prompt.encode("utf-8"), capture_output=True,
-                          timeout=int(cfg.get("timeout_s", 3600)))
+                          env=env, timeout=int(cfg.get("timeout_s", 3600)))
     output = proc.stdout.decode("utf-8", "replace")
     if _tree_state(repo) != before:
         raise GateError("the reviewer changed the work tree; record not written")
@@ -158,6 +175,7 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, repo: P
         "reviewer_vendor": reviewer,
         "reviewer_cli": cmd[0],
         "reviewer_model": vcfg["model"],
+        "config_from": source,
         "created_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "verdict": parse_verdict(output),
         "output": f"{stem}.txt",

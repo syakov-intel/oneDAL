@@ -20,5 +20,5 @@ cross-vendor review.
 
 ## Kill or branch
 
-No-go: the C++ track only; T5 and the slices continue with the C++ kernel.
-A go keeps bring-up mode until T5 switches zones to enforced mode.
+No-go: the C++ track only; T5 and the slices continue with the C++ kernel, and zones stay in
+bring-up mode until the owner decides. A go keeps bring-up mode until T5 switches to enforced mode.

@@ -60,6 +60,19 @@ def _symbols(text: str, pattern: str) -> set[str]:
     return {s for s in re.findall(pattern, text, re.S) if s != "f_name"}
 
 
+def _macro_symbols(text: str, macro: str, sym: str) -> set[str]:
+    """Symbols matching `sym` in the first argument of every `macro(` call, nested parentheses included."""
+    found = set()
+    for m in re.finditer(macro + r"\(\s*", text):
+        i = j = m.end()
+        depth = 0
+        while j < len(text) and not (depth == 0 and text[j] in ",)"):
+            depth += {"(": 1, ")": -1}.get(text[j], 0)
+            j += 1
+        found |= set(re.findall(sym, text[i:j]))
+    return found - {"f_name", "std", "double", "size_t", "sizeof", "static_cast"}
+
+
 def _blas_name(sym: str) -> str:
     """xsyrk, xxsyrk, dsyrk, ssyrk_, mkl_domatcopy_ -> syrk / omatcopy."""
     if sym.startswith("x"):
@@ -81,16 +94,17 @@ def _users(tree: Tree, names: list[str], prefix: str = r"\b") -> dict[str, set[s
     return users
 
 
-def _family(tree: Tree, wrapper: str, method_rx: str, name, mkl: tuple[str, str], ref: tuple[str, str] | None) -> list[str]:
+def _family(tree: Tree, wrapper: str, method_rx: str, name, mkl: tuple[str, str, str], ref: tuple[str, str] | None) -> list[str]:
     """One row per routine: wrapper methods, MKL and reference symbols, files calling a wrapper."""
     methods = sorted(set(re.findall(method_rx, tree.show(f"{EXT}/{wrapper}"))))
     by_routine: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for m in methods:
         by_routine[name(m)]["wrap"].add(m)
-    for kind, src in (("mkl", mkl), ("ref", ref)):
-        if src:
-            for s in _symbols(tree.show(f"{EXT}/{src[0]}"), src[1]):
-                by_routine[name(s)][kind].add(s)
+    for s in _macro_symbols(tree.show(f"{EXT}/{mkl[0]}"), mkl[1], mkl[2]):
+        by_routine[name(s)]["mkl"].add(s)
+    if ref:
+        for s in _symbols(tree.show(f"{EXT}/{ref[0]}"), ref[1]):
+            by_routine[name(s)]["ref"].add(s)
     users = _users(tree, methods)
     rows = ["| Routine | Wrapper methods | MKL | Reference | Files calling |", "|---|---|---|---|---|"]
     for r in sorted(by_routine):
@@ -156,12 +170,13 @@ def generate(repo: Path, sha: str) -> str:
         "",
     ]
     method = r"static\s+[\w\s\*:<>]*?\b(x{1,2}[a-z]\w*)\s*\("
-    ref_sym = r"\b([sd][a-z]+_)\s*\("
+    ref_sym = r"\b([sd][a-z0-9]+_)\s*\("
+    fortran = r"\b((?:mkl_)?[sd][a-z0-9]+_?)\b"
     out += _family(t, "service_blas.h", method, _blas_name,
-                   ("service_blas_mkl.h", r"__DAAL_MKLFN_CALL_(?:RETURN_)?BLAS\(\s*(\w+)"), ("service_blas_ref.h", ref_sym))
+                   ("service_blas_mkl.h", r"__DAAL_MKLFN_CALL_(?:RETURN_)?BLAS", fortran), ("service_blas_ref.h", ref_sym))
     out += ["", "## LAPACK (`service_lapack.h`)", ""]
     out += _family(t, "service_lapack.h", method, _blas_name,
-                   ("service_lapack_mkl.h", r"__DAAL_MKLFN_CALL_(?:RETURN_)?LAPACK\(\s*(\w+)"), ("service_lapack_ref.h", ref_sym))
+                   ("service_lapack_mkl.h", r"__DAAL_MKLFN_CALL_(?:RETURN_)?LAPACK", fortran), ("service_lapack_ref.h", ref_sym))
     sp_methods = sorted(set(re.findall(method, t.show(f"{EXT}/service_spblas.h"))))
     sp_mkl = sorted(_symbols(t.show(f"{EXT}/service_spblas_mkl.h"), r"\b(mkl_sparse_\w+)\s*\("))
     sp_ref = sorted(set(re.findall(method, t.show(f"{EXT}/service_spblas_ref.h"))))
@@ -174,9 +189,9 @@ def generate(repo: Path, sha: str) -> str:
     out += ["", "## Vector math (`service_math.h`)", "",
             "Reference: in-house loops over `<cmath>` in `service_math_ref.h`.", ""]
     out += _family(t, "service_math.h", r"static\s+[\w\s\*:<>]*?\b(v[A-Z]\w*)\s*\(", _vml_name,
-                   ("service_math_mkl.h", r"__DAAL_MKLFN_CALL_MATH\(\s*(\w+)"), None)
-    vsl = r"__DAAL_VSLFN_CALL\w*\(\s*(\w+)"
-    rng_mkl = sorted(_symbols(t.show(f"{EXT}/service_rng_mkl.h"), vsl))
+                   ("service_math_mkl.h", r"__DAAL_MKLFN_CALL_MATH", r"\b(v[ms]?[sd][A-Z]\w*)\b"), None)
+    vsl, vsl_sym = r"__DAAL_VSLFN_CALL\w*", r"\b(vsl\w+|[vsdi]{1,2}Rng\w+)\b"
+    rng_mkl = sorted(_macro_symbols(t.show(f"{EXT}/service_rng_mkl.h"), vsl, vsl_sym))
     rng_open = sorted(_symbols(t.show(f"{EXT}/service_rng_openrng.h"), r"\b(vsl[A-Z]\w+|v[sdi]Rng\w+)\b"))
     rng_users = _users(t, ["RNGs", "RNGsInst", "BaseRNGs", "BaseRNGsInst"])
     out += ["", "## Random numbers (`service_rng.h`)", "", "| Backend | Calls |", "|---|---|",
@@ -184,7 +199,7 @@ def generate(repo: Path, sha: str) -> str:
             f"| OpenRNG (`service_rng_openrng.h`) | {', '.join(rng_open) or '-'} |", ""]
     out += _count_table("RNG wrapper", rng_users, ["RNGs", "RNGsInst", "BaseRNGs", "BaseRNGsInst"])
     stat_text = t.show(f"{EXT}/service_stat_mkl.h")
-    ss_calls = sorted(_symbols(stat_text, vsl))
+    ss_calls = sorted(_macro_symbols(stat_text, vsl, vsl_sym))
     ss_tasks = sorted(set(re.findall(r"\b(VSL_SS_(?!ERROR|ED_|MATRIX)\w+)", stat_text)))
     stat_methods = sorted(set(re.findall(r"static\s+[\w\s\*:<>]*?\b(x\w+)\s*\(", t.show(f"{EXT}/service_stat.h"))))
     out += ["", "## Summary statistics (`service_stat.h`)", "", "| Item | Values |", "|---|---|",
@@ -193,7 +208,15 @@ def generate(repo: Path, sha: str) -> str:
             "| Reference | in-house loops in `service_stat_ref.h` |", ""]
     out += _count_table("Wrapper method", _users(t, stat_methods), stat_methods)
 
-    daal_thr = sorted(set(re.findall(r"\b(_daal_\w+)\s*\(", t.show("cpp/daal/src/threading/threading.h"))))
+    serv: dict[str, set[str]] = defaultdict(set)
+    for path, m in t.grep(r"\b(MKL_[A-Za-z]\w*|mkl_serv_\w+|mkl_set_\w+)\s*\(", EXT):
+        name = re.sub(r"[\s(]+$", "", m)
+        if name not in ("MKL_INT", "MKL_UINT", "MKL_INT64"):
+            serv[name].add(path.rsplit("/", 1)[-1])
+    out += ["", "## MKL service calls", "", "| Call | Files in `" + EXT + "` |", "|---|---|"]
+    out += [f"| {n} | {', '.join(sorted(serv[n]))} |" for n in sorted(serv)] or ["| none found | - |"]
+
+    daal_thr =sorted(set(re.findall(r"\b(_daal_\w+)\s*\(", t.show("cpp/daal/src/threading/threading.h"))))
     onedal_thr = sorted(set(re.findall(r"\b(_onedal_\w+)\s*\(", t.show("cpp/oneapi/dal/detail/threading.hpp"))))
     tbb_files = sorted({p for p, _ in t.grep(r'#\s*include\s*[<"](oneapi/)?tbb/', "cpp")})
     out += ["", "## Threading (TBB behind C entry points)", "",

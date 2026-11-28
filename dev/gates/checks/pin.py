@@ -62,6 +62,8 @@ def run(ctx):
                 errors.append(f"{where}: merged PR needs a full merge_sha")
             elif not git_ok("merge-base", "--is-ancestor", sha, pin, cwd=ctx.repo):
                 errors.append(f"{where}: merge_sha {sha[:12]} is not an ancestor of the pin {pin[:12]}")
+            elif f"(#{num})" not in git("log", "-1", "--format=%s", sha, cwd=ctx.repo):
+                errors.append(f"{where}: the subject of merge_sha {sha[:12]} does not name (#{num})")
             continue
         applied = pr.get("applied", "no")
         if applied not in APPLIED:

@@ -26,7 +26,7 @@ under `cpp/` outside `cpp/daal/src/externals/` that call a wrapper method of the
 
 | Routine | Wrapper methods | MKL | Reference | Files calling |
 |---|---|---|---|---|
-| geqp3 | xgeqp3, xxgeqp3 | dgeqp3, sgeqp3 | - | 1 |
+| geqp3 | xgeqp3, xxgeqp3 | dgeqp3, sgeqp3 | dgeqp3_, sgeqp3_ | 1 |
 | geqrf | xgeqrf, xxgeqrf | dgeqrf, sgeqrf | dgeqrf_, sgeqrf_ | 2 |
 | gerqf | xgerqf, xxgerqf | dgerqf, sgerqf | dgerqf_, sgerqf_ | 1 |
 | gesvd | xgesvd, xxgesvd | dgesvd, sgesvd | dgesvd_, sgesvd_ | 1 |
@@ -93,7 +93,7 @@ Reference: in-house loops over `<cmath>` in `service_math_ref.h`.
 
 | Item | Values |
 |---|---|
-| MKL VSL SS calls | vslSSDeleteTask, vsldSSEditOutliersDetection, vsldSSEditTask, vsldSSNewTask, vsliSSEditTask, vslsSSEditOutliersDetection, vslsSSEditTask, vslsSSNewTask |
+| MKL VSL SS calls | vslSSDeleteTask, vsldSSCompute, vsldSSEditOutliersDetection, vsldSSEditTask, vsldSSNewTask, vsliSSEditTask, vslsSSCompute, vslsSSEditOutliersDetection, vslsSSEditTask, vslsSSNewTask |
 | MKL VSL SS estimates and methods | VSL_SS_2C_MOM, VSL_SS_2C_SUM, VSL_SS_2R_MOM, VSL_SS_CP, VSL_SS_MAX, VSL_SS_MEAN, VSL_SS_METHOD_1PASS, VSL_SS_METHOD_BACON, VSL_SS_METHOD_BACON_MAHALANOBIS_INIT, VSL_SS_METHOD_BACON_MEDIAN_INIT, VSL_SS_METHOD_FAST, VSL_SS_METHOD_FAST_USER_MEAN, VSL_SS_METHOD_RADIX, VSL_SS_MIN, VSL_SS_OUTLIERS, VSL_SS_QUANTS, VSL_SS_SORTED_OBSERV, VSL_SS_SUM, VSL_SS_VARIATION |
 | Reference | in-house loops in `service_stat_ref.h` |
 
@@ -110,6 +110,18 @@ Reference: in-house loops over `<cmath>` in `service_math_ref.h`.
 | xxcp_weight | 0 |
 | xxcp_weight_byrows | 1 |
 | xxvar_weight | 1 |
+
+## MKL service calls
+
+| Call | Files in `cpp/daal/src/externals` |
+|---|---|
+| MKL_Free_Buffers | service_service_mkl.h |
+| MKL_Set_Memory_Limit | service_service_mkl.h |
+| MKL_free | service_service_mkl.h |
+| MKL_malloc | service_service_mkl.h |
+| mkl_serv_set_memory_limit | service_service_ref.h |
+| mkl_serv_set_num_threads_local | service_thread_declar_mkl.cpp, service_thread_declar_mkl.h |
+| mkl_set_num_threads_local | service_blas_mkl.h, service_lapack_mkl.h, service_spblas_mkl.h |
 
 ## Threading (TBB behind C entry points)
 

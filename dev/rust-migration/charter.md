@@ -26,7 +26,10 @@ history, is [plan.md](plan.md); this charter is what an agent works from.
 - Budgets and tolerances: `dev/gates/budgets.toml`, frozen at T0 before measuring.
 - Decisions: at most one ADR per tracer or slice ([docs/adr/README.md](../../docs/adr/README.md)).
 - Review: `x review` by the other vendor before a human; `x review --enforce` checks the record.
-- Zones: `x zone <paths>`; bring-up mode until T5 switches to enforced ([ADR 0009](../../docs/adr/0009-color-zones.md)).
+  In CI both run from a checkout of the trusted base with `--head <change SHA>`, so no code of the
+  change runs where reviewer credentials are (CI is not set up in the fork yet).
+- Zones: `x zone <paths>`; bring-up mode until T5 switches to enforced after a go at gate G
+  ([ADR 0009](../../docs/adr/0009-color-zones.md)).
   Changes to would-be-red files get a reason in `dev/gates/red-zone-changes.toml` (`x zone --report`).
 - A tracer ends with its results JSON, at most one ADR, an enforced review record, and no net
   growth of `AGENTS.md`.

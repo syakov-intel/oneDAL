@@ -13,19 +13,24 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-# `x review` runs the vendor other than the author's, read-only; the prompt goes to stdin.
-# Placeholders: $base, $head, $author, $reviewer, $diff_sha256.
+# `x review` runs the vendor other than the author's, read-only, with only env_pass variables.
+# The prompt goes to stdin; placeholders: $base, $head, $author, $reviewer, $diff_sha256.
 
 timeout_s = 3600
+env_pass = ["PATH", "PATHEXT", "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "HOME", "USERPROFILE",
+            "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "TEMP", "TMP",
+            "TMPDIR", "LANG", "LC_ALL", "TERM", "USER", "USERNAME", "LOGNAME", "HTTP_PROXY", "HTTPS_PROXY",
+            "NO_PROXY", "SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS"]
 prompt = """
 You are an independent code reviewer from $reviewer; the change was written with a model from $author.
 Review only. Do not edit, create or delete any file, do not commit and never push.
+Do not run code from the change: read it with git diff and git show $head:<path>; the work
+tree may be the trusted base rather than the change.
 
 Change under review: `git diff $base $head` in this repository
 (sha256 of `git diff --binary --full-index --no-color --no-ext-diff --no-renames $base $head` is $diff_sha256).
 Context: AGENTS.md (section "Rust backend"), dev/rust-migration/charter.md, the ADRs in docs/adr/
 the change touches or depends on, and dev/formal/<algo>/spec.md of any algorithm it changes.
-You may run `python dev/gates/x check` and `python dev/gates/x check --fixtures`.
 
 Report blocking findings (wrong behavior, a broken invariant, a weakened check, a gate without a
 failing fixture, a claim the repository does not support) as B1, B2, ... and non-blocking ones as
@@ -37,7 +42,9 @@ End with exactly one line: VERDICT: AGREE or VERDICT: CHANGES REQUIRED
 model = "us.openai.gpt-6.2-sol"
 command = ["codex", "exec", "-s", "read-only", "--skip-git-repo-check", "--ephemeral",
            "-m", "{model}", "-c", "model_reasoning_effort=xhigh", "-"]
+env_pass = ["CODEX_HOME", "OPENAI_*", "AWS_*"]
 
 [vendors.anthropic]
 model = "opus"
 command = ["claude", "-p", "--permission-mode", "plan", "--model", "{model}"]
+env_pass = ["ANTHROPIC_*", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_USE_BEDROCK", "AWS_*"]

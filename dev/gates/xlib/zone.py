@@ -21,9 +21,11 @@ the color is the text after the rule's last `#`, and a file no rule matches is y
 
 from __future__ import annotations
 
+import atexit
 import difflib
 import json
 import re
+import shutil
 import tempfile
 import tomllib
 from concurrent.futures import ThreadPoolExecutor
@@ -73,6 +75,7 @@ def _scratch_repo() -> Path:
     # An empty repository, so no .gitignore of the checkout can match a path for a rule.
     if "repo" not in _SCRATCH:
         tmp = Path(tempfile.mkdtemp(prefix="x-zone-"))
+        atexit.register(shutil.rmtree, tmp, True)
         run(["git", "init", "-q"], cwd=tmp)
         _SCRATCH["repo"] = tmp
     return _SCRATCH["repo"]
@@ -81,8 +84,10 @@ def _scratch_repo() -> Path:
 def _matches(rule: Rule, paths: list[str], repo: Path) -> set[str]:
     rule_file = repo / f".rule-{rule.lineno}"
     rule_file.write_text(rule.pattern + "\n", encoding="utf-8")
+    # Case-sensitive like GitHub and the Linux runner of PR 3938, also on Windows and macOS.
     proc = run(
-        ["git", "-c", f"core.excludesFile={rule_file.as_posix()}", "check-ignore", "--no-index", "--stdin", "-z"],
+        ["git", "-c", "core.ignorecase=false", "-c", f"core.excludesFile={rule_file.as_posix()}",
+         "check-ignore", "--no-index", "--stdin", "-z"],
         cwd=repo,
         input="\0".join(paths) + "\0",
         check=False,
@@ -151,8 +156,9 @@ def _toml_values(old: str | None, new: str | None) -> list[str] | None:
         _flatten("", tomllib.loads(new or ""), b)
     except tomllib.TOMLDecodeError:
         return None
+
     def show(d, k):
-        return json.dumps(d[k]) if k in d else "(absent)"
+        return json.dumps(d[k], default=str) if k in d else "(absent)"
 
     keys = sorted(k for k in set(a) | set(b) if (k in a) != (k in b) or a.get(k) != b.get(k))
     return [f"{k}: {show(a, k)} -> {show(b, k)}" for k in keys]
@@ -220,20 +226,33 @@ def render_report(ctx: Ctx, items: list[RedChange]) -> str:
     return "\n".join(lines)
 
 
-def github_errors(repo_ref: str, base_text: str | None) -> tuple[list[dict], list[dict]]:
-    """CODEOWNERS errors GitHub reports for OWNER/REPO[@REF], split into (blocking, inherited).
+def split_github_errors(errors: list[dict], pushed_text: str, base_text: str | None) -> tuple[list[dict], list[dict]]:
+    """Split GitHub CODEOWNERS errors into (blocking, inherited).
 
-    Inherited: an unknown owner that the base file already names (an upstream owner without
-    write access in a fork). Anything else blocks. Needs `gh` and network.
+    Inherited: an unknown owner on a rule whose pattern the base file gives that same owner (an
+    upstream owner without write access in a fork). Anything else blocks.
     """
-    repo, _, ref = repo_ref.partition("@")
-    url = f"repos/{repo}/codeowners/errors" + (f"?ref={ref}" if ref else "")
-    out = run(["gh", "api", url], check=True).stdout.decode("utf-8", "replace")
-    upstream = set(re.findall(r"@[\w./-]+", base_text or ""))
+    at_line = {r.lineno: r for r in parse(pushed_text)}
+    base_owners: dict[str, set[str]] = {}
+    for r in parse(base_text):
+        base_owners.setdefault(r.pattern, set()).update(r.owners)
     blocking, inherited = [], []
-    for e in json.loads(out).get("errors", []):
+    for e in errors:
         first = (e.get("message") or "").splitlines()[0] if e.get("message") else ""
         owners = re.findall(r"@[\w./-]*\w", first)
-        known = e.get("kind") == "Unknown owner" and owners and all(o in upstream for o in owners)
+        rule = at_line.get(e.get("line"))
+        known = (e.get("kind") == "Unknown owner" and rule is not None and owners
+                 and all(o in rule.owners and o in base_owners.get(rule.pattern, set()) for o in owners))
         (inherited if known else blocking).append(e)
     return blocking, inherited
+
+
+def github_errors(repo_ref: str) -> tuple[list[dict], str]:
+    """CODEOWNERS errors GitHub reports for OWNER/REPO@REF and the file at that ref (needs `gh`)."""
+    repo, _, ref = repo_ref.partition("@")
+    if not ref:
+        raise GateError("give OWNER/REPO@REF")
+    url = f"repos/{repo}/codeowners/errors?ref={ref}"
+    errors = json.loads(run(["gh", "api", url]).stdout.decode("utf-8", "replace")).get("errors", [])
+    raw = run(["gh", "api", "-H", "Accept: application/vnd.github.raw", f"repos/{repo}/contents/.github/CODEOWNERS?ref={ref}"])
+    return errors, raw.stdout.decode("utf-8", "replace").replace("\r\n", "\n")

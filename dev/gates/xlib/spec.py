@@ -75,16 +75,27 @@ def parse(text: str) -> tuple[str | None, list[Prop]]:
     return (m.group(1) if m else None), props
 
 
-def _command_errors(ctx: Ctx, cmd: str) -> list[str]:
-    errors = []
+def _command_scopes(ctx: Ctx, cmd: str) -> tuple[list[str], list[str]]:
+    """(errors, scopes): a scope is a Bazel package or a path (and its directory) the command names."""
+    errors, scopes = [], []
     for tok in shlex.split(cmd, posix=True):
         if tok.startswith("//"):
-            pkg = tok[2:].split(":")[0]
-            if not (ctx.exists(f"{pkg}/BUILD") or ctx.exists(f"{pkg}/BUILD.bazel")):
+            pkg, _, target = tok[2:].partition(":")
+            target = target or pkg.rsplit("/", 1)[-1]
+            build = next((f"{pkg}/{b}" for b in ("BUILD", "BUILD.bazel") if ctx.exists(f"{pkg}/{b}")), None)
+            if build is None:
                 errors.append(f"Bazel package {pkg} not found")
-        elif _PATHLIKE.match(tok) and "*" not in tok and not ctx.exists(tok.rstrip("/")):
-            errors.append(f"path {tok} not found")
-    return errors
+            elif not re.search(rf"\bname\s*=\s*\"{re.escape(target)}\"", ctx.text(build)):
+                errors.append(f"Bazel target //{pkg}:{target} is not defined in {build}")
+            else:
+                scopes.append(pkg)
+        elif _PATHLIKE.match(tok) and "*" not in tok:
+            path = tok.rstrip("/")
+            if not ctx.exists(path):
+                errors.append(f"path {tok} not found")
+            else:
+                scopes += [path, posixpath.dirname(path)] if ctx.path(path).is_file() else [path]
+    return errors, scopes
 
 
 def validate(ctx: Ctx, rel: str) -> list[str]:
@@ -117,6 +128,7 @@ def validate(ctx: Ctx, rel: str) -> list[str]:
         links = _LINK.findall(ev)
         if not links:
             errors.append(f"{where}: Evidence needs a link to runnable evidence or 'pending <tracer>: <what>'")
+        linked = []
         for target in links:
             if re.match(r"^[a-z]+:", target):
                 errors.append(f"{where}: evidence link {target} must be a repository path")
@@ -125,11 +137,17 @@ def validate(ctx: Ctx, rel: str) -> list[str]:
             full = posixpath.normpath(path.lstrip("/") if path.startswith("/") else posixpath.join(here, path))
             if not path or not ctx.exists(full):
                 errors.append(f"{where}: evidence link {target} does not resolve ({full})")
+            else:
+                linked.append(full)
         cmd = p.command
         if not cmd:
             errors.append(f"{where}: linked evidence needs 'Run: `<command>`'")
-        else:
-            errors += [f"{where}: Run: {e}" for e in _command_errors(ctx, cmd)]
+            continue
+        cmd_errors, scopes = _command_scopes(ctx, cmd)
+        errors += [f"{where}: Run: {e}" for e in cmd_errors]
+        for full in linked:
+            if not cmd_errors and not any(full == s or full.startswith(s + "/") for s in scopes):
+                errors.append(f"{where}: Run does not name {full} or a Bazel package or directory holding it")
     return errors
 
 
@@ -159,11 +177,11 @@ def verify(ctx: Ctx, rel: str, tiers: tuple[str, ...], dry_run: bool) -> list[Ou
     out = []
     ran: dict[str, int] = {}
     for p in props:
-        if p.pending:
-            out.append(Outcome(p, "pending", f"{p.pending.group(1)}: {p.pending.group(2)}"))
-            continue
         if p.fields.get("Tier") not in tiers:
             out.append(Outcome(p, "skipped", f"tier {p.fields.get('Tier')}"))
+            continue
+        if p.pending:
+            out.append(Outcome(p, "pending", f"{p.pending.group(1)}: {p.pending.group(2)}"))
             continue
         cmd = p.command or ""
         missing = _missing_programs(ctx, cmd)

@@ -1,1 +1,3 @@
-# fixture
+test_suite(
+    name = "tests",
+)

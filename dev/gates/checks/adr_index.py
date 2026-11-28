@@ -17,12 +17,12 @@
 
 import re
 
-from xlib.core import git
+from xlib.core import git, normalize
 
 DIR = "docs/adr"
 README = f"{DIR}/README.md"
 NAME = re.compile(r"^docs/adr/(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
-TITLE = re.compile(r"^# (\d{4})\. (\S.*)$", re.M)
+TITLE = re.compile(r"\A# (\d{4})\. (\S.*)$", re.M)
 STATUS = re.compile(r"^Status: (Proposed|Accepted|Deprecated)\s*$", re.M)
 SECTIONS = ("Context", "Decision", "Evidence", "Consequences", "Supersedes")
 ROW = re.compile(r"^\| \[(\d{4})\]\(([^)]+)\) \| (.+?) \| (.+?) \|\s*$")
@@ -84,18 +84,34 @@ def run(ctx):
                 errors.append(f"{README}: row {num} says superseded by {new}, but ADR {new} does not list {num} under Supersedes")
         elif shown != status:
             errors.append(f"{README}: row {num} status {shown!r} differs from the ADR {status!r}")
-    for num, f in sorted(_adrs(_base_adrs(ctx)).items()):
-        old = ctx.base_text(f)
-        if old and STATUS.search(old) and STATUS.search(old).group(1) == "Accepted":
-            if not ctx.exists(f):
-                errors.append(f"{f}: accepted ADR was moved or deleted")
-            elif ctx.text(f) != old:
-                errors.append(f"{f}: accepted ADR was edited; supersede it with a new ADR")
+    for f, frozen in sorted(_accepted(ctx).items()):
+        if not ctx.exists(f):
+            errors.append(f"{f}: accepted ADR was moved or deleted")
+        elif ctx.text(f) != frozen:
+            errors.append(f"{f}: accepted ADR was edited; supersede it with a new ADR")
     return errors
 
 
-def _base_adrs(ctx):
+def _is_accepted(text):
+    m = STATUS.search(text)
+    return bool(m) and m.group(1) == "Accepted"
+
+
+def _accepted(ctx):
+    """ADR path -> its content in the first commit that has it Accepted, from the base on."""
+    out = {}
     if ctx.fixture:
         base = ctx.case / "base"
-        return [p.relative_to(base).as_posix() for p in base.rglob("*.md")] if base.is_dir() else []
-    return git("ls-tree", "-r", "--name-only", ctx.base_ref(), "--", DIR, cwd=ctx.root).split()
+        for p in sorted(base.rglob("*.md")) if base.is_dir() else []:
+            rel, text = p.relative_to(base).as_posix(), normalize(p.read_text(encoding="utf-8"))
+            if NAME.match(rel) and _is_accepted(text):
+                out[rel] = text
+        return out
+    base = ctx.base_ref()
+    for commit in [base] + git("rev-list", "--reverse", f"{base}..HEAD", "--", DIR, cwd=ctx.root).split():
+        for f in git("ls-tree", "-r", "--name-only", commit, "--", DIR, cwd=ctx.root).split():
+            if f not in out and NAME.match(f):
+                text = normalize(git("show", f"{commit}:{f}", cwd=ctx.root))
+                if _is_accepted(text):
+                    out[f] = text
+    return out

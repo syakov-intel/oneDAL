@@ -7,3 +7,5 @@ red = ["dev/gates/budgets.toml"]
 "dev/formal/cov/lean/B.lean" = "green"
 "dev/gates/budgets.toml" = "red"
 "other/file.txt" = "yellow"
+"DEV/gates/budgets.toml" = "yellow"
+"DEV/formal/lean/A.lean" = "yellow"

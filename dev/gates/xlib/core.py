@@ -238,7 +238,7 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
     env = dict(os.environ, GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
     ident = ["-c", "user.name=fixture", "-c", "user.email=fixture@invalid", "-c", "core.autocrlf=false",
              "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={(tmp / '.git' / 'no-hooks').as_posix()}"]
-    run(["git", "init", "-q"], cwd=tmp)
+    run(["git", "init", "-q", "--object-format=sha1"], cwd=tmp)
     run(["git", *ident, "add", "-A"], cwd=tmp)
     run(["git", *ident, "commit", "-q", "-m", "fixture"], cwd=tmp, env=env)
     ctx.repo = tmp
@@ -259,31 +259,32 @@ def run_fixtures(checks: list[Check], only: set[str] | None = None) -> int:
         cdir = FIXTURES_DIR / chk.name
         cases = sorted(p for p in cdir.iterdir() if p.is_dir()) if cdir.is_dir() else []
         kinds = {c.name.split("_")[0] for c in cases}
-        if not {"pass", "fail"} <= kinds:
-            print(f"FAIL {chk.name}: needs at least one pass* and one fail* fixture in {cdir.relative_to(REPO).as_posix()}")
+        if not {"pass", "fail"} <= kinds or kinds - {"pass", "fail"}:
+            print(f"FAIL {chk.name}: cases in {cdir.relative_to(REPO).as_posix()} are pass* or fail*, at least one of each")
             bad += 1
             continue
         for case in cases:
+            label = f"{chk.name}/{case.name}"
+            expect_file = case / "expect.txt"
+            if case.name.startswith("fail") and not expect_file.exists():
+                print(f"FAIL {label}: a fail case names its expected messages in expect.txt")
+                bad += 1
+                continue
             ctx, cleanup = fixture_ctx(case)
             try:
-                try:
-                    msgs = chk.run(ctx)
-                except GateError as e:
-                    msgs = [f"error: {e}"]
+                msgs = chk.run(ctx)
+            except Exception as e:  # noqa: BLE001
+                msgs = [f"error: {type(e).__name__}: {e}"]
             finally:
                 cleanup()
-            label = f"{chk.name}/{case.name}"
             if case.name.startswith("pass"):
                 ok = not msgs
                 why = "; ".join(msgs)
             else:
-                expect_file = case / "expect.txt"
-                expect = []
-                if expect_file.exists():
-                    expect = [l for l in normalize(expect_file.read_text(encoding="utf-8")).splitlines() if l.strip()]
+                expect = [l for l in normalize(expect_file.read_text(encoding="utf-8")).splitlines() if l.strip()]
                 joined = "\n".join(msgs)
                 missing = [e for e in expect if e not in joined]
-                ok = bool(msgs) and not missing
+                ok = bool(expect) and not missing and not joined.startswith("error:")
                 why = "check passed" if not msgs else f"missing expected {missing}; got: {joined}"
             print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {why}"))
             bad += 0 if ok else 1

@@ -56,8 +56,8 @@ def _check(args) -> int:
             continue
         try:
             msgs = c.run(ctx)
-        except GateError as e:
-            msgs = [f"error: {e}"]
+        except Exception as e:  # noqa: BLE001
+            msgs = [f"error: {type(e).__name__}: {e}"]
         print(f"{'ok  ' if not msgs else 'FAIL'} {c.name}")
         for m in msgs:
             print(f"       {m}")
@@ -86,7 +86,8 @@ def _expand(ctx: Ctx, paths: list[str]) -> list[str]:
 def _zone(args) -> int:
     ctx = Ctx(root=REPO, base=args.base)
     if args.github:
-        blocking, inherited = zone.github_errors(args.github, ctx.base_text(zone.CODEOWNERS))
+        errors, pushed = zone.github_errors(args.github)
+        blocking, inherited = zone.split_github_errors(errors, pushed, ctx.base_text(zone.CODEOWNERS))
         for e in blocking:
             print(f"line {e.get('line')}: {e.get('kind')}: {(e.get('message') or '').splitlines()[0]}")
         print(f"GitHub CODEOWNERS errors for {args.github}: {len(blocking)} blocking, "
@@ -113,8 +114,10 @@ def _zone(args) -> int:
 
 
 def _review(args) -> int:
-    base = args.base or Ctx(root=REPO).pin_sha()
-    head = args.head
+    base = review.resolve(args.base or Ctx(root=REPO).pin_sha())
+    head = review.resolve(args.head)
+    if not base or not head:
+        raise GateError(f"cannot resolve {args.base or 'the pin'} or {args.head} to a commit")
     author = args.author or review.author_vendor(base, head)
     if args.enforce:
         ctx = Ctx(root=REPO, base=base, opts={"author": author, "head": head})
@@ -194,4 +197,4 @@ def main(argv: list[str]) -> int:
         return {"check": _check, "zone": _zone, "review": _review, "verify": _verify}[args.verb](args)
     except GateError as e:
         print(f"x {args.verb}: {e}", file=sys.stderr)
-        return 2
+        return 1
