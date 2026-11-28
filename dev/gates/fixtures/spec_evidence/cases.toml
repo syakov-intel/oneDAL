@@ -639,11 +639,12 @@ exit 0
 ====
 '''
 
-# lake runs in a Lake package, and only build or env lean.
+# lake runs in a Lake package, and only build or env lean on a file, never an option-shaped name.
 [case.fail_lake]
 expect = [
     'P1: Run: lake needs a lakefile in the repository root',
     'P2: Run: lake must run `lake build [<target>...]` or `lake env lean <existing file>`',
+    'P3: Run: lake must run `lake build [<target>...]` or `lake env lean <existing file>`',
 ]
 [case.fail_lake.files]
 'tree/dev/formal/demo/spec.md' = '''
@@ -666,6 +667,13 @@ Assumptions: Finite input.
 Evidence: [Demo](lean/Demo.lean)
 Run: `cd dev/formal/demo/lean && lake exe demo`
 Tier: fast
+
+### P3. Holds
+Statement: It holds.
+Assumptions: Finite input.
+Evidence: [option-named file](lean/--version)
+Run: `cd dev/formal/demo/lean && lake env lean --version`
+Tier: fast
 '''
 'tree/dev/formal/demo/test_demo.py' = '''
 def test_ok():
@@ -684,6 +692,9 @@ exit 0
 'tree/dev/formal/demo/tla/Merge.tla' = '''
 ---- MODULE Merge ----
 ====
+'''
+'tree/dev/formal/demo/lean/--version' = '''
+theorem v : True := trivial
 '''
 
 # cd sets the directory of later steps; it does not make that directory evidence.

@@ -183,7 +183,7 @@ class _Steps:
             self.errors.append(f"lake needs a lakefile in {self.cwd or 'the repository root'}; cd to the Lake package first")
         elif args[:1] == ["build"] and not any(a.startswith("-") for a in args[1:]):
             self.scopes.append(self.cwd)
-        elif args[:2] == ["env", "lean"] and len(args) == 3 and (p := self.existing(args[2])):
+        elif args[:2] == ["env", "lean"] and len(args) == 3 and not args[2].startswith("-") and (p := self.existing(args[2])):
             self.scopes.append(p)
         else:
             self.errors.append("lake must run `lake build [<target>...]` or `lake env lean <existing file>`")

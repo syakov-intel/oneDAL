@@ -150,7 +150,25 @@ def parse_verdict(output: str) -> str:
 
 
 def _tree_state(repo: Path) -> str:
-    return git("status", "--porcelain=v1", "--untracked-files=all", cwd=repo) + git("rev-parse", "HEAD", cwd=repo)
+    """HEAD, refs, local git config, status, the content of tracked changes and untracked files, and
+    the path, size and mtime of ignored files."""
+    diff = run(["git", "diff", "HEAD", "--binary", "--no-ext-diff", "--no-textconv"], cwd=repo).stdout
+    untracked = [f for f in git("ls-files", "--others", "--exclude-standard", "-z", cwd=repo).split("\0") if f]
+    blobs = git("hash-object", "--no-filters", "--stdin-paths", cwd=repo, input="\n".join(untracked)) if untracked else ""
+    ignored = []
+    for f in git("ls-files", "--others", "--ignored", "--exclude-standard", "-z", cwd=repo).split("\0"):
+        if f:
+            st = (repo / f).stat() if (repo / f).exists() else None
+            ignored.append(f"{f} {st.st_size} {st.st_mtime_ns}" if st else f"{f} -")
+    return "\0".join([
+        git("rev-parse", "HEAD", cwd=repo),
+        git("for-each-ref", "--format=%(refname) %(objectname)", cwd=repo),
+        git("config", "--local", "--list", cwd=repo, check=False),
+        git("status", "--porcelain=v1", "--untracked-files=all", "-z", cwd=repo),
+        hashlib.sha256(diff).hexdigest(),
+        blobs,
+        "\n".join(ignored),
+    ])
 
 
 def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_tree: bool = False,

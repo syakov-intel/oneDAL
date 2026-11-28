@@ -249,7 +249,7 @@ CASE_KEYS = {"expect", "changes", "files"}
 
 def _case_path(p: str) -> bool:
     parts = p.split("/")
-    return bool(p) and "\\" not in p and ":" not in p and not p.startswith("/") and ".." not in parts and "" not in parts
+    return bool(p) and "\\" not in p and ":" not in p and not p.startswith("/") and not {"", ".", ".."} & set(parts)
 
 
 def load_cases(path: Path) -> dict[str, dict]:

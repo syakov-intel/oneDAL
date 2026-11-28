@@ -23,7 +23,7 @@ throughout.
 | Oracle and differential tests | `x verify <algo>`; also `--slow` when the spec, a model or the merge code changes |
 | S2: both kernels linked, legacy default | `x test` in both modes; `x bench` per cell within `[stages.S2]` |
 | S3: new kernel default | `x test`, `x bench` within `[stages.S3]`; consumers link and run |
-| S4: legacy compiled out where S3 holds | ABI identical; retired implementations counted; DAAL-include count lower |
+| S4: legacy compiled out where S3 holds | ABI identical; `x bench` per cell within `[stages.S4]` on the release artifacts; retired implementations counted; DAAL-include count lower |
 | Zone promotion | ADR plus a green `CODEOWNERS` line for the kernel directory (`rust/kernels/<algo>/` for Rust) if evidence is complete; `x check zones` |
 
 Each step adds its entry to the one results file of the slice, `dev/gates/results/<algo>.json`, and

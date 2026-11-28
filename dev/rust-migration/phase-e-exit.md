@@ -3,7 +3,8 @@
 Pending. A discoverability check, not build validation (plan A4): a fresh session per vendor,
 given only the repository, answers from `AGENTS.md`. Phase M starts after both pass.
 
-Run each vendor in its own scratch worktree, never in the implementation checkout, from its root.
+Run each vendor in its own scratch worktree, never in the implementation checkout, from its root,
+in a POSIX shell (Git Bash on Windows; the `<` redirect does not work in PowerShell).
 The session must be able to edit files there and run `python dev/gates/x`, which also writes
 scratch directories under the system temp directory; adjust the sandbox flags if it cannot.
 

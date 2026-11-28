@@ -38,14 +38,14 @@ def _check(args) -> int:
         for c in checks:
             print(f"{c.name:16} {'' if c.tree else '(x review --enforce) '}{c.doc}")
         return 0
+    unknown = set(args.names) - {c.name for c in checks}
+    if unknown:
+        raise GateError(f"unknown check(s): {', '.join(sorted(unknown))} (x check --list)")
     if args.fixtures:
         bad = run_fixtures(checks, set(args.names) or None)
         print(f"fixtures: {bad} failed" if bad else "fixtures: all passed")
         return 1 if bad else 0
     ctx = Ctx(root=REPO, base=args.base)
-    unknown = set(args.names) - {c.name for c in checks}
-    if unknown:
-        raise GateError(f"unknown check(s): {', '.join(sorted(unknown))}")
     print(f"x check (base {ctx.base_ref()[:12]}, mode {zone.mode(ctx)})")
     failed = 0
     for c in checks:

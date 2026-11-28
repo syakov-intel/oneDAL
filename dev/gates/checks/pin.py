@@ -20,6 +20,7 @@ import re
 from xlib.core import PIN, git, git_ok
 
 STATES = ("merged", "open")
+BLOB = re.compile(r"^[0-9a-f]{7,40}$")
 APPLIED = ("full", "partial", "no")
 
 
@@ -73,6 +74,10 @@ def run(ctx):
             errors.append(f"{where}: an applied PR lists its files with pre and post blobs")
         for f in pr.get("files", []):
             path, pre, post = f.get("path", ""), f.get("pre", ""), f.get("post", "")
+            if not path or not BLOB.match(pre) or not BLOB.match(post) or post.strip("0") == "":
+                errors.append(f"{where}: {path or '(no path)'}: pre and post must be blob ids of 7 to 40 hex digits "
+                              "(pre all zeros for a new file; post not)")
+                continue
             base_blob = git("rev-parse", "--verify", "-q", f"{pin}:{path}", cwd=ctx.repo, check=False).strip()
             if (pre.strip("0") == "" and base_blob) or (pre.strip("0") and not base_blob.startswith(pre)):
                 errors.append(f"{where}: {path} at the pin is {base_blob[:11] or 'absent'}, PR pre-image is {pre}")

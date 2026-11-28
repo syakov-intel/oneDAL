@@ -178,7 +178,15 @@ def values_changed(path: str, old: str | None, new: str | None) -> list[str]:
             return vals
     diff = list(difflib.unified_diff((old or "").splitlines(), (new or "").splitlines(), lineterm="", n=0))
     # The first two lines are the ---/+++ file headers; a changed line may itself start with --- or +++.
-    return [d for d in diff[2:] if d[:1] in "+-"]
+    lines = [d for d in diff[2:] if d[:1] in "+-"]
+    if lines:
+        return lines
+    if old is None or new is None:
+        # An added or deleted empty file has no lines; say so instead of showing nothing.
+        return [f"{'(absent)' if old is None else 'empty file'} -> {'(absent)' if new is None else 'empty file'}"]
+    if old != new:
+        return ["only line breaks changed (such as the final newline)"]
+    return ["no change after LF normalization (line endings or file mode only)"]
 
 
 def red_changes(ctx: Ctx) -> list[RedChange]:

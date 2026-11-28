@@ -13,6 +13,27 @@ state = "merged"
 merge_sha = "1111111111111111111111111111111111111111"
 '''
 
+# An omitted post would match every blob; pre and post must both be blob ids.
+[case.fail_missing_post]
+expect = [
+    'PR 1: demo.txt: pre and post must be blob ids of 7 to 40 hex digits',
+    'PR 1: other.txt: pre and post must be blob ids of 7 to 40 hex digits',
+]
+[case.fail_missing_post.files]
+'tree/demo.txt' = '''
+demo
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000" }, { path = "other.txt", pre = "", post = "xyz" }]
+'''
+
 [case.fail_post_blob]
 expect = ['PR 1: demo.txt never had the PR post-image blob 1549b67ca59']
 [case.fail_post_blob.files]
