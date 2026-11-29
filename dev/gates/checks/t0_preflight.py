@@ -40,7 +40,8 @@ def _recorded(case):
 
 def _collected(ctx) -> list[str]:
     """probe.toml: what probe() records of `environ`, and which __deps roots of the case tree (relative)
-    it records as having an entry, must be `want_env` and `want_dirs`; no tool is looked up or run."""
+    it records as having an entry, must be `want_env` and `want_dirs`; every lookup of a tool (sysctl
+    on macOS included) finds nothing, so none runs."""
     meta = tomllib.loads((ctx.case / "probe.toml").read_text(encoding="utf-8"))
     host = preflight.probe(environ=meta.get("environ", {}), repo=ctx.root, which=lambda exe: None)
     env, root = host["env"], ctx.root.as_posix()
@@ -54,8 +55,14 @@ def run(ctx):
         return _collected(ctx)
     host = _recorded(ctx.case) if ctx.fixture else preflight.probe()
     out = io.StringIO()
-    code, _ = preflight.report(host, out)
+    code, rows = preflight.report(host, out)
     missing = [line for line in out.getvalue().splitlines() if line.startswith("missing: ")]
     if code != (1 if missing else 0):
         missing.append(f"exit code {code} with {len(missing)} missing T0 requirement(s)")
+    # The results entry keeps every version a met row found, each under its own key.
+    entry = preflight.results_entry(host, rows, code)
+    lost = [f"{r.name} {r.version}" for r in rows if r.ok and r.name and r.version not in ("-", "?", "")
+            and entry["toolchain"].get(r.name) != r.version]
+    if lost or entry["exit_code"] != code:
+        missing.append(f"the results entry loses {', '.join(lost) or f'exit code {code}'}")
     return missing

@@ -152,7 +152,7 @@ output = "git version 2.55.0.windows.1\n"
 
 # CC names a gcc older than the oldest tested one (dev/bazel/README.md:60); a newer gcc on PATH does not help.
 [case.fail_cc_old]
-expect = ["missing: Bazel C++ compiler (CC=gcc-10 10.5.0-1ubuntu1~22.04 < 11)"]
+expect = ["missing: Bazel C++ compiler (CC=gcc-10, gcc 10.5.0 < 11)"]
 [case.fail_cc_old.files]
 'patch.toml' = '''
 [env]
@@ -191,7 +191,7 @@ CC = ""
 
 # Without CC and icx, Bazel takes gcc from PATH before clang, here one older than 11.
 [case.fail_first_on_path_old]
-expect = ["missing: Bazel C++ compiler (gcc 10.5.0 < 11)", "missing: icx (icx not on PATH)"]
+expect = ["missing: Bazel C++ compiler (gcc, gcc 10.5.0 < 11)", "missing: icx (icx not on PATH)"]
 [case.fail_first_on_path_old.files]
 'patch.toml' = '''
 drop = ["tools.icx"]
@@ -305,10 +305,22 @@ status = 0
 output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\n"
 '''
 
-# Placed as cl too, but its output says gcc 10, older than the oldest tested gcc; output naming no
-# compiler is refused.
+# CC=icpx from another oneAPI than the icx on PATH: the results entry keeps both versions.
+[case.pass_cc_icpx_other_version]
+[case.pass_cc_icpx_other_version.files]
+'patch.toml' = '''
+[env]
+CC = "/opt/intel/oneapi/compiler/2026.3/bin/icpx"
+[tools."$CC"]
+path = "/opt/intel/oneapi/compiler/2026.3/bin/icpx"
+status = 0
+output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.3.0 (2026.3.0.20261201)\n"
+'''
+
+# Placed as cl too, but its banner says gcc 10 (after a wrapper's own line), older than the oldest
+# tested gcc; output with no compiler banner is refused.
 [case.fail_cc_placed_as_cl_old_gcc]
-expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags) 10.5.0 < 11)"]
+expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags), gcc 10.5.0 < 11)"]
 [case.fail_cc_placed_as_cl_old_gcc.files]
 'patch.toml' = '''
 [env]
@@ -316,11 +328,11 @@ CC = "/opt/cluster/bin/cc"
 [tools."$CC"]
 path = "/opt/cluster/bin/cc"
 status = 0
-output = "cc (GCC) 10.5.0\nCopyright (C) 2020 Free Software Foundation, Inc.\n"
+output = "Site compiler wrapper 2025.1\ncc (GCC) 10.5.0\nCopyright (C) 2020 Free Software Foundation, Inc.\n"
 '''
 
 [case.fail_cc_unknown_output]
-expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags): its --version output names no icx, clang or gcc)"]
+expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags): its --version output has no icx, clang or gcc banner)"]
 [case.fail_cc_unknown_output.files]
 'patch.toml' = '''
 [env]

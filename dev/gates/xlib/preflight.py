@@ -206,8 +206,8 @@ def _tool_row(host: dict, item: str, need: str, alternatives: list, source: str)
 def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
     """The C++ compiler Bazel takes on Linux: CC when set, placed by the first of gcc, clang, cl, icx, icpx
     in it (cl: generic flags), else the first of icx, gcc and clang on PATH, else (x86-64) the gcc it
-    downloads. It must run, and its version output (not its name) tells whether it is icx, clang or gcc,
-    and so the oldest tested version it must meet."""
+    downloads. It must run, and the banner of its version output (not its name) tells whether it is icx,
+    clang or gcc, which version, and so the oldest tested version it must meet."""
     item, source = "Bazel C++ compiler", "dev/bazel/README.md:60,140-150; dev/bazel/toolchains/common.bzl:62-82"
     tools, env = host.get("tools", {}), host.get("env", {})
     if "CC" in env:
@@ -224,22 +224,31 @@ def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
             return Row("T0", item, linux_x86, "-", "none on PATH; " + (
                 "Bazel downloads its pinned gcc" if linux_x86 else "only a Linux x86-64 host downloads gcc"), source)
         label, tool = family, tools[family]
-    actual = compiler_of(tool.get("output", ""))
-    if tool.get("status") == 0 and actual is None:
-        return Row("T0", item, False, "-", f"{label}: its --version output names no icx, clang or gcc", source)
-    ok, version, why = judge(tool, COMPILERS.get(actual, ""))
-    found = f"{label}, {actual} ({tool.get('path', '')})" if ok else f"{label} {why}"
-    return Row("T0", item, ok, (version or "?") if ok else "-", found, source, actual if ok else "")
+    runs, _, why = judge(tool, "")
+    banner = compiler_of(tool.get("output", "")) if runs else None
+    if not runs or banner is None:
+        why = why if not runs else "its --version output has no icx, clang or gcc banner"
+        return Row("T0", item, False, "-", f"{label} {why}" if not runs else f"{label}: {why}", source)
+    actual, version = banner
+    ok, why = meets(version, COMPILERS[actual])
+    found = f"{label}, {actual} ({tool.get('path', '')})" if ok else f"{label}, {actual} {why}"
+    # Its own results key: CC may be another icx (or icpx) than the one on PATH.
+    return Row("T0", item, ok, f"{actual} {version}" if ok else "-", found, source, "bazel_cc" if ok else "")
 
 
-def compiler_of(output: str) -> str | None:
-    """icx, clang or gcc, as a compiler's --version output names it; None if it names none."""
-    if "Intel(R) oneAPI DPC++/C++ Compiler" in output:
-        return "icx"
-    if "clang version" in output:
-        return "clang"
-    if "Free Software Foundation" in output or re.search(r"\(GCC\)|\bgcc\b", output):
-        return "gcc"
+# Version banners of the compilers Bazel supports; gcc's is `<program> (<package version>) <version>`.
+_BANNERS = (("icx", r"Intel\(R\) oneAPI DPC\+\+/C\+\+ Compiler (\d+(?:\.\d+)+\S*)"),
+            ("clang", r"clang version (\d+(?:\.\d+)+\S*)"),
+            ("gcc", r"^\S*(?:gcc|cc|g\+\+)\S* \(.*\) (\d+(?:\.\d+)+\S*)\s*$"))
+
+
+def compiler_of(output: str) -> tuple[str, str] | None:
+    """(icx, clang or gcc; its version) from the first banner of a compiler's --version output, on
+    whichever line it is; None if the output has none."""
+    for family, pattern in _BANNERS:
+        m = re.search(pattern, output, re.M)
+        if m:
+            return family, m.group(1)
     return None
 
 
@@ -330,7 +339,7 @@ def _read(path: str) -> str:
         return ""
 
 
-def _cpu() -> tuple[str, list[str]]:
+def _cpu(which) -> tuple[str, list[str]]:
     """(model, ISA flags of ISA) of this host's CPU."""
     model, flags = platform.processor(), set()
     if Path("/proc/cpuinfo").is_file():
@@ -350,14 +359,14 @@ def _cpu() -> tuple[str, list[str]]:
         present = ctypes.windll.kernel32.IsProcessorFeaturePresent
         flags = {name for pf, name in ((10, "sse2"), (38, "sse4_2"), (39, "avx"), (40, "avx2"), (41, "avx512f"))
                  if present(pf)}
-    elif sys.platform == "darwin":
-        model = _run("sysctl", ["-n", "machdep.cpu.brand_string"], 10)[1].strip() or model
-        text = _run("sysctl", ["-n", "machdep.cpu.features", "machdep.cpu.leaf7_features"], 10)[1]
+    elif sys.platform == "darwin" and (sysctl := which("sysctl")):
+        model = _run(sysctl, ["-n", "machdep.cpu.brand_string"], 10)[1].strip() or model
+        text = _run(sysctl, ["-n", "machdep.cpu.features", "machdep.cpu.leaf7_features"], 10)[1]
         flags = {w.lower().replace(".", "_") for w in text.split()}
     return model, sorted(flags & set(ISA))
 
 
-def _ram() -> int | None:
+def _ram(which) -> int | None:
     if Path("/proc/meminfo").is_file():
         m = re.search(r"^MemTotal:\s*(\d+)\s*kB", _read("/proc/meminfo"), re.M)
         return int(m.group(1)) * 1024 if m else None
@@ -369,8 +378,8 @@ def _ram() -> int | None:
                 (n, ctypes.c_ulonglong) for n in ("total", "avail", "page", "apage", "virt", "avirt", "aext")]
         s = Status(dwLength=ctypes.sizeof(Status))
         return int(s.total) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s)) else None
-    if sys.platform == "darwin":
-        out = _run("sysctl", ["-n", "hw.memsize"], 10)[1].strip()
+    if sys.platform == "darwin" and (sysctl := which("sysctl")):
+        out = _run(sysctl, ["-n", "hw.memsize"], 10)[1].strip()
         return int(out) if out.isdigit() else None
     return None
 
@@ -394,10 +403,10 @@ def entry_dirs(host: dict) -> list[str]:
 def probe(environ=None, repo: Path = REPO, which=shutil.which) -> dict:
     """Raw facts of this host, in the form a fixture's host.toml records; a fixture passes its own
     environment, tree and PATH lookup."""
-    model, flags = _cpu()
+    model, flags = _cpu(which)
     host = {
         "os": platform.system(), "arch": platform.machine(), "cpu_model": model, "cpu_flags": flags,
-        "cores": os.cpu_count(), "ram_bytes": _ram(), "disk_free_bytes": shutil.disk_usage(repo).free,
+        "cores": os.cpu_count(), "ram_bytes": _ram(which), "disk_free_bytes": shutil.disk_usage(repo).free,
         "python": platform.python_version(), "python_path": sys.executable, "repo": repo.as_posix(),
         "bazelversion": _read(str(repo / ".bazelversion")).strip(),
         "lean_toolchain": _read(str(repo / "dev/formal/lean/lean-toolchain")).strip(),
