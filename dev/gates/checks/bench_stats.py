@@ -20,8 +20,8 @@ cell passes if the interval's high end is at most +margin, fails if its low end 
 inconclusive otherwise, which is not a pass. Too few pairs for the confidence, a run on the wrong
 number of threads or not mapping exactly the oneDAL library files of its arm, or a margin that is
 not a finite number fail (xlib/stats.py). The grid in dev/gates/bench/covariance.toml names pinning
-and an MKL ISA for every cell, and each pending ISA (not measured) is an ISA of the grid with a
-reason; a request for a gated ISA is honored only if the probe saw that kernel instantiation run (a
+and an MKL ISA for every cell, each pending ISA (not measured) is an ISA of the grid with a reason,
+and pairs_by_threads raises the pairs of a thread count of the grid (never lowers them); a request for a gated ISA is honored only if the probe saw that kernel instantiation run (a
 pending ISA's probe is a note); a driver whose output is not one complete JSON line fails the run,
 and distinct A and B must map oneDAL libraries of different content (xlib/bench.py).
 """
@@ -48,7 +48,7 @@ def _probe_problems(probe: dict) -> list[str]:
     try:
         return bench.dispatch_problems(bench.dispatch_lines(arm, probe["config"]), bench.pending(probe["config"])[0])[0]
     except GateError as e:
-        return [str(e)]
+        return [f"x bench stops: {e}"]
     finally:
         bench.capture = real
 
@@ -71,6 +71,10 @@ def run(ctx):
             out.append(f"calibrate {c['t_iter']} s: {got} timed calls, recorded {c['iters']}")
     if "config" in inputs:
         out += bench.config_problems(inputs["config"])
+    for c in inputs.get("cell_pairs", []):
+        got = bench.cell_pairs(c["protocol"], {"threads": c["threads"]})
+        if got != c["pairs"]:
+            out.append(f"cell_pairs at {c['threads']} threads: {got}, recorded {c['pairs']}")
     out += bench.dispatch_problems(inputs.get("dispatch", {}), set())[0]
     if "probe" in inputs:
         out += _probe_problems(inputs["probe"])

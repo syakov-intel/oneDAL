@@ -20,11 +20,14 @@
 pairs = 20              # A/B pairs per cell, each pair two processes in random order
 confidence = 0.95       # least coverage of the median interval (20 pairs: d(6)..d(15), 95.9%)
 precision_pct = 1.0     # A/A: every cell's interval within +-1%, so a 2% difference is resolved
-warmup = 1              # untimed calls per run
+warmup = 1              # least untimed calls per run
+warmup_s = 0.5          # untimed calls per run: ceil(warmup_s / calibrated call time), at least warmup
 measure_s = 0.3         # timed calls per run: ceil(measure_s / calibrated call time)
 min_iters = 3
 max_iters = 20000
 seed = 20261129         # data of a cell: seed + crc32 of its name; pair order: this seed
+# More pairs where the tuned A/A run at 20 missed +-1% (plan.md B6, D2 option C); 3x is the cap.
+pairs_by_threads = { "1" = 40, "8" = 60, "32" = 60, "96" = 60 }
 
 # rows, columns. Branch at the pin: non-batched if p >= 4096 or (n <= 10000 and p >= 1024).
 [shapes]

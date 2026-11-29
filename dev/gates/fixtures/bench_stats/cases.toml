@@ -37,8 +37,21 @@ iters = 20000
 [[calibrate]]
 t_iter = 0.0
 iters = 20000
+[[cell_pairs]]
+protocol = { pairs = 20, pairs_by_threads = { "96" = 60, "8" = 10 } }
+threads = 96
+pairs = 60
+[[cell_pairs]]
+protocol = { pairs = 20, pairs_by_threads = { "96" = 60, "8" = 10 } }
+threads = 8
+pairs = 20
+[[cell_pairs]]
+protocol = { pairs = 20 }
+threads = 1
+pairs = 20
 [config.protocol]
 seed = 1
+pairs_by_threads = { "1" = 40 }
 [config.shapes]
 small = [1000, 16]
 [config.isa]
@@ -996,7 +1009,7 @@ options = ["cov"]
 '''
 
 [case.fail_probe_gated_failed]
-expect = ["probe-f64.avx512: driver exited 134: Aborted"]
+expect = ["x bench stops: probe-f64.avx512: driver exited 134: Aborted"]
 [case.fail_probe_gated_failed.files]
 'inputs.toml' = '''
 [protocol]
@@ -1029,4 +1042,32 @@ out = "Aborted\n"
 [probe.runs.sse2]
 code = 134
 out = "Aborted\n"
+'''
+
+[case.fail_config_pairs_by_threads]
+expect = ["dev/gates/bench/covariance.toml: pairs_by_threads names 7 threads, which no cell of the grid has",
+          "dev/gates/bench/covariance.toml: pairs_by_threads.1 must be a positive integer, not 0"]
+[case.fail_config_pairs_by_threads.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[config.protocol]
+seed = 1
+pairs_by_threads = { "7" = 40, "1" = 0 }
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
 '''

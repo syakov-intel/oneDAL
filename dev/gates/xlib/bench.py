@@ -65,9 +65,15 @@ def pending(cfg: dict) -> tuple[set, str]:
     return set(p.get("isas", [])), p.get("reason", "")
 
 
+def cell_pairs(protocol: dict, cell: dict) -> int:
+    """Pairs of a cell: the protocol's, or more where `pairs_by_threads` names its thread count."""
+    return max(int(protocol["pairs"]), protocol.get("pairs_by_threads", {}).get(str(cell["threads"]), 0))
+
+
 def config_problems(cfg: dict) -> list[str]:
     """A grid that names an unknown shape, ISA or thread count without pinning; a pending ISA the grid
-    does not have, or without a reason."""
+    does not have, or without a reason; pairs_by_threads for a thread count the grid lacks, or not a
+    positive integer."""
     errors = []
     pins = cfg.get("runner", {}).get("pinning", {})
     grid = cells(cfg) if all(s in cfg.get("shapes", {}) for g in cfg.get("grid", []) for s in g["shapes"]) else []
@@ -75,6 +81,11 @@ def config_problems(cfg: dict) -> list[str]:
     errors += [f"{CONFIG}: pending ISA {i} is not an ISA of the grid" for i in sorted(isas - {c["isa"] for c in grid})]
     if isas and not (isinstance(reason, str) and reason.strip()):
         errors.append(f"{CONFIG}: [pending] names ISAs without a reason")
+    for t, n in cfg.get("protocol", {}).get("pairs_by_threads", {}).items():
+        if t not in {str(c["threads"]) for c in grid}:
+            errors.append(f"{CONFIG}: pairs_by_threads names {t} threads, which no cell of the grid has")
+        if not (isinstance(n, int) and not isinstance(n, bool) and n > 0):
+            errors.append(f"{CONFIG}: pairs_by_threads.{t} must be a positive integer, not {n!r}")
     for c in grid:
         if str(c["threads"]) not in pins:
             errors.append(f"{CONFIG}: no pinning for {c['threads']} threads ({c['name']})")
@@ -231,28 +242,31 @@ def _brief(run: dict) -> dict:
     return {**run, "other": run["other"][-5:]}
 
 
-def run_pairs(arm_a: dict, arm_b: dict, cfg: dict, todo: list[dict], log: Path, pairs: int, rec: dict) -> None:
-    """Calibrate every cell on A, then run `pairs` rounds, filling rec (cell name -> its record) as it
+def run_pairs(arm_a: dict, arm_b: dict, cfg: dict, todo: list[dict], log: Path, protocol: dict, rec: dict) -> None:
+    """Calibrate every cell on A (timed and untimed calls per run from measure_s and warmup_s), then run
+    rounds, each cell in as many as cell_pairs gives it, filling rec (cell name -> its record) as it
     goes, so a failure leaves what ran."""
     p = cfg["protocol"]
+    pairs = {c["name"]: cell_pairs(protocol, c) for c in todo}
     rng = random.Random(p["seed"])
     arms = {"A": arm_a, "B": arm_b}
     with open(log, "a", encoding="utf-8") as f:
         for c in todo:
             cal = _run(arm_a, cfg, c, 3, p["warmup"])
             iters = stats.calibrate_iters(cal["median_s"], p["measure_s"], p["min_iters"], p["max_iters"])
-            rec[c["name"]] = {**c, "iters": iters, "calibration_s": cal["median_s"], "pairs": [],
+            warm = stats.calibrate_iters(cal["median_s"], p.get("warmup_s", 0), p["warmup"], p["max_iters"])
+            rec[c["name"]] = {**c, "iters": iters, "warmup": warm, "calibration_s": cal["median_s"], "pairs": [],
                               "problems": stats.run_problems(c["name"], cal, c["threads"], arm_a["files"])}
-            f.write(json.dumps({"calibrate": c["name"], "iters": iters, "run": _brief(cal)}) + "\n")
+            f.write(json.dumps({"calibrate": c["name"], "iters": iters, "warmup": warm, "run": _brief(cal)}) + "\n")
             f.flush()
-        for r in range(pairs):
-            order = list(todo)
+        for r in range(max(pairs.values())):
+            order = [c for c in todo if r < pairs[c["name"]]]
             rng.shuffle(order)
             for c in order:
                 first = rng.choice("AB")
                 runs = {}
                 for side in (first, "B" if first == "A" else "A"):
-                    runs[side] = _run(arms[side], cfg, c, rec[c["name"]]["iters"], p["warmup"])
+                    runs[side] = _run(arms[side], cfg, c, rec[c["name"]]["iters"], rec[c["name"]]["warmup"])
                     rec[c["name"]]["problems"] += stats.run_problems(c["name"], runs[side], c["threads"],
                                                                      arms[side]["files"])
                 pair = {"round": r + 1, "first": first, **{f"{s}_s": runs[s]["median_s"] for s in "AB"},
@@ -276,7 +290,8 @@ def summarize(rec: dict, protocol: dict, aa: bool, margin_pct) -> tuple[list[dic
         problems += cell_problems
         sums = {s: sorted({p[f"{s}_checksum"] for p in r["pairs"]}) for s in "AB"}
         out.append({
-            "cell": name, "iters": r["iters"], "calibration_s": r["calibration_s"], "pairs": len(d),
+            "cell": name, "iters": r["iters"], "warmup": r.get("warmup"), "calibration_s": r["calibration_s"],
+            "pairs": len(d),
             "median_A_s": stats.median([p["A_s"] for p in r["pairs"]]) if d else None,
             "median_B_s": stats.median([p["B_s"] for p in r["pairs"]]) if d else None,
             "median_pct": round(stats.pct(stats.median(d)), 3) if d else None,

@@ -438,7 +438,8 @@ def bench_cmd(args) -> int:
     stage = _stage(ctx.budgets(), args.stage)
     protocol = dict(cfg["protocol"])
     if not aa:
-        # An A/B run takes repetitions, confidence and margin from the stage; the A/A run checks the harness.
+        # An A/B run takes repetitions, confidence and margin from the stage, pairs_by_threads still sets a
+        # cell's least pairs; the A/A run checks the harness.
         bad = [k for k in ("perf_repetitions", "perf_confidence", "perf_margin_pct") if not number(stage.get(k))]
         if bad:
             raise GateError(f"[stages.{args.stage}] {', '.join(bad)} must be finite numbers for an A/B run")
@@ -477,7 +478,9 @@ def bench_cmd(args) -> int:
         same = bench.arms_problem(a, b, list(data["loaded"]["a"].values()), list(data["loaded"]["b"].values()))
         if same:
             raise GateError(same)
-        print(f"x bench: {data['mode']}, {len(todo)} cells x {protocol['pairs']} pairs; runs in {logs / 'runs.jsonl'}")
+        print(f"x bench: {data['mode']}, {len(todo)} cells, {sum(bench.cell_pairs(protocol, c) for c in todo)} pairs "
+              f"({protocol['pairs']} per cell, pairs_by_threads {protocol.get('pairs_by_threads', {})}); "
+              f"runs in {logs / 'runs.jsonl'}")
         data["mkl_isa"] = bench.mkl_isa_lines(arm_a, cfg)
         data["kernel_dispatch"] = {arm["tag"]: bench.dispatch_lines(arm, cfg) for arm in ([arm_a] if aa else [arm_a, arm_b])}
         problems = []
@@ -487,7 +490,7 @@ def bench_cmd(args) -> int:
             data["not_measured"]["dispatch"] += [f"({tag}) {m}" for m in notes]
         for m in data["not_measured"]["dispatch"]:
             print(f"note: not measured: {reason}: {m}")
-        bench.run_pairs(arm_a, arm_b, cfg, todo, logs / "runs.jsonl", protocol["pairs"], rec)
+        bench.run_pairs(arm_a, arm_b, cfg, todo, logs / "runs.jsonl", protocol, rec)
     except GateError as e:
         data.update(error=str(e), cells_started=len(rec), host_after=host_conditions(),
                     wall_s=round(time.monotonic() - start, 1))
