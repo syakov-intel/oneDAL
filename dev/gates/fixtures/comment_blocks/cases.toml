@@ -1,0 +1,39 @@
+# Fixtures of `x check comment_blocks`, run by `x check --fixtures` (format: dev/gates/README.md).
+# Files with three comment lines in a row are one-line strings, so this file passes the rule too.
+
+[common]
+changes = ["M a.toml"]
+[common.files]
+"base/a.toml" = "# one\n# two\n# three\nx = 1\n"
+
+# A long block the change does not touch passes.
+[case.pass]
+[case.pass.files]
+"tree/a.toml" = "# one\n# two\n# three\nx = 2\n"
+
+# Two lines, a license header, a pragma and `#` lines in a Python string do not count; Markdown is not read.
+[case.pass_not_counted]
+changes = ["A b.py", "A c.md"]
+[case.pass_not_counted.files]
+"tree/b.py" = "#===\n# Copyright contributors to the oneDAL project\n#\n# Licensed under the Apache License, Version 2.0 (the \"License\");\n# limitations under the License.\n#===\n# one\n# two\nx = 1  # noqa: E501\n# noqa: E402\ns = '''\n# one\n# two\n# three\n'''\n"
+"tree/c.md" = "# one\n# two\n# three\n"
+
+# Editing one line of an old long block fails the whole block.
+[case.fail_edited]
+expect = ["a.toml:1-3: 3 comment lines; keep it to 2 that say the reason"]
+[case.fail_edited.files]
+"tree/a.toml" = "# one\n# two, edited\n# three\nx = 1\n"
+
+# A new long block fails; the old one stays as it was.
+[case.fail_added]
+expect = ["a.toml:5-7: 3 comment lines"]
+[case.fail_added.files]
+"tree/a.toml" = "# one\n# two\n# three\nx = 1\n# four\n# five\n# six\ny = 2\n"
+
+# A file new since the base counts as all changed.
+[case.fail_new_file]
+changes = ["A b.py", "A dev/c.toml"]
+expect = ["dev/c.toml:1-3: 3 comment lines", "b.py:1-3: 3 comment lines"]
+[case.fail_new_file.files]
+"tree/b.py" = "# one\n# two\n# three\nx = 1\n"
+"tree/dev/c.toml" = "# one\n# two\n# three\n"

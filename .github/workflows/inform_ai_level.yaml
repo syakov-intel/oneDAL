@@ -81,9 +81,8 @@ jobs:
             exit 0
           fi
 
-          # Each rule is checked on its own: in a combined ignore file git stops at
-          # the first excluded parent directory, so later CODEOWNERS overrides
-          # (e.g. dev/bazel/ under dev/) would never match.
+          # Each rule is checked on its own: in a combined ignore file git stops at the first
+          # excluded parent directory, so later CODEOWNERS overrides (dev/bazel/ under dev/) never match.
           codeowners=.github/CODEOWNERS
           rule=$(mktemp)
           declare -A owner_of

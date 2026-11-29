@@ -72,12 +72,40 @@ applied = "full"
 files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", mode = "100755" }]
 '''
 
-# A faithful import whose content and mode were changed by a later commit.
+# A faithful import (blob and mode) that a later commit changed, with the deviation recorded.
 [case.pass_history_mode]
 [case.pass_history_mode.files]
 'history.txt' = '''
-100644 fb6a2c23676000a4d4251d1ca2d154bca2c18791 demo.txt
+100755 fb6a2c23676000a4d4251d1ca2d154bca2c18791 demo.txt
 100755 1549b67ca5936e6893c89221d508697e7e97d42b demo.txt
+'''
+'modes.txt' = '''
+tree 100755 demo.txt
+'''
+'tree/demo.txt' = '''
+demo, edited
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", mode = "100755", now = "fb6a2c23676", deviation = "edited" }]
+'''
+
+# The same change without a recorded deviation.
+[case.fail_undeclared_change]
+expect = ['PR 1: demo.txt is fb6a2c23676 mode 100755, not the PR post-image 1549b67ca59 with mode 100755; record now and deviation']
+[case.fail_undeclared_change.files]
+'history.txt' = '''
+100755 fb6a2c23676000a4d4251d1ca2d154bca2c18791 demo.txt
+100755 1549b67ca5936e6893c89221d508697e7e97d42b demo.txt
+'''
+'modes.txt' = '''
+tree 100755 demo.txt
 '''
 'tree/demo.txt' = '''
 demo, edited
@@ -91,6 +119,69 @@ number = 1
 state = "open"
 applied = "full"
 files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", mode = "100755" }]
+'''
+
+# A deviation names the blob the file holds; a later edit makes it stale.
+[case.fail_deviation_stale]
+expect = ['PR 1: demo.txt is fb6a2c23676 mode 100644, not its recorded deviation 0123456789a with mode 100644']
+[case.fail_deviation_stale.files]
+'history.txt' = '''
+100644 1549b67ca5936e6893c89221d508697e7e97d42b demo.txt
+'''
+'tree/demo.txt' = '''
+demo, edited
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", now = "0123456789a", deviation = "edited" }]
+'''
+
+# A file that is the post-image again drops its deviation.
+[case.fail_deviation_unneeded]
+expect = ['PR 1: demo.txt is the PR post-image again; drop its now and deviation']
+[case.fail_deviation_unneeded.files]
+'tree/demo.txt' = '''
+demo
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", now = "fb6a2c23676", deviation = "edited" }]
+'''
+
+# A deviation needs both its blob and a reason.
+[case.fail_deviation_incomplete]
+expect = [
+    'PR 1: demo.txt: a deviation records now (a blob id of 7 to 40 hex digits) and deviation (its reason) together',
+    'PR 1: other.txt: a deviation records now (a blob id of 7 to 40 hex digits) and deviation (its reason) together',
+]
+[case.fail_deviation_incomplete.files]
+'tree/demo.txt' = '''
+demo, edited
+'''
+'tree/other.txt' = '''
+demo, edited
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "full"
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", now = "fb6a2c23676" }, { path = "other.txt", pre = "00000000000", post = "1549b67ca59", now = "fb6a2c23676", deviation = " " }]
 '''
 
 # The post-image bytes and mode were never seen together.
@@ -115,7 +206,7 @@ sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
 number = 1
 state = "open"
 applied = "full"
-files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", mode = "100755" }]
+files = [{ path = "demo.txt", pre = "00000000000", post = "1549b67ca59", mode = "100755", now = "fb6a2c23676", deviation = "edited" }]
 '''
 
 [case.fail_post_blob]

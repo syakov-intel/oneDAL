@@ -13,9 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-# Checked by `x check pin`: merge_sha must be an ancestor of the pin; applied files must
-# match the PR pre-image at the pin and its post-image blob (abbreviated ids from `gh pr diff`),
-# and its mode when `mode` is given (default 100644).
+# Checked by `x check pin` (rules: dev/gates/checks/pin.py); blob ids are abbreviated as `gh pr diff` gives them.
+# A file changed since its import records the blob it holds as `now` and the reason as `deviation`.
 
 [pin]
 sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
@@ -77,8 +76,8 @@ title = "[Maintenance] Add color rule scheme to AI assistance for repository"
 head_sha = "08b1b50d4d9ef424a777903ca2152cb3d6761380"
 applied = "full"
 files = [
-    { path = ".github/CODEOWNERS", pre = "3e87bbf1975", post = "69495fcc947" },
-    { path = ".github/workflows/inform_ai_level.yaml", pre = "00000000000", post = "d49ab35bdb0" },
+    { path = ".github/CODEOWNERS", pre = "3e87bbf1975", post = "69495fcc947", now = "10ca244c451", deviation = "the Rust backend rules added from E6 on; each change and its reason: dev/gates/red-zone-changes.toml" },
+    { path = ".github/workflows/inform_ai_level.yaml", pre = "00000000000", post = "d49ab35bdb0", now = "7f9d82d5ed8", deviation = "comment only: a three-line shell comment rewrapped to two lines for .ci/scripts/check_comment_blocks.py" },
 ]
 
 [[pr]]

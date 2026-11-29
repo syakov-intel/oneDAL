@@ -13,7 +13,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Pin (E1): merged PRs are ancestors of the pin; applied open PRs are patch-equivalent."""
+"""Pin (E1): merged PRs are ancestors of the pin; applied PR files hold the post-image or record a deviation.
+
+An applied file has the PR pre-image at the pin and had the post-image blob with its mode (`mode`, default
+100644) in the work tree or a commit after the pin. The work tree must still hold that post-image, or the
+file records its deviation: `now`, the blob it holds instead (same mode), and `deviation`, the reason.
+"""
 
 import re
 
@@ -29,6 +34,11 @@ def _now(ctx, path):
     if not ctx.exists(path):
         return None
     return ctx.mode(path), git("hash-object", "--no-filters", "--", str(ctx.path(path)), cwd=ctx.repo).strip()
+
+
+def _holds(now, mode, blob):
+    """The work-tree (mode, blob) now is mode and the blob with this (abbreviated) id."""
+    return now is not None and now[0] == mode and now[1].startswith(blob)
 
 
 def _history(ctx, path, pin):
@@ -79,9 +89,15 @@ def run(ctx):
             errors.append(f"{where}: an applied PR lists its files with pre and post blobs")
         for f in pr.get("files", []):
             path, pre, post = f.get("path", ""), f.get("pre", ""), f.get("post", "")
+            dev, why = f.get("now"), f.get("deviation")
             if not path or not BLOB.match(pre) or not BLOB.match(post) or post.strip("0") == "":
                 errors.append(f"{where}: {path or '(no path)'}: pre and post must be blob ids of 7 to 40 hex digits "
                               "(pre all zeros for a new file; post not)")
+                continue
+            if (dev, why) != (None, None) and not (isinstance(dev, str) and BLOB.match(dev) and dev.strip("0")
+                                                   and isinstance(why, str) and why.strip()):
+                errors.append(f"{where}: {path}: a deviation records now (a blob id of 7 to 40 hex digits) "
+                              "and deviation (its reason) together")
                 continue
             base_blob = git("rev-parse", "--verify", "-q", f"{pin}:{path}", cwd=ctx.repo, check=False).strip()
             if (pre.strip("0") == "" and base_blob) or (pre.strip("0") and not base_blob.startswith(pre)):
@@ -89,7 +105,15 @@ def run(ctx):
             # The post-image is a blob and a mode together, in the work tree or a commit after the pin.
             want, now = f.get("mode", "100644"), _now(ctx, path)
             seen = ([now] if now else []) + _history(ctx, path, pin)
+            got = f"{now[1][:11]} mode {now[0]}" if now else "absent"
             if not any(mode == want and blob.startswith(post) for mode, blob in seen):
-                got = f"{now[1][:11]} mode {now[0]}" if now else "absent"
                 errors.append(f"{where}: {path} never had the PR post-image blob {post} with mode {want} (now {got})")
+                continue
+            if dev is None and not _holds(now, want, post):
+                errors.append(f"{where}: {path} is {got}, not the PR post-image {post} with mode {want}; "
+                              "record now and deviation")
+            elif dev is not None and _holds(now, want, post):
+                errors.append(f"{where}: {path} is the PR post-image again; drop its now and deviation")
+            elif dev is not None and not _holds(now, want, dev):
+                errors.append(f"{where}: {path} is {got}, not its recorded deviation {dev} with mode {want}")
     return errors
