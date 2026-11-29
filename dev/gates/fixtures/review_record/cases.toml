@@ -2385,3 +2385,359 @@ mode = "bring-up"
 trailer_vendor = "anthropic"
 diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..4444444444444444444444444444444444444444" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..4444444444444444444444444444444444444444" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "4444444444444444444444444444444444444444..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
 '''
+
+# A rebuttal round that insists with the same output is not passed on by the round it was shown.
+[case.fail_rebuttal_verbatim]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-1.json; another record of the diff does not settle it)"]
+[case.fail_rebuttal_verbatim.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T11:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T15:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+'''
+
+# A dismissal goes to the rebuttal round that insisted, not to the round it was shown, whose link it would break.
+[case.pass_dismiss_rebuttal_round]
+[case.pass_dismiss_rebuttal_round.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T11:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+dismiss = "B1: out of scope for this change."
+dismissed = "record-1.json"
+'''
+
+# Six rebuttal rounds of one diff: each link follows scope.prior, so the check stays linear.
+[case.pass_rebuttal_rounds_many]
+[case.pass_rebuttal_rounds_many.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T11:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "3333333333333333333333333333333333333333",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "2222222222222222222222222222222222222222",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-1.json"
+  }
+}
+'''
+'records/record-3.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "4444444444444444444444444444444444444444",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "3333333333333333333333333333333333333333",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-2.json"
+  }
+}
+'''
+'records/record-4.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "5555555555555555555555555555555555555555",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T14:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "4444444444444444444444444444444444444444",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-3.json"
+  }
+}
+'''
+'records/record-5.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "6666666666666666666666666666666666666666",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T15:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "5555555555555555555555555555555555555555",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-4.json"
+  }
+}
+'''
+'records/record-6.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "7777777777777777777777777777777777777777",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T16:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "6666666666666666666666666666666666666666",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-5.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+'''
+
+# A dismissal that is not a string settles nothing, next to an AGREE too.
+[case.fail_dismissal_array]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-0.json; another record of the diff does not settle it)"]
+[case.fail_dismissal_array.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": [
+    "B1: rebutted."
+  ]
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+'''

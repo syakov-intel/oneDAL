@@ -13,7 +13,8 @@ batch `compute` (T4a) and online `partial_compute` plus `finalize_compute` (T4b)
 steered by five hyperparameters ([inventory](../../rust-migration/inventory/covariance.md), sections 1 and 3).
 Options: `bias`, `assume_centered`, result options `cov_matrix`, `cor_matrix`, `means`.
 Input: a dense table, or a `csr_table`, which interop today expands into dense row blocks for the
-same kernel (P14, P15). Out of scope: the DAAL CSR method, GPU, SPMD (callers are mapped at T5).
+same kernel (P14, P15). Out of scope: the DAAL CSR method, GPU, SPMD (callers are mapped at T5;
+T4b also tests host SPMD batch on `csr_table` input, which reuses `partial_compute`).
 
 Notation: data X has n rows and p columns, row x_i. Partial result (oneDAL `partial_n_rows`,
 `partial_sum`, `partial_crossproduct`; DAAL `nObservations`, `sum`, `crossProduct`): n, the sums
@@ -40,7 +41,7 @@ infinity) keep today's DAAL behavior, recorded at T4a.
 ## Properties
 
 ### P1. Definition
-Statement: cov_matrix = P / (n - 1), or P / n with `bias`; means = s / n. With `assume_centered` (or a flagged DAAL table, Notation), P = sum_i x_i x_i^T and means are zero.
+Statement: cov_matrix = P / (n - 1), or P / n with `bias`; means = s / n. With `assume_centered`, P = sum_i x_i x_i^T and means are zero.
 Assumptions: finite inputs, n >= 2; double two-pass reference of the test fixture; DAAL-backed kernel at the pin; tolerance from `te::get_tolerance` in the fixture.
 Evidence: [batch.cpp](../../../cpp/oneapi/dal/algo/covariance/test/batch.cpp), [fixture.hpp](../../../cpp/oneapi/dal/algo/covariance/test/fixture.hpp)
 Run: `bazel test --config=host //cpp/oneapi/dal/algo/covariance:tests`
@@ -133,4 +134,10 @@ Tier: fast
 Statement: partial_compute on `csr_table` blocks, then finalize_compute, gives the P3 result of the same data as dense tables.
 Assumptions: as P3; float and double; legacy and new kernel (both modes); no test exists at the pin.
 Evidence: pending T4b: both-mode online test with `csr_table` input
+Tier: fast
+
+### P16. Normalized DAAL input
+Statement: through the DAAL API with `assumeCentered` false, an input table flagged `standardScoreNormalized` gives the `assume_centered` result (Notation), batch and online.
+Assumptions: as P1; float and double; legacy and new kernel (both modes); no test exists at the pin.
+Evidence: pending T4a: both-mode DAAL batch test with a flagged input (online: T4b interchange test)
 Tier: fast

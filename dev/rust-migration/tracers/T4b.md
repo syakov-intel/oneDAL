@@ -25,7 +25,8 @@ Question: do partial results work end to end? Adds one risk: state that crosses 
 
 - `x verify covariance --slow` exits 0; the spec has no pending property and can be Accepted.
 - Both-mode online tests pass, including the interchange test both ways, both modes, float and
-  double, and the online and host SPMD `csr_table` tests; `dev/gates/results/T4b.json`.
+  double, and from a DAAL input flagged `standardScoreNormalized` with `assumeCentered` false (spec
+  P16), and the online and host SPMD `csr_table` tests; `dev/gates/results/T4b.json`.
 
 ## Kill or branch
 

@@ -42,7 +42,7 @@ _VENDOR_WORDS = {"anthropic": re.compile(r"claude|anthropic", re.I), "openai": r
 _TRAILER = re.compile(r"^co-authored-by:\s*(.+)$", re.I | re.M)
 _RECORD_STRINGS = ("base_sha", "diff_sha256", "author_vendor", "reviewer_vendor", "verdict", "output")
 _VERDICT = re.compile(r"^VERDICT: (AGREE|CHANGES REQUIRED)\s*$")
-_SCOPE_KEYS = ("since", "diff_sha256", "prior_diff_sha256", "prior_output_sha256")
+_SCOPE_KEYS = ("since", "diff_sha256", "prior_diff_sha256", "prior_output_sha256", "prior")
 # Appended to the prompt of a verification round, whose change is the fix-only diff since..head.
 VERIFY_NOTE = """
 Verification round: the change above holds only the fixes made after the review round (full, or
@@ -170,73 +170,88 @@ def basis(rec: dict) -> tuple[str, str | None]:
     return output_sha256(rec["_output"]), rec.get("dismissal")
 
 
-def followed(recs: list[dict], diff_sha: str) -> set[tuple[str, str | None]]:
-    """The output and dismissal of a round of diff diff_sha that a verification round with a verdict among
-    recs, of the same diff, was shown: an empty fix diff whose commit messages rebut the findings."""
-    return {(r["scope"].get("prior_output_sha256"), r["scope"].get("prior_dismissal")) for r in recs
-            if is_verification(r) and has_verdict(r) and r["scope"].get("prior_diff_sha256") == diff_sha}
+def _round_of(r: dict, base: str, diff_sha: str, author: str | None, reviewer: str | None, mode: str) -> bool:
+    """A full or verification record of base and diff_sha by these vendors with a verdict; in enforced
+    mode, one from the base config."""
+    return ((is_full(r) or is_verification(r)) and r.get("base_sha") == base and r.get("diff_sha256") == diff_sha
+            and r.get("author_vendor") == author and r.get("reviewer_vendor") == reviewer and has_verdict(r)
+            and (mode != "enforced" or r.get("config_from") == "base"))
 
 
-def round_before(records: list[dict], base: str, prior_sha: str, final_sha: str, author: str | None,
-                 reviewer: str | None, shown: tuple[str, str | None] | None = None, mode: str = "bring-up",
-                 diff_of=None, since: str = "HEAD", seen: tuple[str, ...] = ()) -> tuple[dict | None, str | None]:
-    """(the round, None): the review of base and diff prior_sha by these vendors, with head since, that a
-    verification round of the fixes since..final_sha follows: a full review, or a verification round whose
-    own chain stands; with shown, the one whose output and dismissal it was given; in enforced mode, from
-    the base config; without shown, the one with findings no later round was shown, else the latest.
-    (None, why) when none stands, another review of that diff has findings no round was shown, or a
-    verification of that round covers another diff outside this chain (seen)."""
-    cands = [r for r in records if (is_full(r) or is_verification(r)) and r["_file"] not in seen
-             and r.get("base_sha") == base and r.get("diff_sha256") == prior_sha
-             and r.get("author_vendor") == author and r.get("reviewer_vendor") == reviewer and has_verdict(r)
-             and (mode != "enforced" or r.get("config_from") == "base")]
-    why = {r["_file"]: _scope_problem(r, records, diff_of, mode, since, seen) for r in cands}
-    match = [r for r in cands if shown is None or basis(r) == shown]
-    anchors = [r for r in match if not why[r["_file"]]]
-    if not anchors:
-        if match:
-            return None, f"{match[-1]['_file']}, the round it follows, does not stand: {why[match[-1]['_file']]}"
-        quals = ([" with the findings and dismissal the round was given"] if shown else []) + (
-            [" from the base config (enforced mode)"] if mode == "enforced" else [])
-        return None, f"no review by {reviewer} of diff {prior_sha[:12]} on base {base[:12]} is recorded{','.join(quals)}"
-    passed_on = followed([r for r in cands if not why[r["_file"]]], prior_sha)
-    anchor = max(anchors, key=lambda r: (open_findings(r) and basis(r) not in passed_on, str(r.get("created_utc", ""))))
-    hidden = [r for r in cands if not why[r["_file"]] and open_findings(r)
-              and basis(r) not in passed_on | {basis(anchor)}]
+def chain(rec: dict, records: list[dict], diff_of=None, mode: str = "bring-up", head: str = "HEAD",
+          seen: tuple[str, ...] = ()) -> tuple[list[dict], str | None]:
+    """(the rounds rec follows, back to a full review; None) when rec, with this head, stands: a full
+    review, or a verification round whose diffs are unchanged and whose round before (scope.prior) is
+    recorded with the output and dismissal it was shown and stands in turn; otherwise ([], why).
+    diff_of(a, b), when given, recomputes the diff sha256 of commits a..b ("HEAD": the enforced head)."""
+    if is_full(rec):
+        return [], None
+    scope = rec["scope"]
+    if not all(isinstance(scope.get(k), str) for k in _SCOPE_KEYS):
+        return [], f"its scope needs {', '.join(_SCOPE_KEYS)}"
+    if diff_of is not None and diff_of(rec["base_sha"], scope["since"]) != scope["prior_diff_sha256"]:
+        return [], f"git diff {rec['base_sha'][:12]} {scope['since'][:12]} is not the diff of the round it follows"
+    if diff_of is not None and diff_of(scope["since"], head) != scope["diff_sha256"]:
+        return [], f"git diff {scope['since'][:12]} {head if head == 'HEAD' else head[:12]} is not the fix diff it reviewed"
+    if scope.get("prior_dismissal") is not None and not isinstance(scope.get("prior_dismissal"), str):
+        return [], "its scope.prior_dismissal is not a string or null"
+    base, prior_sha, seen = rec["base_sha"], scope["prior_diff_sha256"], seen + (rec["_file"],)
+    author, reviewer = rec.get("author_vendor"), rec.get("reviewer_vendor")
+    prior = next((r for r in records if r["_file"] == scope["prior"] and r["_file"] not in seen), None)
+    if prior is None or not _round_of(prior, base, prior_sha, author, reviewer, mode) or basis(prior) != (
+            scope["prior_output_sha256"], scope.get("prior_dismissal")):
+        quals = " with the findings and dismissal the round was given" + (
+            ", from the base config (enforced mode)" if mode == "enforced" else "")
+        return [], f"no review by {reviewer} of diff {prior_sha[:12]} on base {base[:12]} is recorded{quals}"
+    links, why = chain(prior, records, diff_of, mode, scope["since"], seen)
+    if why:
+        return [], f"{prior['_file']}, the round it follows, does not stand: {why}"
+    links = [prior] + links
+    why = _link_problem(records, base, prior_sha, rec["diff_sha256"], author, reviewer, mode, links, seen)
+    return ([], why) if why else (links, None)
+
+
+def _link_problem(records: list[dict], base: str, prior_sha: str, final_sha: str, author: str | None,
+                  reviewer: str | None, mode: str, links: list[dict], seen: tuple[str, ...]) -> str | None:
+    """Why a verification round of the fixes after links[0], a round of diff prior_sha, cannot stand for
+    final_sha: another review of that diff has open findings no round of this chain was shown, or a
+    round of that diff was verified for another diff outside this chain."""
+    mine = {r["_file"] for r in links} | set(seen)
+    hidden = [r for r in records if r["_file"] not in mine and _round_of(r, base, prior_sha, author, reviewer, mode)
+              and open_findings(r)]
     if hidden:
-        return None, (f"{hidden[0]['_file']} also reviewed diff {prior_sha[:12]}, and its findings were not "
-                      "shown to the round")
+        return f"{hidden[0]['_file']} also reviewed diff {prior_sha[:12]}, and its findings were not shown to the round"
     # A verification of the same diff (a rebuttal) stays at that diff; its findings count as hidden above.
     other = sorted({str(r.get("diff_sha256")) for r in records if is_verification(r) and r["_file"] not in seen
                     and r.get("base_sha") == base and r.get("author_vendor") == author
                     and r.get("reviewer_vendor") == reviewer and r["scope"].get("prior_diff_sha256") == prior_sha
                     and r.get("diff_sha256") not in (final_sha, prior_sha)})
     if other:
-        return None, (f"the review of diff {prior_sha[:12]} was already verified for diff {other[0][:12]}; "
-                      "verify the fixes after that round instead, or run a full round")
-    return anchor, None
+        return (f"the review of diff {prior_sha[:12]} was already verified for diff {other[0][:12]}; "
+                "verify the fixes after that round instead, or run a full round")
+    return None
 
 
-def _scope_problem(rec: dict, records: list[dict], diff_of=None, mode: str = "bring-up", head: str = "HEAD",
-                   seen: tuple[str, ...] = ()) -> str | None:
-    """None for a full-diff record, or a verification record with this head whose chain of rounds back to
-    a full review stands; otherwise why not. diff_of(a, b), when given, recomputes the diff sha256 of
-    commits a..b ("HEAD": the enforced head)."""
-    if is_full(rec):
-        return None
-    scope = rec["scope"]
-    if not all(isinstance(scope.get(k), str) for k in _SCOPE_KEYS):
-        return f"its scope needs {', '.join(_SCOPE_KEYS)}"
-    if diff_of is not None and diff_of(rec["base_sha"], scope["since"]) != scope["prior_diff_sha256"]:
-        return f"git diff {rec['base_sha'][:12]} {scope['since'][:12]} is not the diff of the round it follows"
-    if diff_of is not None and diff_of(scope["since"], head) != scope["diff_sha256"]:
-        return f"git diff {scope['since'][:12]} {head if head == 'HEAD' else head[:12]} is not the fix diff it reviewed"
-    if scope.get("prior_dismissal") is not None and not isinstance(scope.get("prior_dismissal"), str):
-        return "its scope.prior_dismissal is not a string or null"
-    shown = (scope["prior_output_sha256"], scope.get("prior_dismissal"))
-    return round_before(records, rec["base_sha"], scope["prior_diff_sha256"], rec["diff_sha256"],
-                        rec.get("author_vendor"), rec.get("reviewer_vendor"), shown, mode, diff_of, scope["since"],
-                        seen + (rec["_file"],))[1]
+def passed_on(chains: dict[str, tuple[list[dict], str | None]]) -> set[str]:
+    """Records whose output a standing round was shown: their findings are that round's to settle."""
+    return {r["_file"] for links, why in chains.values() if not why for r in links}
+
+
+def round_to_follow(records: list[dict], base: str, prior_sha: str, final_sha: str, author: str | None,
+                    reviewer: str | None, diff_of=None, since: str = "HEAD") -> tuple[dict | None, str | None]:
+    """The round of diff prior_sha with head since that a new verification round of the fixes up to
+    final_sha follows: of those that stand, one with findings no other round was shown, else the latest."""
+    cands = [r for r in records if _round_of(r, base, prior_sha, author, reviewer, "bring-up")]
+    chains = {r["_file"]: chain(r, records, diff_of, "bring-up", since) for r in cands}
+    standing = [r for r in cands if not chains[r["_file"]][1]]
+    if not standing:
+        why = chains[cands[-1]["_file"]][1] if cands else None
+        return None, (f"{cands[-1]['_file']} does not stand: {why}" if cands
+                      else f"no review by {reviewer} of diff {prior_sha[:12]} on base {base[:12]} is recorded")
+    shown = passed_on(chains)
+    anchor = max(standing, key=lambda r: (open_findings(r) and r["_file"] not in shown, str(r.get("created_utc", ""))))
+    links = [anchor] + chains[anchor["_file"]][0]
+    return anchor, _link_problem(records, base, prior_sha, final_sha, author, reviewer, "bring-up", links, ())
 
 
 def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, mode: str = "bring-up",
@@ -263,10 +278,11 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     if not other:
         return [f"same-vendor: author is {author}; no record from {OTHER[author]} for this diff"]
     # A verification round counts only at the end of an unbroken chain of rounds back to a full review.
-    why = {r["_file"]: _scope_problem(r, records, diff_of, mode) for r in other}
+    chains = {r["_file"]: chain(r, records, diff_of, mode) for r in other}
+    why = {f: c[1] for f, c in chains.items()}
     if all(why.values()):
         return [f"unanchored: {other[-1]['_file']} is a verification round, but {why[other[-1]['_file']]}"]
-    other = [r for r in other if not why[r["_file"]]]
+    every, other = other, [r for r in other if not why[r["_file"]]]
     # A record counts only with its reviewer output, whose last line gives the recorded verdict.
     consistent = [r for r in other if r.get("_output") is not None and parse_verdict(r["_output"]) == r.get("verdict")]
     settled = [r for r in consistent if r.get("verdict") == "AGREE"
@@ -282,11 +298,11 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
         note = f" ({', '.join(odd)}: the dismissal is not a string)" if odd else ""
         verdict = other[-1].get("verdict")
         return [f"unsettled: {OTHER[author]} verdict is {verdict!r} and no dismissal reason is recorded{note}"]
-    # One record of the diff never hides another's findings, unless a round of this diff was shown them
-    # (a rebuttal); enforced mode trusts only the base config.
-    trusted = [r for r in consistent if mode != "enforced" or r.get("config_from") == "base"]
-    passed_on = followed(trusted, diff_sha)
-    left = [r for r in trusted if open_findings(r) and basis(r) not in passed_on]
+    # No record of the diff, standing or not, hides another's findings unless a standing round of this
+    # diff was shown them (a rebuttal); enforced mode trusts only the base config.
+    shown = passed_on(chains)
+    left = [r for r in every if _round_of(r, base, diff_sha, author, OTHER[author], mode) and open_findings(r)
+            and r["_file"] not in shown]
     if left:
         return [f"unsettled: {OTHER[author]} verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded "
                 f"({left[-1]['_file']}; another record of the diff does not settle it)"]
@@ -355,8 +371,8 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
             raise GateError(f"--fixes-since needs a commit after the base and before the head, not {since[:12]}")
         prior = diff_sha256(base, since, repo)
         records = load_records(store(repo))
-        anchor, problem = round_before(records, base, prior, final, author, reviewer,
-                                       diff_of=diff_checker(head, repo), since=since)
+        anchor, problem = round_to_follow(records, base, prior, final, author, reviewer,
+                                          diff_of=diff_checker(head, repo), since=since)
         if problem:
             raise GateError(f"no verification round: {problem}")
         shown = since
@@ -431,9 +447,10 @@ def save_record(directory: Path, stem: str, output: str, record: dict) -> Path:
 
 def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | None, reason: str,
                      mode: str = "bring-up", diff_of=None) -> Path:
-    """Write a dismissal onto the last CHANGES REQUIRED record it settles on its own, one without a
-    dismissal first, whatever the other records of the diff say (records of other diffs only anchor a
-    verification round); refuse when enforce() would honor it on none."""
+    """Write a dismissal onto the last CHANGES REQUIRED record it settles on its own (with only the
+    rounds it follows), one without a dismissal first, whatever the other records of the diff say; never
+    onto a record a later round was shown, whose link that would break. Refuse when enforce() would
+    honor it on none."""
     if not written_reason(reason):
         raise GateError("dismissal not written: the reason is empty")
     records = load_records(directory)
@@ -448,7 +465,12 @@ def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | No
         raise GateError(f"dismissal not written: {targets[-1]['_file']} records verdict {targets[-1].get('verdict')!r}; "
                         "only a CHANGES REQUIRED verdict can be dismissed")
     others = [r for r in records if r.get("diff_sha256") != diff_sha]
-    problems = {r["_file"]: enforce([dict(r, dismissal=reason)] + others, base, diff_sha, author, mode, diff_of)
+    chains = {r["_file"]: chain(r, records, diff_of, mode) for r in targets}
+    shown = passed_on(chains)
+    problems = {r["_file"]: ["a later round of this diff was shown it; that round's record takes the dismissal"]
+                if r["_file"] in shown else
+                enforce([dict(r, dismissal=reason)] + [x for x in chains[r["_file"]][0] if x not in others] + others,
+                        base, diff_sha, author, mode, diff_of)
                 for r in eligible}
     target = next((r for r in reversed(eligible) if not problems[r["_file"]]), None)
     if target is None:

@@ -42,8 +42,10 @@ def run(ctx):
             # `x review --dismiss <reason>` on these records, then enforcement on what it wrote.
             before = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}
             try:
-                review.attach_dismissal(ctx.case / "records", meta["base_sha"], meta["diff_sha256"], author,
-                                        meta["dismiss"], mode, diff_of)
+                path = review.attach_dismissal(ctx.case / "records", meta["base_sha"], meta["diff_sha256"], author,
+                                               meta["dismiss"], mode, diff_of)
+                if meta.get("dismissed", path.name) != path.name:
+                    return [f"the dismissal went to {path.name}, not {meta['dismissed']}"]
             except GateError as e:
                 # A refusal that still wrote a record must not show the message the fail case expects.
                 after = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}

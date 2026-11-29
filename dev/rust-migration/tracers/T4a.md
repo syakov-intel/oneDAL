@@ -10,7 +10,8 @@ and VSL shims (T3); `assume_centered` skips the centering. So this is not plumbi
   `cpp/oneapi/dal/algo/covariance/backend/cpu/` without `interop::call_daal_kernel`
   ([ADR 0004](../../../docs/adr/0004-onedal-interfaces-first.md)).
 - The DAAL covariance class forwards to the same kernel; no new `daal/` include. A DAAL input table
-  flagged `standardScoreNormalized` takes the `assume_centered` path, as today (spec Notation).
+  flagged `standardScoreNormalized` takes the `assume_centered` path, as today (spec Notation, P16);
+  a both-mode DAAL test sets the flag with `assumeCentered` false.
 - The five hyperparameters keep their effect
   (`cpp/daal/src/algorithms/covariance/covariance_impl.i:706-772`): `cpu_max_cols_batched`,
   `cpu_small_rows_threshold` and `cpu_small_rows_max_cols_batched` select the branch;
@@ -31,7 +32,7 @@ and VSL shims (T3); `assume_centered` skips the centering. So this is not plumbi
 ## Gate
 
 - `x verify covariance --due T4a` exits 0: no property due by T4a is pending or failing.
-- `x test` passes in both modes, with the `csr_table` test; `x bench` per cell within
+- `x test` passes in both modes, with the `csr_table` and flagged DAAL input tests; `x bench` per cell within
   `[stages.S2]`; peak memory equal, with the workspace the backend allocates (plan.md B2).
 - `dev/gates/results/T4a.json`.
 

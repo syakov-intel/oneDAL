@@ -196,7 +196,8 @@ def main(argv: list[str]) -> int:
     modes.add_argument("--dry-run", action="store_true", help="print the reviewer command and prompt")
     modes.add_argument("--enforce", action="store_true", help="reject a missing, stale, same-vendor, unanchored or unsettled record")
     modes.add_argument("--dismiss", metavar="REASON",
-                       help="record a written dismissal of the remaining findings; refused unless --enforce then accepts")
+                       help="write a dismissal (a rebuttal) onto the record of the remaining findings; refused unless it "
+                       "settles that record (dev/gates/README.md)")
     p.add_argument("--trust-tree-config", action="store_true",
                    help="use the work-tree review.toml when the base has none (bootstrap; config_from = tree)")
     p.add_argument("--fixes-since", metavar="COMMIT",
