@@ -11,7 +11,7 @@ A check is `checks/<name>.py`, found by name:
 - `run(ctx)` returns one message per violation; an empty list means the rule holds.
 - `ctx` (`Ctx` in `xlib/core.py`) is the repository or a fixture case. Read files and changes
   through it (`files`, `text`, `toml`, `changes`, `base_text`); git-reading checks use `ctx.repo`.
-- `TREE_CHECK = False` keeps it out of `x check`; `review_record` runs in `x review --enforce`.
+- `TREE_CHECK = False` keeps it out of `x check`; `RUNS_IN` names where it runs (`x check --list`).
 
 ## Fixtures
 
@@ -40,8 +40,8 @@ Files under `git/` are committed to a throwaway repository (`ctx.repo`, used by 
 `tree` is the index, `work` the work tree, default `tree`), and `config core.fileMode false` turns
 mode tracking off. `history.txt` lines `<git mode> <blob> <path>` are a path's entries in commits
 after the pin (`pin`). `ledger-history/<n>/` is the tree of a commit after the base that changed the
-red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`, `commits/`) are
-read by their check.
+red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`, `commits/`,
+`host.toml`, `patch.toml`) are read by their check.
 
 ## Review
 

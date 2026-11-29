@@ -1,0 +1,175 @@
+# Fixtures of `x check t0_preflight`, run by `x check --fixtures` (format: dev/gates/README.md).
+# host.toml is a host as the probe records it; patch.toml changes it per case (checks/t0_preflight.py).
+
+[common.files]
+'host.toml' = '''
+os = "Linux"
+arch = "x86_64"
+cpu_model = "Intel(R) Xeon(R) Platinum 8480+"
+cpu_flags = ["avx", "avx2", "fma", "sse2", "sse4_2"]
+cores = 112
+ram_bytes = 540000000000
+disk_free_bytes = 400000000000
+python = "3.12.3"
+python_path = "/usr/bin/python3"
+repo = "/src/onedal"
+bazelversion = "9.3.3"
+lean_toolchain = "leanprover/lean4:v4.15.0"
+
+[env]
+MKLROOT = "/opt/intel/oneapi/mkl/2026.2"
+TBBROOT = "/opt/intel/oneapi/tbb/2023.2"
+DPL_ROOT = "/opt/intel/oneapi/dpl/2022.10"
+
+[files]
+"/opt/intel/oneapi/mkl/2026.2/include/mkl_version.h" = "#define __INTEL_MKL__ 2026\n#define __INTEL_MKL_MINOR__ 0\n#define __INTEL_MKL_UPDATE__ 2\n#define __INTEL_MKL_PATCH__ 2\n"
+"/opt/intel/oneapi/tbb/2023.2/include/oneapi/tbb/version.h" = "#define TBB_VERSION_MAJOR 2023\n#define TBB_VERSION_MINOR 2\n"
+"/opt/intel/oneapi/dpl/2022.10/include/oneapi/dpl/algorithm" = ""
+
+[tools.git]
+path = "/usr/bin/git"
+output = "git version 2.43.0\n"
+[tools.make]
+path = "/usr/bin/make"
+output = "GNU Make 4.3\nBuilt for x86_64-pc-linux-gnu\n"
+[tools.icx]
+path = "/opt/intel/oneapi/compiler/2026.2/bin/icx"
+output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\nTarget: x86_64-unknown-linux-gnu\n"
+[tools.icpx]
+path = "/opt/intel/oneapi/compiler/2026.2/bin/icpx"
+output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\nTarget: x86_64-unknown-linux-gnu\n"
+[tools.gcc]
+path = "/usr/bin/gcc"
+output = "gcc (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0\nCopyright (C) 2023 Free Software Foundation, Inc.\n"
+[tools.bazel]
+path = "/usr/local/bin/bazel"
+output = "bazel 9.3.3\n"
+[tools.unzip]
+path = "/usr/bin/unzip"
+output = "UnZip 6.00 of 20 April 2009, by Debian. Original by Info-ZIP.\n"
+[tools.unzstd]
+path = "/usr/bin/unzstd"
+output = "*** Zstandard CLI (64-bit) v1.5.5, by Yann Collet ***\n"
+[tools.cmake]
+path = "/usr/bin/cmake"
+output = "cmake version 3.28.3\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).\n"
+[tools.nm]
+path = "/usr/bin/nm"
+output = "GNU nm (GNU Binutils for Ubuntu) 2.42\n"
+[tools.readelf]
+path = "/usr/bin/readelf"
+output = "GNU readelf (GNU Binutils for Ubuntu) 2.42\n"
+[tools.abidiff]
+path = "/usr/bin/abidiff"
+output = "abidiff: 2.4.0\n"
+[tools.time]
+path = "/usr/bin/time"
+output = "time (GNU Time) UNKNOWN\n"
+'''
+
+# Every T0 requirement met; avx512f, OpenBLAS and the later-tracer tools are absent: exit 0.
+[case.pass]
+
+# bazelisk instead of bazel, clang 18 without gcc, the oneAPI layout and __deps/tbb without variables.
+[case.pass_bazelisk_clang_layout]
+[case.pass_bazelisk_clang_layout.files]
+'patch.toml' = '''
+drop = ["tools.bazel", "tools.gcc", "env.MKLROOT", "env.TBBROOT", "env.DPL_ROOT"]
+[tools.bazelisk]
+path = "/usr/local/bin/bazelisk"
+output = ""
+[tools.clang]
+path = "/usr/bin/clang"
+output = "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\n"
+[files]
+"/opt/intel/oneapi/mkl/latest/include/mkl_version.h" = "#define INTEL_MKL_VERSION 20260202\n"
+"/src/onedal/__deps/tbb/lnx/include/tbb/version.h" = ""
+"/opt/intel/oneapi/dpl/latest/include/oneapi/dpl/internal/version_impl.h" = "#define ONEDPL_VERSION_MAJOR 2022\n#define ONEDPL_VERSION_MINOR 10\n"
+'''
+
+# A later-tracer tool off its pin (lean 4.9 against lean-toolchain 4.15) is reported, not fatal.
+[case.pass_later_off_pin]
+[case.pass_later_off_pin.files]
+'patch.toml' = '''
+[tools.lean]
+path = "/home/ci/.elan/bin/lean"
+output = "Lean (version 4.9.0, x86_64-unknown-linux-gnu, commit 8f9843a4a5fe, Release)\n"
+[tools.java]
+path = "/usr/bin/java"
+output = "openjdk version \"21.0.5\" 2024-10-15\nOpenJDK Runtime Environment (build 21.0.5+11-Ubuntu-1ubuntu124.04)\n"
+'''
+
+# This Windows machine: no Linux, no oneAPI compilers, no Bazel, no binutils.
+[case.fail_windows_host]
+expect = [
+    "missing: Linux x86-64 host (Windows AMD64)",
+    "missing: icx (icx not on PATH)",
+    "missing: bazel == .bazelversion, or bazelisk (bazelisk not on PATH; bazel not on PATH)",
+    "missing: readelf (readelf not on PATH)",
+    "missing: TBB (not found (__deps/tbb/lnx, oneAPI layout; source setvars.sh))",
+]
+[case.fail_windows_host.files]
+'host.toml' = '''
+os = "Windows"
+arch = "AMD64"
+cpu_flags = ["avx", "avx2", "sse2", "sse4_2"]
+python = "3.15.1"
+repo = "C:/sources/oneDALRUST"
+bazelversion = "9.3.3"
+[tools.git]
+path = "C:/Program Files/Git/mingw64/bin/git.EXE"
+output = "git version 2.55.0.windows.1\n"
+'''
+
+# Compilers older than the oldest tested ones (dev/bazel/README.md:60).
+[case.fail_old_compilers]
+expect = ["missing: gcc >= 11 or clang >= 14 (gcc 10.5.0 < 11; clang 13.0.1 < 14)"]
+[case.fail_old_compilers.files]
+'patch.toml' = '''
+[tools.gcc]
+path = "/usr/bin/gcc"
+output = "gcc (GCC) 10.5.0\n"
+[tools.clang]
+path = "/usr/bin/clang"
+output = "Ubuntu clang version 13.0.1-2ubuntu2.2\n"
+'''
+
+# A Bazel other than .bazelversion, without bazelisk to run the pinned one.
+[case.fail_bazel_version]
+expect = ["missing: bazel == .bazelversion, or bazelisk (bazelisk not on PATH; bazel 7.4.1, want 9.3.3)"]
+[case.fail_bazel_version.files]
+'patch.toml' = '''
+[tools.bazel]
+path = "/usr/bin/bazel"
+output = "bazel 7.4.1\n"
+'''
+
+# BSD time has no -v; a Python older than 3.11; a CPU without AVX2.
+[case.fail_time_python_cpu]
+expect = [
+    "missing: GNU time (time not GNU time)",
+    "missing: python >= 3.11 (3.10.12 < 3.11)",
+    "missing: avx2 (not in cpu flags)",
+]
+[case.fail_time_python_cpu.files]
+'patch.toml' = '''
+python = "3.10.12"
+cpu_flags = ["sse2", "sse4_2"]
+[tools.time]
+path = "/usr/bin/time"
+output = "usage: time [-al] command\n"
+'''
+
+# MKLROOT names a directory without MKL, and the build takes it as set, so MKL in the oneAPI layout does
+# not count; no oneDPL anywhere.
+[case.fail_libraries]
+expect = [
+    "missing: MKL (not found (MKLROOT))",
+    "missing: oneDPL (not found (oneAPI layout; source setvars.sh))",
+]
+[case.fail_libraries.files]
+'patch.toml' = '''
+drop = ["env.DPL_ROOT", "files./opt/intel/oneapi/mkl/2026.2/include/mkl_version.h"]
+[files]
+"/opt/intel/oneapi/mkl/latest/include/mkl_version.h" = ""
+'''

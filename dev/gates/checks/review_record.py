@@ -28,6 +28,7 @@ from xlib.core import GateError, run as git_run, scratch_git_env
 
 # Records live outside the tree, so `x check` leaves this to `x review --enforce` on the trusted base.
 TREE_CHECK = False
+RUNS_IN = "x review --enforce, on the trusted base"
 
 
 def run(ctx):

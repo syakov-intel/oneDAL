@@ -24,11 +24,12 @@ import sys
 from . import review, spec, zone
 from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures
 
+PREFLIGHT = "; check a T0 host first: python dev/gates/tools/t0_preflight.py"
 NOT_YET = {
     "build": "Make and Bazel builds at the pin: tracer T0 (dev/rust-migration/tracers/T0.md); "
-    "the Rust staticlib: tracer T1 (dev/rust-migration/tracers/T1.md)",
-    "test": "Bazel CPU tests and the Make package smoke test: tracer T0 (dev/rust-migration/tracers/T0.md)",
-    "bench": "benchmark harness and its precision: tracer T0 (dev/rust-migration/tracers/T0.md)",
+    "the Rust staticlib: tracer T1 (dev/rust-migration/tracers/T1.md)" + PREFLIGHT,
+    "test": "Bazel CPU tests and the Make package smoke test: tracer T0 (dev/rust-migration/tracers/T0.md)" + PREFLIGHT,
+    "bench": "benchmark harness and its precision: tracer T0 (dev/rust-migration/tracers/T0.md)" + PREFLIGHT,
 }
 
 
@@ -36,7 +37,8 @@ def _check(args) -> int:
     checks = discover()
     if args.list:
         for c in checks:
-            print(f"{c.name:16} {'' if c.tree else '(x review --enforce) '}{c.doc}")
+            where = "" if c.tree else f"({c.runs_in or 'not in x check'}) "
+            print(f"{c.name:16} {where}{c.doc}")
         return 0
     unknown = set(args.names) - {c.name for c in checks}
     if unknown:
@@ -52,7 +54,7 @@ def _check(args) -> int:
         if args.names and c.name not in args.names:
             continue
         if not c.tree:
-            print(f"--   {c.name}: runs in `x review --enforce` (trusted base), not on the tree")
+            print(f"--   {c.name}: runs in {c.runs_in or 'its own command'}, not in x check")
             continue
         try:
             msgs = c.run(ctx)

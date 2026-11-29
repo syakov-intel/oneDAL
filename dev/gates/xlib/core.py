@@ -268,6 +268,7 @@ class Check:
     doc: str
     run: Callable[[Ctx], list[str]]
     tree: bool
+    runs_in: str = ""
 
 
 def discover() -> list[Check]:
@@ -279,7 +280,7 @@ def discover() -> list[Check]:
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         doc = (mod.__doc__ or "").strip().splitlines()[0] if mod.__doc__ else ""
-        checks.append(Check(path.stem, doc, mod.run, getattr(mod, "TREE_CHECK", True)))
+        checks.append(Check(path.stem, doc, mod.run, getattr(mod, "TREE_CHECK", True), getattr(mod, "RUNS_IN", "")))
     return checks
 
 
