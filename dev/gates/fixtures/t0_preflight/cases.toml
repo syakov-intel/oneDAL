@@ -293,7 +293,7 @@ drop = ["files./opt/intel/oneapi/tbb/2023.2/lib/libtbb.so", "files./opt/intel/on
 '''
 
 # A CC Bazel places as cl (cl in /opt/cluster) still builds with generic Linux flags
-# (dev/bazel/toolchains/cc_toolchain_lnx.bzl:58, dev/bazel/flags.bzl:162).
+# (dev/bazel/toolchains/cc_toolchain_lnx.bzl:58, dev/bazel/flags.bzl:162); its output says it is icx.
 [case.pass_cc_placed_as_cl]
 [case.pass_cc_placed_as_cl.files]
 'patch.toml' = '''
@@ -303,6 +303,32 @@ CC = "/opt/cluster/bin/icx"
 path = "/opt/cluster/bin/icx"
 status = 0
 output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\n"
+'''
+
+# Placed as cl too, but its output says gcc 10, older than the oldest tested gcc; output naming no
+# compiler is refused.
+[case.fail_cc_placed_as_cl_old_gcc]
+expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags) 10.5.0 < 11)"]
+[case.fail_cc_placed_as_cl_old_gcc.files]
+'patch.toml' = '''
+[env]
+CC = "/opt/cluster/bin/cc"
+[tools."$CC"]
+path = "/opt/cluster/bin/cc"
+status = 0
+output = "cc (GCC) 10.5.0\nCopyright (C) 2020 Free Software Foundation, Inc.\n"
+'''
+
+[case.fail_cc_unknown_output]
+expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags): its --version output names no icx, clang or gcc)"]
+[case.fail_cc_unknown_output.files]
+'patch.toml' = '''
+[env]
+CC = "/opt/cluster/bin/cc"
+[tools."$CC"]
+path = "/opt/cluster/bin/cc"
+status = 0
+output = "tcc version 0.9.27 (x86_64 Linux)\n"
 '''
 
 # What the probe collects: an empty CC is kept, other empty variables are not; a __deps root with only

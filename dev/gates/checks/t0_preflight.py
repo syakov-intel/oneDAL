@@ -39,12 +39,12 @@ def _recorded(case):
 
 
 def _collected(ctx) -> list[str]:
-    """probe.toml: what the probe keeps of `environ`, and which __deps roots of the case tree (`want_dirs`,
-    relative) have an entry, must be `want_env` and `want_dirs`."""
+    """probe.toml: what probe() records of `environ`, and which __deps roots of the case tree (relative)
+    it records as having an entry, must be `want_env` and `want_dirs`; no tool is looked up or run."""
     meta = tomllib.loads((ctx.case / "probe.toml").read_text(encoding="utf-8"))
-    env = preflight.environment(meta.get("environ", {}))
-    root = ctx.root.as_posix()
-    dirs = sorted(d[len(root) + 1:] for d in preflight.entry_dirs({"repo": root, "env": env}))
+    host = preflight.probe(environ=meta.get("environ", {}), repo=ctx.root, which=lambda exe: None)
+    env, root = host["env"], ctx.root.as_posix()
+    dirs = sorted(d[len(root) + 1:] for d in host["dirs"])
     return ([] if env == meta.get("want_env", {}) else [f"the probe keeps env {env}, not {meta.get('want_env', {})}"]) + (
         [] if dirs == sorted(meta.get("want_dirs", [])) else [f"the probe takes __deps roots {dirs}, not {meta.get('want_dirs', [])}"])
 

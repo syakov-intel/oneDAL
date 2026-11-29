@@ -40,8 +40,8 @@ ENV_KEYS = ("CC", "MKLROOT", "TBBROOT", "DPL_ROOT", "OPENBLASROOT", "ONEAPI_ROOT
 ISA = ("sse2", "sse4_2", "avx", "avx2", "fma", "avx512f", "avx512cd", "avx512bw", "avx512dq", "avx512vl")
 CI = ".github/workflows/ci.yml"
 T0 = "dev/rust-migration/tracers/T0.md"
-# Bazel's oldest tested compilers, by the family its CC name or PATH lookup gives (dev/bazel/README.md:60).
-COMPILERS = {"icx": "", "icpx": "", "cl": "", "gcc": ">=11", "clang": ">=14"}
+# Bazel's oldest tested compilers, by what the compiler's --version output names (dev/bazel/README.md:60).
+COMPILERS = {"icx": "", "gcc": ">=11", "clang": ">=14"}
 
 # (item, need, alternatives, source): an alternative is (executable, version arguments, constraint),
 # the constraint ">=X", "==X" ({bazel} and {lean} are the pinned versions), "GNU" (output names GNU) or "".
@@ -206,7 +206,8 @@ def _tool_row(host: dict, item: str, need: str, alternatives: list, source: str)
 def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
     """The C++ compiler Bazel takes on Linux: CC when set, placed by the first of gcc, clang, cl, icx, icpx
     in it (cl: generic flags), else the first of icx, gcc and clang on PATH, else (x86-64) the gcc it
-    downloads; it must run, and a gcc or clang be at least the oldest tested."""
+    downloads. It must run, and its version output (not its name) tells whether it is icx, clang or gcc,
+    and so the oldest tested version it must meet."""
     item, source = "Bazel C++ compiler", "dev/bazel/README.md:60,140-150; dev/bazel/toolchains/common.bzl:62-82"
     tools, env = host.get("tools", {}), host.get("env", {})
     if "CC" in env:
@@ -223,9 +224,23 @@ def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
             return Row("T0", item, linux_x86, "-", "none on PATH; " + (
                 "Bazel downloads its pinned gcc" if linux_x86 else "only a Linux x86-64 host downloads gcc"), source)
         label, tool = family, tools[family]
-    ok, version, why = judge(tool, COMPILERS[family])
-    found = f"{label} ({tool.get('path', '')})" if ok else f"{label} {why}"
-    return Row("T0", item, ok, (version or "?") if ok else "-", found, source, family if ok else "")
+    actual = compiler_of(tool.get("output", ""))
+    if tool.get("status") == 0 and actual is None:
+        return Row("T0", item, False, "-", f"{label}: its --version output names no icx, clang or gcc", source)
+    ok, version, why = judge(tool, COMPILERS.get(actual, ""))
+    found = f"{label}, {actual} ({tool.get('path', '')})" if ok else f"{label} {why}"
+    return Row("T0", item, ok, (version or "?") if ok else "-", found, source, actual if ok else "")
+
+
+def compiler_of(output: str) -> str | None:
+    """icx, clang or gcc, as a compiler's --version output names it; None if it names none."""
+    if "Intel(R) oneAPI DPC++/C++ Compiler" in output:
+        return "icx"
+    if "clang version" in output:
+        return "clang"
+    if "Free Software Foundation" in output or re.search(r"\(GCC\)|\bgcc\b", output):
+        return "gcc"
+    return None
 
 
 def _library_row(host: dict, lib: tuple) -> Row:
@@ -376,25 +391,26 @@ def entry_dirs(host: dict) -> list[str]:
     return [d for d in deps if Path(d).is_dir() and any(not p.name.startswith(".") for p in Path(d).iterdir())]
 
 
-def probe() -> dict:
-    """Raw facts of this host, in the form a fixture's host.toml records."""
+def probe(environ=None, repo: Path = REPO, which=shutil.which) -> dict:
+    """Raw facts of this host, in the form a fixture's host.toml records; a fixture passes its own
+    environment, tree and PATH lookup."""
     model, flags = _cpu()
     host = {
         "os": platform.system(), "arch": platform.machine(), "cpu_model": model, "cpu_flags": flags,
-        "cores": os.cpu_count(), "ram_bytes": _ram(), "disk_free_bytes": shutil.disk_usage(REPO).free,
-        "python": platform.python_version(), "python_path": sys.executable, "repo": REPO.as_posix(),
-        "bazelversion": _read(str(REPO / ".bazelversion")).strip(),
-        "lean_toolchain": _read(str(REPO / "dev/formal/lean/lean-toolchain")).strip(),
-        "env": environment(os.environ),
+        "cores": os.cpu_count(), "ram_bytes": _ram(), "disk_free_bytes": shutil.disk_usage(repo).free,
+        "python": platform.python_version(), "python_path": sys.executable, "repo": repo.as_posix(),
+        "bazelversion": _read(str(repo / ".bazelversion")).strip(),
+        "lean_toolchain": _read(str(repo / "dev/formal/lean/lean-toolchain")).strip(),
+        "env": environment(os.environ if environ is None else environ),
     }
     host["dirs"] = entry_dirs(host)
     # Only version headers are read; other files (libraries, a jar, a header without suffix) just exist.
     host["files"] = {f: _read(f) if f.endswith(".h") else "" for f in candidate_files(host) if Path(f).is_file()}
     exes = {exe: args for _, _, alternatives, _ in TOOLS for exe, args, _ in alternatives}
     exes.update({c: ["--version"] for c in ("gcc", "clang")})
-    host["tools"] = {exe: _tool(path, args) for exe, args in exes.items() if (path := shutil.which(exe))}
+    host["tools"] = {exe: _tool(path, args) for exe, args in exes.items() if (path := which(exe))}
     cc = host["env"].get("CC")
-    if cc and (path := shutil.which(cc)):
+    if cc and (path := which(cc)):
         host["tools"]["$CC"] = _tool(path, ["--version"])
     return host
 
