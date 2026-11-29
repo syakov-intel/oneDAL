@@ -37,6 +37,11 @@ iters = 20000
 [[calibrate]]
 t_iter = 0.0
 iters = 20000
+# warmup_s = 1e308 over a short call overflows; the cap applies.
+[[calibrate]]
+t_iter = 0.0001268
+measure_s = 1e308
+iters = 20000
 [[cell_pairs]]
 protocol = { pairs = 20, pairs_by_threads = { "96" = 60, "8" = 10 } }
 threads = 96

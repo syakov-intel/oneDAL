@@ -68,7 +68,7 @@ def run(ctx):
     for c in inputs.get("run", []):
         out += stats.run_problems(c["name"], c["run"], c["threads"], c["files"])
     for c in inputs.get("calibrate", []):
-        got = stats.calibrate_iters(c["t_iter"], p["measure_s"], p["min_iters"], p["max_iters"])
+        got = stats.calibrate_iters(c["t_iter"], c.get("measure_s", p["measure_s"]), p["min_iters"], p["max_iters"])
         if got != c["iters"]:
             out.append(f"calibrate {c['t_iter']} s: {got} timed calls, recorded {c['iters']}")
     if "config" in inputs:

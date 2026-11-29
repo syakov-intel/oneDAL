@@ -52,9 +52,8 @@ def pct(x: float) -> float:
 
 def calibrate_iters(t_iter: float, measure_s: float, min_iters: int, max_iters: int) -> int:
     """Timed calls per run so that one run measures about measure_s, within [min_iters, max_iters]."""
-    if not t_iter > 0:
-        return max_iters
-    return max(min_iters, min(max_iters, math.ceil(measure_s / t_iter)))
+    want = measure_s / t_iter if t_iter > 0 else math.inf
+    return max(min_iters, min(max_iters, math.ceil(want))) if math.isfinite(want) else max_iters
 
 
 def aa_problems(name: str, d: list[float], confidence: float, precision_pct: float) -> list[str]:
