@@ -271,14 +271,16 @@ Raised by T0 (`dev/gates/results/T0.json`), each with options and a recommendati
 
 - D1, stage budgets and gate G thresholds, needed before T1 measures: `budgets.toml` holds them
   with `status = "proposed"` and ADR 0003 is Proposed. S1: size +0 % (three clean builds were
-  bit-identical), clean build time +15 % (Make 27.2 to 27.8 s, Bazel 31.9 to 33.3 s); S2 and S3:
+  bit-identical), clean build time +15 % (Make 26.7 to 27.7 s, Bazel 32.0 to 34.6 s); S2 and S3:
   size +1 %, build time +20 %, perf margin 2 % at 20 pairs and 95 %; S4: size +0.5 %; gate G:
   benefit 25 %, perf cost 2 %, size cost 0.1 %. Options: A, freeze all as proposed; B, freeze S1
   now and S2 to S4 with gate G after D2, since a 2 % margin holds only where the precision does;
   C, other values. Recommendation: B.
 - D2, host tuning for `x bench`, needed before T2 measures: the A/A run misses the +-1 % precision
-  in 79 of 140 cells (5 of 40 single-thread, 20 of 30 at 8 threads, 16 of 30 at 32, 38 of 40 at 96;
-  intervals up to -28 % to +31 %), so the harness cannot resolve a 2 % margin there. Scaled by
+  in 79 of 140 cells (5 of 40 single-thread, 20 of 30 at 8 threads, 15 of 30 at 32, 39 of 40 at 96;
+  intervals up to -14 % to +12 %; an earlier run, in the results at 15118a639, also reached 61), so
+  the harness cannot resolve a 2 % margin there, and no ISA request below AVX-512 reaches the
+  kernel (D3). Scaled by
   1/sqrt(pairs), the worst cells would need thousands of pairs. Kubernetes and container processes
   run on socket 1, the governor is powersave, turbo and SMT are on (host conditions in the results).
   Options: A, no tuning: those cells

@@ -25,7 +25,7 @@ history, is [plan.md](plan.md); this charter is what an agent works from.
 - Every gate is one `x` invocation with exit code 0 or 1 and one results JSON,
   `dev/gates/results/<tracer or slice>.json`, with SHA and toolchain.
 - A new rule is a check with pass and fail fixtures (`x check --fixtures`), not prose.
-- Budgets and tolerances: `dev/gates/budgets.toml`, frozen at T0 before measuring.
+- Budgets and tolerances: `dev/gates/budgets.toml`, proposed at T0 and frozen by the owner before T1 measures.
 - Decisions: at most one ADR per tracer or slice ([docs/adr/README.md](../../docs/adr/README.md)).
 - Review: `x review` by the other vendor before a human; `x review --enforce` checks the record.
   Rounds have no cap and end only with AGREE and an accepted record at the final HEAD; `--base` and

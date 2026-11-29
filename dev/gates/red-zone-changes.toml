@@ -27,14 +27,14 @@ path = "dev/gates/budgets.toml"
 old = "(absent)"
 new = "b7dd9bf2df16a033eaba8d990f583e4dab86d2e2cca41921aa8705d865bd9ecf"
 since = "ab2b181dab18bd1ff279b746faa509320e22295649ad8ab2722b8308bea1b2be"
-reason = "T0 proposes the stage budgets and gate G thresholds from its baseline (dev/gates/results/T0.json), all with status \"proposed\", none frozen: S1 size_growth_pct 0 (three clean builds of the pin were bit-identical) and build_time_growth_pct 15 (the baseline's three clean builds took Make 27.2 to 27.8 s and Bazel 31.9 to 33.3 s; 15 % is several times that spread, as the host is not tuned, plan.md B6 D2); S2 and S3 size 1.0 and build time 20 (room for the new kernel), perf margin 2 at 20 pairs and 0.95 (twice the predeclared +-1 % precision of x bench); S4 size 0.5; gate_g min_benefit_pct 25, max_perf_cost_pct 2, max_size_cost_pct 0.1 (ADR 0003). accuracy_rel_tol stays unset (T4a, per dtype). Nothing is loosened: every value was unset or n/a."
+reason = "T0 proposes the stage budgets and gate G thresholds from its baseline (dev/gates/results/T0.json), all with status \"proposed\", none frozen: S1 size_growth_pct 0 (the clean builds of the pin were bit-identical) and build_time_growth_pct 15 (the baseline's three clean builds took Make 26.7 to 27.7 s and Bazel 32.0 to 34.6 s; 15 % is several times that spread, as the host is not tuned, plan.md B6 D2); S2 and S3 size 1.0 and build time 20 (room for the new kernel), perf margin 2 at 20 pairs and 0.95 (twice the predeclared +-1 % precision of x bench); S4 size 0.5; gate_g min_benefit_pct 25, max_perf_cost_pct 2, max_size_cost_pct 0.1 (ADR 0003). accuracy_rel_tol stays unset (T4a, per dtype). Nothing is loosened: every value was unset or n/a."
 
 [[change]]
 path = "dev/gates/baselines/T0.json"
 old = "(absent)"
-new = "ed9caf50bfd41dce6d6204d136b8f2f859d138790145a6e77d2cc035b1cdff9f"
-since = "5bdbb055888360c1f1fc1a6154569b4ec80c01df78af68d2168d195d491c9efd"
-reason = "Re-recorded by `x build --repeat 3 --record-baseline` at f7583f333: each static archive now records the count and sha256 of its defined global symbols (review round 1, B10); the three builds were again bit-identical, so the export lists and abidw corpora are unchanged and only the manifest's sha, times and host conditions moved."
+new = "709f823aceb37e32282895d8cadc2059ceb1b45fc147189093b9b44ea3d5c499"
+since = "ed9caf50bfd41dce6d6204d136b8f2f859d138790145a6e77d2cc035b1cdff9f"
+reason = "Re-recorded by `x build --repeat 3 --record-baseline` at 1c9d24d09, with the commit's results entries: the three builds were again bit-identical, so the export lists and abidw corpora are unchanged and only the manifest's sha, build times and host conditions moved."
 
 [[change]]
 path = "dev/gates/baselines/T0/abi/libonedal.so.4.0.abi"

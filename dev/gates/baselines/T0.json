@@ -1,14 +1,14 @@
 {
  "build_wall_s": {
   "bazel": [
-   30.89,
    32.53,
-   33.9
+   34.57,
+   32.03
   ],
   "make": [
-   27.03,
-   27.92,
-   27.99
+   26.66,
+   27.07,
+   27.69
   ]
  },
  "commands": {
@@ -23,13 +23,13 @@
    "powersave"
   ],
   "kernel": "6.8.0-151-generic",
-  "loadavg": "5.12 2.76 9.60 1/6657 1140349",
+  "loadavg": "1.48 10.61 23.92 2/6657 1375109",
   "no_turbo": "0",
   "services_last_cpu": {
    "calico-node": [
-    65,
-    140,
-    209,
+    17,
+    122,
+    261,
     261,
     339,
     360
@@ -39,10 +39,11 @@
    ],
    "containerd-shim": [
     38,
-    80,
     125,
     173,
+    179,
     229,
+    258,
     266,
     269,
     276,
@@ -54,7 +55,6 @@
     319,
     327,
     344,
-    358,
     375,
     382
    ],
@@ -65,22 +65,22 @@
     235
    ],
    "kube-controller": [
-    130,
-    224
+    147,
+    162
    ],
    "kube-proxy": [
-    134
+    225
    ],
    "kube-scheduler": [
-    315
+    136
    ],
    "kubelet": [
-    13
+    276
    ]
   },
   "smt_active": "1",
-  "uptime_s": 17440.31,
-  "utc": "2026-11-29T17:36:11Z"
+  "uptime_s": 18546.95,
+  "utc": "2026-11-29T17:54:37Z"
  },
  "host": {
   "arch": "x86_64",
@@ -93,8 +93,8 @@
   "bazel": "bazel-bin/release/daal/latest/lib/intel64",
   "make": "__release_lnx/daal/latest/lib/intel64"
  },
- "recorded_utc": "2026-11-29T17:39:45Z",
- "sha": "f7583f333ba49fa545191521c4542981bf383f62",
+ "recorded_utc": "2026-11-29T17:58:12Z",
+ "sha": "1c9d24d09a766a8e0985570d39cfeaf22a5fb804",
  "toolchain": {
   "MKL": "2026.2.0",
   "TBB": "2023.2.0",
