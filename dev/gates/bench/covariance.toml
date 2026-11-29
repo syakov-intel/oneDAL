@@ -1,0 +1,65 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+# Grid and protocol of `x bench` for dense batch covariance (plan B3), fixed before the T0 A/A run.
+# Rules: dev/gates/xlib/stats.py; runs and pinning: dev/gates/xlib/bench.py.
+
+[protocol]
+pairs = 20              # A/B pairs per cell, each pair two processes in random order
+confidence = 0.95       # least coverage of the median interval (20 pairs: d(6)..d(15), 95.9%)
+precision_pct = 1.0     # A/A: every cell's interval within +-1%, so a 2% difference is resolved
+warmup = 1              # untimed calls per run
+measure_s = 0.3         # timed calls per run: ceil(measure_s / calibrated call time)
+min_iters = 3
+max_iters = 20000
+seed = 20261129         # data of a cell: seed + crc32 of its name; pair order: this seed
+
+# rows, columns. Branch at the pin: non-batched if p >= 4096 or (n <= 10000 and p >= 1024).
+[shapes]
+small = [1000, 16]        # batched; 2 blocks per thread (k = 2 bound of the block heuristic)
+tall = [1000000, 32]      # batched; block from the L2 budget at every thread count
+medium = [200000, 256]    # batched; L2-bound block, syrk and centering both matter
+wide = [20000, 1024]      # batched; widest batched shape at affordable single-thread cost
+nonbatched = [5000, 1024] # non-batched: xmeansOnePass, vSub over a full copy, one syrk
+
+# MKL dispatches itself; MKL_ENABLE_INSTRUCTIONS limits it (SSE4_2 is its lowest).
+[isa]
+sse2 = "SSE4_2"
+avx2 = "AVX2"
+avx512 = "AVX512"
+
+# numactl arguments per thread count: physical cores of socket 1, SMT siblings (288-383) idle.
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+"8" = ["--physcpubind=96-103", "--membind=3"]
+"32" = ["--physcpubind=96-127", "--membind=3"]
+"96" = ["--physcpubind=96-191", "--interleave=3-5"]
+
+[[grid]]
+shapes = ["small", "tall", "medium", "wide", "nonbatched"]
+threads = [1, 8, 32, 96]
+dtypes = ["f32", "f64"]
+isas = ["sse2", "avx2", "avx512"]
+options = ["cov"]
+
+# Result options that change the kernel path: no centering (cov_ac), the correlation finalize (cor).
+[[grid]]
+shapes = ["small", "tall", "medium", "wide", "nonbatched"]
+threads = [1, 96]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov_ac", "cor"]

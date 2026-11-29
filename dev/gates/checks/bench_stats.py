@@ -1,0 +1,52 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+"""Bench rules (T0): x bench's per-cell decision on paired runs (plan B3); fixtures replay recorded pairs.
+
+A/A: the median interval of d = ln(t_B / t_A) at the confidence lies within +-precision_pct. A/B: the
+cell passes if the interval's high end is at most +margin, fails if its low end is above it, and is
+inconclusive otherwise, which is not a pass. Too few pairs for the confidence, a run on the wrong
+number of threads, or a margin that is not a number fail (xlib/stats.py). The grid in
+dev/gates/bench/covariance.toml names pinning and an MKL ISA for every cell (xlib/bench.py).
+"""
+
+import tomllib
+
+from xlib import bench, stats
+
+# Inputs are measured pairs, which only x bench has; a fixture case records them in inputs.toml.
+TREE_CHECK = False
+RUNS_IN = "x bench, on the T0 host"
+
+
+def run(ctx):
+    if not ctx.fixture:
+        return []
+    inputs = tomllib.loads((ctx.case / "inputs.toml").read_text(encoding="utf-8"))
+    p = inputs["protocol"]
+    out = []
+    for c in inputs.get("aa", []):
+        out += stats.aa_problems(c["name"], c["d"], p["confidence"], p["precision_pct"])
+    for c in inputs.get("ab", []):
+        out += stats.ab_problems(c["name"], c["d"], p["confidence"], c["margin_pct"])
+    for c in inputs.get("run", []):
+        out += stats.run_problems(c["name"], c["run"], c["threads"])
+    for c in inputs.get("calibrate", []):
+        got = stats.calibrate_iters(c["t_iter"], p["measure_s"], p["min_iters"], p["max_iters"])
+        if got != c["iters"]:
+            out.append(f"calibrate {c['t_iter']} s: {got} timed calls, recorded {c['iters']}")
+    if "config" in inputs:
+        out += bench.config_problems(inputs["config"])
+    return out

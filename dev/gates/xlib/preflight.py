@@ -22,8 +22,8 @@ reference backend; reported only) or "info". Every requirement names its source 
 lists the commands it serves. A tool counts only if its version command exits 0.
 
 Compilers are listed as found, with the first line of their --version output. The preflight does not
-judge which C++ compiler Bazel takes or whether it builds, so its exit 0 does not cover it: that is
-left to T0's Bazel steps (`x build`, `x test`; stubs until T0 implements them).
+judge which C++ compiler Bazel takes or whether it builds, so its exit 0 does not cover it: `x build`
+and `x test` build with Bazel and record the compiler from the .comment section of what it built.
 """
 
 from __future__ import annotations
@@ -263,7 +263,7 @@ def evaluate(host: dict) -> list[Row]:
                     "python"))
     rows += [_tool_row(host, *t) for t in TOOLS] + [_compiler_row(host, *c) for c in COMPILERS]
     rows.append(Row("info", "Bazel C++ compiler", None, "-",
-                    "not checked: Bazel selects it; left to x build and x test (stubs until T0)", BAZEL_CC))
+                    "not checked: Bazel selects it; x build and x test record it from what Bazel built", BAZEL_CC))
     rows += [_library_row(host, lib) for lib in LIBRARIES]
     jar = host.get("env", {}).get("TLA2TOOLS", "")
     rows.append(Row("later", "TLA2TOOLS (tla2tools.jar)", bool(jar) and jar in host.get("files", {}), "-",

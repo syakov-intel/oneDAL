@@ -1,0 +1,206 @@
+# Fixtures of `x check t0_verbs`, run by `x check --fixtures` (format: dev/gates/README.md).
+# inputs.toml records a host (as the preflight probe does), Bazel BEP files, test.sh logs and GNU time output.
+
+[common.files]
+'inputs.toml' = '''
+[bazel.covariance]
+exit_code = 0
+bep = "{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"buildFinished\": {}}, \"finished\": {\"exitCode\": {\"name\": \"SUCCESS\"}}}\n"
+[smoke."daal/cpp"]
+exit_code = 0
+log = "============== Configuration: ==============\nCompiler:  icx\nLink mode: static\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n============== Configuration: ==============\nCompiler:  icx\nLink mode: dynamic\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n"
+[gnu_time.make]
+text = "\tCommand being timed: \"make -f makefile daal\"\n\tUser time (seconds): 1843.33\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:34.42\n\tMaximum resident set size (kbytes): 1007352\n\tExit status: 0\n"
+exit_code = 0
+wall_s = 3754.42
+max_rss_kib = 1007352
+[gnu_time.failed]
+text = "Command exited with non-zero status 2\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:34.42\n\tMaximum resident set size (kbytes): 12288\n\tExit status: 2\n"
+exit_code = 2
+wall_s = 34.42
+max_rss_kib = 12288
+'''
+
+[case.pass]
+
+[case.fail_refused_windows]
+expect = ["refused: missing: Linux x86-64 host (Windows AMD64)", "refused: missing: bazel == .bazelversion (bazel not on PATH)", "refused: missing: GNU time (time not on PATH)"]
+[case.fail_refused_windows.files]
+'inputs.toml' = '''
+[host]
+os = "Windows"
+arch = "AMD64"
+python = "3.15.1"
+bazelversion = "9.3.3"
+
+[bazel.covariance]
+exit_code = 0
+bep = "{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"buildFinished\": {}}, \"finished\": {\"exitCode\": {\"name\": \"SUCCESS\"}}}\n"
+[smoke."daal/cpp"]
+exit_code = 0
+log = "============== Configuration: ==============\nCompiler:  icx\nLink mode: static\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n============== Configuration: ==============\nCompiler:  icx\nLink mode: dynamic\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n"
+[gnu_time.make]
+text = "\tCommand being timed: \"make -f makefile daal\"\n\tUser time (seconds): 1843.33\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:34.42\n\tMaximum resident set size (kbytes): 1007352\n\tExit status: 0\n"
+exit_code = 0
+wall_s = 3754.42
+max_rss_kib = 1007352
+[gnu_time.failed]
+text = "Command exited with non-zero status 2\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:34.42\n\tMaximum resident set size (kbytes): 12288\n\tExit status: 2\n"
+exit_code = 2
+wall_s = 34.42
+max_rss_kib = 12288
+'''
+
+[case.fail_test_failed]
+expect = ["bazel test covariance: exit 3", "bazel test covariance: //cpp/oneapi/dal/algo/covariance:test_batch_host FAILED"]
+[case.fail_test_failed.files]
+'inputs.toml' = '''
+[bazel.covariance]
+exit_code = 3
+bep = "{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"FAILED\"}}\n{\"id\": {\"buildFinished\": {}}, \"finished\": {\"exitCode\": {\"name\": \"SUCCESS\"}}}\n"
+[smoke."daal/cpp"]
+exit_code = 0
+log = "============== Configuration: ==============\nCompiler:  icx\nLink mode: static\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n============== Configuration: ==============\nCompiler:  icx\nLink mode: dynamic\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n"
+[gnu_time.make]
+text = "\tCommand being timed: \"make -f makefile daal\"\n\tUser time (seconds): 1843.33\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:34.42\n\tMaximum resident set size (kbytes): 1007352\n\tExit status: 0\n"
+exit_code = 0
+wall_s = 3754.42
+max_rss_kib = 1007352
+[gnu_time.failed]
+text = "Command exited with non-zero status 2\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:34.42\n\tMaximum resident set size (kbytes): 12288\n\tExit status: 2\n"
+exit_code = 2
+wall_s = 34.42
+max_rss_kib = 12288
+'''
+
+[case.fail_no_tests]
+expect = ["bazel test pca: exit 4", "bazel test pca: no test ran"]
+[case.fail_no_tests.files]
+'inputs.toml' = '''
+[bazel.pca]
+exit_code = 4
+bep = ""
+[smoke."daal/cpp"]
+exit_code = 0
+log = "============== Configuration: ==============\nCompiler:  icx\nLink mode: static\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n============== Configuration: ==============\nCompiler:  icx\nLink mode: dynamic\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n"
+[gnu_time.make]
+text = "\tCommand being timed: \"make -f makefile daal\"\n\tUser time (seconds): 1843.33\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:34.42\n\tMaximum resident set size (kbytes): 1007352\n\tExit status: 0\n"
+exit_code = 0
+wall_s = 3754.42
+max_rss_kib = 1007352
+[gnu_time.failed]
+text = "Command exited with non-zero status 2\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:34.42\n\tMaximum resident set size (kbytes): 12288\n\tExit status: 2\n"
+exit_code = 2
+wall_s = 34.42
+max_rss_kib = 12288
+'''
+
+[case.fail_test_no_status]
+expect = ["bazel test pca: //cpp/oneapi/dal/algo/pca:test_batch_host NO_STATUS"]
+[case.fail_test_no_status.files]
+'inputs.toml' = '''
+[bazel.pca]
+exit_code = 0
+bep = "{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/pca:test_batch_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/pca:test_batch_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/pca:test_batch_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"NO_STATUS\"}}\n{\"id\": {\"buildFinished\": {}}, \"finished\": {\"exitCode\": {\"name\": \"SUCCESS\"}}}\n"
+[smoke."daal/cpp"]
+exit_code = 0
+log = "============== Configuration: ==============\nCompiler:  icx\nLink mode: static\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n============== Configuration: ==============\nCompiler:  icx\nLink mode: dynamic\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n"
+[gnu_time.make]
+text = "\tCommand being timed: \"make -f makefile daal\"\n\tUser time (seconds): 1843.33\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:34.42\n\tMaximum resident set size (kbytes): 1007352\n\tExit status: 0\n"
+exit_code = 0
+wall_s = 3754.42
+max_rss_kib = 1007352
+[gnu_time.failed]
+text = "Command exited with non-zero status 2\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:34.42\n\tMaximum resident set size (kbytes): 12288\n\tExit status: 2\n"
+exit_code = 2
+wall_s = 34.42
+max_rss_kib = 12288
+'''
+
+[case.fail_smoke_example_failed]
+expect = ["smoke daal/cpp: exit 1", "smoke daal/cpp static: cov_dense_batch FAILED"]
+[case.fail_smoke_example_failed.files]
+'inputs.toml' = '''
+[bazel.covariance]
+exit_code = 0
+bep = "{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"buildFinished\": {}}, \"finished\": {\"exitCode\": {\"name\": \"SUCCESS\"}}}\n"
+[smoke."daal/cpp"]
+exit_code = 1
+log = "============== Configuration: ==============\nCompiler:  icx\nLink mode: static\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\ta\n08:01:14 FAILED\t\tcov_dense_batch with errno 1\n============== Configuration: ==============\nCompiler:  icx\nLink mode: dynamic\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\ta\n"
+[gnu_time.make]
+text = "\tCommand being timed: \"make -f makefile daal\"\n\tUser time (seconds): 1843.33\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:34.42\n\tMaximum resident set size (kbytes): 1007352\n\tExit status: 0\n"
+exit_code = 0
+wall_s = 3754.42
+max_rss_kib = 1007352
+[gnu_time.failed]
+text = "Command exited with non-zero status 2\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:34.42\n\tMaximum resident set size (kbytes): 12288\n\tExit status: 2\n"
+exit_code = 2
+wall_s = 34.42
+max_rss_kib = 12288
+'''
+
+[case.fail_smoke_no_dynamic]
+expect = ["smoke oneapi/cpp: no dynamic link mode ran"]
+[case.fail_smoke_no_dynamic.files]
+'inputs.toml' = '''
+[bazel.covariance]
+exit_code = 0
+bep = "{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"buildFinished\": {}}, \"finished\": {\"exitCode\": {\"name\": \"SUCCESS\"}}}\n"
+[smoke."oneapi/cpp"]
+exit_code = 0
+log = "============== Configuration: ==============\nCompiler:  icx\nLink mode: static\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\ta\n"
+[gnu_time.make]
+text = "\tCommand being timed: \"make -f makefile daal\"\n\tUser time (seconds): 1843.33\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:34.42\n\tMaximum resident set size (kbytes): 1007352\n\tExit status: 0\n"
+exit_code = 0
+wall_s = 3754.42
+max_rss_kib = 1007352
+[gnu_time.failed]
+text = "Command exited with non-zero status 2\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:34.42\n\tMaximum resident set size (kbytes): 12288\n\tExit status: 2\n"
+exit_code = 2
+wall_s = 34.42
+max_rss_kib = 12288
+'''
+
+[case.fail_smoke_build_failed]
+expect = ["smoke oneapi/cpp dynamic: no example passed", "smoke oneapi/cpp dynamic: 1 CMake step(s) failed"]
+[case.fail_smoke_build_failed.files]
+'inputs.toml' = '''
+[bazel.covariance]
+exit_code = 0
+bep = "{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"buildFinished\": {}}, \"finished\": {\"exitCode\": {\"name\": \"SUCCESS\"}}}\n"
+[smoke."oneapi/cpp"]
+exit_code = 1
+log = "============== Configuration: ==============\nCompiler:  icx\nLink mode: static\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\ta\n============== Configuration: ==============\nCompiler:  icx\nLink mode: dynamic\nCC: icx\nCXX: icpx\n============================================\n08:01:15 BUILD FAILED\t\t\n"
+[gnu_time.make]
+text = "\tCommand being timed: \"make -f makefile daal\"\n\tUser time (seconds): 1843.33\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:34.42\n\tMaximum resident set size (kbytes): 1007352\n\tExit status: 0\n"
+exit_code = 0
+wall_s = 3754.42
+max_rss_kib = 1007352
+[gnu_time.failed]
+text = "Command exited with non-zero status 2\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:34.42\n\tMaximum resident set size (kbytes): 12288\n\tExit status: 2\n"
+exit_code = 2
+wall_s = 34.42
+max_rss_kib = 12288
+'''
+
+[case.fail_smoke_exit_only]
+expect = ["smoke daal/cpp: exit 2"]
+[case.fail_smoke_exit_only.files]
+'inputs.toml' = '''
+[bazel.covariance]
+exit_code = 0
+bep = "{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"buildFinished\": {}}, \"finished\": {\"exitCode\": {\"name\": \"SUCCESS\"}}}\n"
+[smoke."daal/cpp"]
+exit_code = 2
+log = "============== Configuration: ==============\nCompiler:  icx\nLink mode: static\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n============== Configuration: ==============\nCompiler:  icx\nLink mode: dynamic\nCC: icx\nCXX: icpx\n============================================\n08:01:13 PASSED\t\tcov_dense_batch\n08:01:13 PASSED\t\tpca_cor_dense_batch\n"
+[gnu_time.make]
+text = "\tCommand being timed: \"make -f makefile daal\"\n\tUser time (seconds): 1843.33\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02:34.42\n\tMaximum resident set size (kbytes): 1007352\n\tExit status: 0\n"
+exit_code = 0
+wall_s = 3754.42
+max_rss_kib = 1007352
+[gnu_time.failed]
+text = "Command exited with non-zero status 2\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:34.42\n\tMaximum resident set size (kbytes): 12288\n\tExit status: 2\n"
+exit_code = 2
+wall_s = 34.42
+max_rss_kib = 12288
+'''

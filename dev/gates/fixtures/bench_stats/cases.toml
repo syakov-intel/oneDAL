@@ -1,0 +1,691 @@
+# Fixtures of `x check bench_stats`, run by `x check --fixtures` (format: dev/gates/README.md).
+# d lists ln(t_B / t_A) per pair, as x bench computes them; 20 pairs give the interval d(6)..d(15).
+
+[common.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.pass]
+
+[case.fail_aa_imprecise]
+expect = ["medium.f32.sse2.t96.cov: A/A interval", "exceeds +-1.0%"]
+[case.fail_aa_imprecise.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "medium.f32.sse2.t96.cov"
+d = [0.028575, -0.027205, 0.021508, -0.012623, -0.021345, -0.022932, -0.011491, 0.018968, -0.019156, 0.004896, 0.008335, -0.007656, 0.002865, -0.026233, -0.026424, -0.017642, 0.010824, -0.004344, -0.011151, 0.005134]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_aa_few_pairs]
+expect = ["small.f64.avx2.t1.cov: 5 pairs give no interval at confidence 0.95"]
+[case.fail_aa_few_pairs.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "small.f64.avx2.t1.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_aa_shifted]
+expect = ["wide.f64.avx512.t1.cov: A/A interval [+1."]
+[case.fail_aa_shifted.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "wide.f64.avx512.t1.cov"
+d = [0.013561, 0.013357, 0.013124, 0.015962, 0.013406, 0.013879, 0.014452, 0.016374, 0.013211, 0.014685, 0.015086, 0.016422, 0.016166, 0.016345, 0.014002, 0.01455, 0.014324, 0.016425, 0.01672, 0.013492]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_ab_regression]
+expect = ["tall.f64.avx2.t8.cov: fail [+4.", "against a margin of +2%"]
+[case.fail_ab_regression.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "tall.f64.avx2.t8.cov"
+d = [0.048603, 0.047989, 0.049968, 0.049586, 0.047767, 0.049088, 0.048891, 0.050291, 0.049708, 0.047942, 0.050711, 0.047262, 0.048463, 0.049819, 0.047398, 0.048746, 0.046947, 0.049463, 0.049848, 0.049082]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_ab_inconclusive]
+expect = ["wide.f32.avx512.t96.cov: inconclusive"]
+[case.fail_ab_inconclusive.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "wide.f32.avx512.t96.cov"
+d = [0.031067, 0.014215, 0.025661, 0.022634, 0.022199, 0.018489, 0.030002, 0.033143, 0.019026, 0.024727, 0.006623, 0.025847, 0.024216, 0.034596, 0.02946, 0.01334, 0.016376, 0.024862, 0.00548, 0.018653]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_ab_too_few_pairs]
+expect = ["small.f32.avx512.t1.cov: inconclusive against a margin of +2%"]
+[case.fail_ab_too_few_pairs.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "small.f32.avx512.t1.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_ab_margin_unset]
+expect = ["tall.f64.avx512.t32.cov: perf margin is 'unset', not a number"]
+[case.fail_ab_margin_unset.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = "unset"
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_threads]
+expect = ["tall.f64.avx512.t96.cov: ran with 48 threads on 96 CPUs, not 96"]
+[case.fail_threads.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = 2
+[[run]]
+name = "tall.f64.avx512.t96.cov"
+threads = 96
+run = { threads = 48, affinity = 96, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_no_times]
+expect = ["tall.f64.avx512.t1.cov: no timed calls"]
+[case.fail_no_times.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = 2
+[[run]]
+name = "tall.f64.avx512.t1.cov"
+threads = 1
+run = { threads = 1, affinity = 1, times_s = [] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_config_unpinned]
+expect = ["no pinning for 4 threads (small.f64.avx512.t4.cov)"]
+[case.fail_config_unpinned.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1, 4]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_config_isa]
+expect = ["no MKL_ENABLE_INSTRUCTIONS value for sse2"]
+[case.fail_config_isa.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512", "sse2"]
+options = ["cov"]
+'''
+
+[case.fail_config_shape]
+expect = ["unknown shape huge"]
+[case.fail_config_shape.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = 2
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+run = { threads = 8, affinity = 8, times_s = [0.1] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small", "huge"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''

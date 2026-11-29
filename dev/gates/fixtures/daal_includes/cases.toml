@@ -1,0 +1,47 @@
+# Fixtures of `x check daal_includes`, run by `x check --fixtures` (format: dev/gates/README.md).
+# git/ is the work tree the metric reads; tree/ holds budgets.toml, base/ the base's.
+
+[common.files]
+'tree/dev/gates/budgets.toml' = '''
+[legacy]
+daal_include_files = 2
+'''
+'base/dev/gates/budgets.toml' = '''
+[legacy]
+daal_include_files = 2
+'''
+'git/cpp/daal/include/services/daal_defines.h' = "#pragma once\n"
+'git/cpp/daal/include/daal_version.h' = "#pragma once\n"
+'git/cpp/oneapi/dal/common.hpp' = "#pragma once\n"
+'git/cpp/oneapi/dal/kernel.cpp' = "#include \"daal/include/services/daal_defines.h\"\n"
+'git/cpp/oneapi/dal/onedal_dll.rc' = "#include \"daal_version.h\"\n"
+'git/cpp/oneapi/dal/table.cpp' = "#include \"oneapi/dal/common.hpp\"\n"
+
+[case.pass]
+
+[case.pass_first_budget]
+[case.pass_first_budget.files]
+'base/dev/gates/budgets.toml' = false
+
+[case.fail_count_rose]
+expect = ["cpp/oneapi/dal: 3 files include DAAL headers, budget 2"]
+[case.fail_count_rose.files]
+'git/cpp/oneapi/dal/new_kernel.cpp' = "#include <services/env_detect.h>\n"
+
+[case.fail_not_lowered]
+expect = ["lower dev/gates/budgets.toml legacy.daal_include_files from 2 to 1"]
+[case.fail_not_lowered.files]
+'git/cpp/oneapi/dal/kernel.cpp' = "#include \"oneapi/dal/common.hpp\"\n"
+
+[case.fail_budget_raised]
+expect = ["legacy.daal_include_files rose from 1 to 2"]
+[case.fail_budget_raised.files]
+'base/dev/gates/budgets.toml' = '''
+[legacy]
+daal_include_files = 1
+'''
+
+[case.fail_no_budget]
+expect = ["legacy.daal_include_files must be a non-negative integer, not None"]
+[case.fail_no_budget.files]
+'tree/dev/gates/budgets.toml' = "mode = \"bring-up\"\n"

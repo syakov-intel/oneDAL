@@ -13,7 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Budgets (E3): mode is set, red paths are listed, stage budgets are numbers, "n/a" or "unset" until frozen."""
+"""Budgets (E3; status T0): mode is set, red paths are listed, stage budgets are numbers, "n/a" or "unset" until frozen.
+
+Each stage and gate G table has a status: "unset" (no number yet), "proposed" (numbers pending owner
+approval; gates use and report them as proposed) or "frozen" (frozen = true, no value unset).
+"""
 
 from xlib.core import BUDGETS
 
@@ -21,6 +25,7 @@ MODES = ("bring-up", "enforced")
 STAGES = ("S1", "S2", "S3", "S4")
 UNSET = "unset"
 NA = "n/a"
+STATUSES = ("unset", "proposed", "frozen")
 
 
 def run(ctx):
@@ -43,7 +48,18 @@ def run(ctx):
         frozen = st.get("frozen")
         if not isinstance(frozen, bool):
             errors.append(f"{BUDGETS}: {name}.frozen must be true or false")
-        values = {k: v for k, v in st.items() if k != "frozen"}
+        status = st.get("status")
+        values = {k: v for k, v in st.items() if k not in ("frozen", "status")}
+        numbers = sorted(k for k, v in values.items() if v not in (UNSET, NA))
+        if status not in STATUSES:
+            errors.append(f"{BUDGETS}: {name}.status must be one of {STATUSES}, not {status!r}")
+        elif (status == "frozen") != (frozen is True):
+            errors.append(f"{BUDGETS}: {name}.status is {status!r} but frozen is {frozen}")
+        elif status == "unset" and numbers:
+            errors.append(f"{BUDGETS}: {name}.status is \"unset\" but {', '.join(numbers)} hold numbers; "
+                          f"mark the table \"proposed\"")
+        elif status == "proposed" and not numbers:
+            errors.append(f"{BUDGETS}: {name}.status is \"proposed\" but no value is a number")
         if not values:
             errors.append(f"{BUDGETS}: [{name}] has no budgets")
         if name.startswith("stages."):

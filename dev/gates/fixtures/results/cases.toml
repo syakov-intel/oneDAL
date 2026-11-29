@@ -1,0 +1,80 @@
+# Fixtures of `x check results`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [
+ {"gate": "build", "sha": "640281107da07b130babd9d949aa1a70ae84608c", "dirty": false,
+  "toolchain": {"icx": "2026.2.1", "make": "4.3"}, "exit_code": 0, "created_utc": "2026-11-29T08:00:00Z", "data": {}},
+ {"gate": "test", "sha": "640281107da07b130babd9d949aa1a70ae84608c", "dirty": false,
+  "toolchain": {"bazel": "9.3.3"}, "exit_code": 1, "created_utc": "2026-11-29T08:00:00Z", "data": {}}
+]}
+'''
+
+[case.pass]
+
+[case.pass_no_results_dir]
+[case.pass_no_results_dir.files]
+'tree/dev/gates/results/T0.json' = false
+'tree/README.md' = 'nothing here'
+
+[case.fail_no_sha]
+expect = ["dev/gates/results/T0.json entry 0 (build): sha must be a full commit SHA, not None"]
+[case.fail_no_sha.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "build", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0}]}
+'''
+
+[case.fail_short_sha]
+expect = ["sha must be a full commit SHA, not '6402811'"]
+[case.fail_short_sha.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "build", "sha": "6402811", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0}]}
+'''
+
+[case.fail_no_toolchain]
+expect = ["entry 0 (bench): toolchain must map each tool to its version"]
+[case.fail_no_toolchain.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "bench", "sha": "640281107da07b130babd9d949aa1a70ae84608c", "dirty": false, "toolchain": {}, "exit_code": 0}]}
+'''
+
+[case.fail_exit_code]
+expect = ["entry 0 (build): exit_code must be 0 or 1, not None", "entry 0 (build): dirty must be true or false"]
+[case.fail_exit_code.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "build", "sha": "640281107da07b130babd9d949aa1a70ae84608c", "toolchain": {"icx": "2026.2.1"}}]}
+'''
+
+[case.fail_no_gate]
+expect = ["entry 0 (None): no gate"]
+[case.fail_no_gate.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"sha": "640281107da07b130babd9d949aa1a70ae84608c", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0}]}
+'''
+
+[case.fail_name]
+expect = ["dev/gates/results/T1.json: must be an object with name 'T1' and an entries list"]
+[case.fail_name.files]
+'tree/dev/gates/results/T1.json' = '''
+{"name": "T0", "entries": []}
+'''
+
+[case.fail_duplicate_gate]
+expect = ["dev/gates/results/T0.json: two entries for gate 'build'"]
+[case.fail_duplicate_gate.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [
+ {"gate": "build", "sha": "640281107da07b130babd9d949aa1a70ae84608c", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0},
+ {"gate": "build", "sha": "640281107da07b130babd9d949aa1a70ae84608c", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 1}
+]}
+'''
+
+[case.fail_not_json]
+expect = ["dev/gates/results/T0.json: not JSON"]
+[case.fail_not_json.files]
+'tree/dev/gates/results/T0.json' = '{"name": "T0",'
+
+[case.fail_other_file]
+expect = ["dev/gates/results/notes.txt: only <tracer or slice>.json files belong in dev/gates/results"]
+[case.fail_other_file.files]
+'tree/dev/gates/results/notes.txt' = 'notes'

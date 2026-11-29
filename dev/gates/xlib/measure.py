@@ -1,0 +1,185 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+"""Run a command and measure it: wall time and exit status from GNU time, peak memory two ways.
+
+- `max_rss_kib`: GNU time's "Maximum resident set size", the largest RSS of one process (the
+  command or one of the descendants it waited for); not the sum of parallel jobs.
+- `tree_rss_peak_kib`: the largest sum of RSS over the command's process tree (and the trees of
+  `roots`, such as a Bazel server), sampled every `SAMPLE_S` seconds; a peak shorter than that
+  can be missed, and pages shared by processes (the compiler binary) count once per process, so
+  it overstates the memory a parallel build needs. Linux only (/proc); None elsewhere.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shlex
+import subprocess
+import tempfile
+import threading
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+SAMPLE_S = 0.5
+GNU_TIME = "/usr/bin/time"
+
+
+@dataclass
+class Step:
+    name: str
+    cmd: list[str]
+    cwd: str
+    exit_code: int | None
+    wall_s: float | None
+    max_rss_kib: int | None
+    tree_rss_peak_kib: int | None
+    log: str
+
+    def as_dict(self) -> dict:
+        d = asdict(self)
+        d["cmd"] = shlex.join(self.cmd)
+        return d
+
+
+def parse_gnu_time(text: str) -> dict:
+    """Exit status, wall seconds and max RSS (KiB) from the output of `time -v`; missing ones are None."""
+    out: dict = {"exit_code": None, "wall_s": None, "max_rss_kib": None}
+    m = re.search(r"^\s*Exit status:\s*(-?\d+)\s*$", text, re.M)
+    if m:
+        out["exit_code"] = int(m.group(1))
+    m = re.search(r"^\s*Elapsed \(wall clock\) time \(h:mm:ss or m:ss\):\s*(\S+)\s*$", text, re.M)
+    if m:
+        secs = 0.0
+        for part in m.group(1).split(":"):
+            secs = secs * 60 + float(part)
+        out["wall_s"] = round(secs, 2)
+    m = re.search(r"^\s*Maximum resident set size \(kbytes\):\s*(\d+)\s*$", text, re.M)
+    if m:
+        out["max_rss_kib"] = int(m.group(1))
+    return out
+
+
+def _tree_rss_kib(roots: list[int], page_kib: int) -> int:
+    """Sum of RSS of the processes in the trees under roots, from /proc."""
+    parent: dict[int, int] = {}
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            stat = Path(f"/proc/{entry}/stat").read_text()
+        except OSError:
+            continue
+        # The command name is in parentheses and may hold spaces; ppid is the second field after it.
+        fields = stat[stat.rfind(")") + 2:].split()
+        if len(fields) > 1:
+            parent[int(entry)] = int(fields[1])
+    keep = set(r for r in roots if r in parent)
+    changed = True
+    while changed:
+        changed = False
+        for pid, ppid in parent.items():
+            if ppid in keep and pid not in keep:
+                keep.add(pid)
+                changed = True
+    total = 0
+    for pid in keep:
+        try:
+            total += int(Path(f"/proc/{pid}/statm").read_text().split()[1]) * page_kib
+        except (OSError, IndexError, ValueError):
+            continue
+    return total
+
+
+class _Sampler(threading.Thread):
+    def __init__(self, roots: list[int]):
+        super().__init__(daemon=True)
+        self.roots, self.peak, self.stop = roots, 0, threading.Event()
+        self.page_kib = os.sysconf("SC_PAGE_SIZE") // 1024
+
+    def run(self):
+        while not self.stop.is_set():
+            self.peak = max(self.peak, _tree_rss_kib(self.roots, self.page_kib))
+            self.stop.wait(SAMPLE_S)
+
+
+def timed(name: str, cmd: list[str], cwd: Path, log: Path, env: dict | None = None,
+          roots: tuple[int, ...] = ()) -> Step:
+    """Run cmd under GNU time with stdout and stderr appended to log; never raises on a failing command."""
+    log.parent.mkdir(parents=True, exist_ok=True)
+    fd, tfile = tempfile.mkstemp(prefix="x-time-")
+    os.close(fd)
+    linux = Path("/proc/self/stat").exists()
+    start = time.monotonic()
+    with open(log, "ab") as out:
+        out.write(f"$ (cd {cwd} && {shlex.join(cmd)})\n".encode())
+        out.flush()
+        try:
+            proc = subprocess.Popen([GNU_TIME, "-v", "-o", tfile, *cmd], cwd=cwd, env=env, stdout=out,
+                                    stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        except OSError as e:
+            out.write(f"cannot start: {e}\n".encode())
+            os.unlink(tfile)
+            return Step(name, cmd, str(cwd), None, None, None, None, str(log))
+        sampler = _Sampler([proc.pid, *roots]) if linux else None
+        if sampler:
+            sampler.start()
+        code = proc.wait()
+        if sampler:
+            sampler.stop.set()
+            sampler.join()
+    wall = round(time.monotonic() - start, 2)
+    parsed = parse_gnu_time(Path(tfile).read_text(encoding="utf-8", errors="replace"))
+    os.unlink(tfile)
+    # GNU time exits with the command's status, and with 127 when the command cannot start.
+    return Step(name, cmd, str(cwd), code, parsed["wall_s"] if parsed["wall_s"] is not None else wall,
+                parsed["max_rss_kib"], sampler.peak if sampler else None, str(log))
+
+
+def _read(path: str) -> str | None:
+    try:
+        return Path(path).read_text().strip()
+    except OSError:
+        return None
+
+
+def host_conditions() -> dict:
+    """Host state recorded with each measurement: frequency policy, SMT, load and busy services (read only)."""
+    cpu = Path("/sys/devices/system/cpu")
+    governors = {_read(str(p)) for p in cpu.glob("cpu[0-9]*/cpufreq/scaling_governor")} - {None}
+    epp = {_read(str(p)) for p in cpu.glob("cpu[0-9]*/cpufreq/energy_performance_preference")} - {None}
+    services = {}
+    for comm in Path("/proc").glob("[0-9]*/comm"):
+        name = _read(str(comm)) or ""
+        if name.startswith(("kube", "etcd", "containerd", "calico")):
+            services[name] = services.get(name, 0) + 1
+    uptime = _read("/proc/uptime")
+    return {"governors": sorted(governors), "epp": sorted(epp), "no_turbo": _read(str(cpu / "intel_pstate/no_turbo")),
+            "smt_active": _read(str(cpu / "smt/active")), "loadavg": _read("/proc/loadavg"),
+            "uptime_s": float(uptime.split()[0]) if uptime else None, "kernel": os.uname().release if hasattr(os, "uname") else None,
+            "services": dict(sorted(services.items())),
+            "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+
+
+def capture(cmd: list[str], cwd: Path | None = None, env: dict | None = None, timeout: int = 600) -> tuple[int | None, str]:
+    """(exit status, stdout and stderr) of a short query; status None if it did not start."""
+    try:
+        proc = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, stdin=subprocess.DEVNULL,
+                              timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError) as e:
+        return None, f"error: {e}"
+    return proc.returncode, (proc.stdout + proc.stderr).decode("utf-8", "replace")

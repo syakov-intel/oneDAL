@@ -18,8 +18,8 @@
 results entry, exit 0 only if each of these checks passes. Runs on any OS and builds nothing; its own
 commands are queries: each tool's version command (bazelisk as bazel may fetch the pinned Bazel),
 sysctl on macOS and, for the results entry, git HEAD and status. It lists the compilers it finds but
-does not validate the one Bazel takes: that is left to T0's Bazel build and test steps (`x build`,
-`x test`; stubs until T0 implements them).
+does not validate the one Bazel takes: `x build` and `x test` record it from the .comment section of
+what Bazel built.
 
     python dev/gates/tools/t0_preflight.py                    # table; entry in dev/gates/results/T0.json
     python dev/gates/tools/t0_preflight.py --results FILE     # the entry goes to FILE instead

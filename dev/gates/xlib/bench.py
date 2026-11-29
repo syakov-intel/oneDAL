@@ -1,0 +1,194 @@
+#===============================================================================
+# Copyright contributors to the oneDAL project
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#===============================================================================
+"""`x bench`: per-cell paired runs of dense batch covariance through the public oneDAL C++ API.
+
+The driver (dev/gates/bench/covariance/) is built against each release tree with CMake as the
+oneAPI examples are, then every run is one process pinned with numactl. Cells come from the grid of
+dev/gates/bench/covariance.toml; each is calibrated once on A, then the pairs run in rounds, cells
+in random order and each pair's order random (seeded). A/A (A and B the same tree) checks the
+predeclared precision; A/B applies the margin of a stage in budgets.toml.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import random
+import zlib
+from pathlib import Path
+
+from . import stats
+from .core import REPO, GateError
+from .measure import capture, timed
+
+CONFIG = "dev/gates/bench/covariance.toml"
+DRIVER_SRC = "dev/gates/bench/covariance"
+
+
+def cells(cfg: dict) -> list[dict]:
+    """Every cell of the grid tables, named shape.dtype.isa.tN.options, in grid order."""
+    out, seen = [], set()
+    for g in cfg.get("grid", []):
+        for shape in g["shapes"]:
+            rows, cols = cfg["shapes"][shape]
+            for t in g["threads"]:
+                for dtype in g["dtypes"]:
+                    for isa in g["isas"]:
+                        for opt in g["options"]:
+                            name = f"{shape}.{dtype}.{isa}.t{t}.{opt}"
+                            if name in seen:
+                                continue
+                            seen.add(name)
+                            out.append({"name": name, "rows": rows, "cols": cols, "threads": t, "dtype": dtype,
+                                        "isa": isa, "options": opt,
+                                        "seed": cfg["protocol"]["seed"] + zlib.crc32(name.encode())})
+    return out
+
+
+def config_problems(cfg: dict) -> list[str]:
+    """A grid that names an unknown shape, ISA or thread count without pinning."""
+    errors = []
+    pins = cfg.get("runner", {}).get("pinning", {})
+    for c in cells(cfg) if all(s in cfg.get("shapes", {}) for g in cfg.get("grid", []) for s in g["shapes"]) else []:
+        if str(c["threads"]) not in pins:
+            errors.append(f"{CONFIG}: no pinning for {c['threads']} threads ({c['name']})")
+        if c["isa"] not in cfg.get("isa", {}):
+            errors.append(f"{CONFIG}: no MKL_ENABLE_INSTRUCTIONS value for {c['isa']} ({c['name']})")
+    for g in cfg.get("grid", []):
+        errors += [f"{CONFIG}: unknown shape {s}" for s in g["shapes"] if s not in cfg.get("shapes", {})]
+    return sorted(set(errors))
+
+
+def build_driver(release: Path, build: Path, logs: Path, tag: str) -> tuple[Path, list[dict]]:
+    """Configure and build the driver against release (CXX=icpx, as .ci/scripts/test.sh --compiler icx)."""
+    env = {**os.environ, "CXX": "icpx"}
+    cfg = release / "daal/latest/lib/cmake/oneDAL"
+    steps = [timed(f"bench-cmake-{tag}", ["cmake", "-B", str(build), "-S", str(REPO / DRIVER_SRC),
+                                          "-DCMAKE_BUILD_TYPE=Release", f"-DoneDAL_DIR={cfg}"],
+                   REPO, logs / f"bench-build-{tag}.log", env)]
+    if steps[-1].exit_code == 0:
+        steps.append(timed(f"bench-build-{tag}", ["cmake", "--build", str(build)], REPO,
+                           logs / f"bench-build-{tag}.log", env))
+    driver = build / "covariance_bench"
+    bad = [s for s in steps if s.exit_code != 0]
+    if bad or not driver.is_file():
+        raise GateError(f"building the benchmark driver failed; see {logs / f'bench-build-{tag}.log'}")
+    return driver, [s.as_dict() for s in steps]
+
+
+def _run(driver: Path, cfg: dict, cell: dict, iters: int, warmup: int, extra_env: dict | None = None) -> dict:
+    """One driver process for cell; its JSON line plus the median call time and the other output lines."""
+    pin = cfg["runner"]["pinning"][str(cell["threads"])]
+    cmd = ["numactl", *pin, str(driver), "--rows", str(cell["rows"]), "--cols", str(cell["cols"]),
+           "--dtype", cell["dtype"], "--isa", cell["isa"], "--options", cell["options"], "--seed",
+           str(cell["seed"]), "--warmup", str(warmup), "--iters", str(iters)]
+    env = {**os.environ, "MKL_ENABLE_INSTRUCTIONS": cfg["isa"][cell["isa"]], **(extra_env or {})}
+    code, out = capture(cmd, env=env, timeout=3600)
+    line = next((s for s in out.splitlines() if s.startswith("{")), None)
+    if code != 0 or line is None:
+        raise GateError(f"{cell['name']}: driver exited {code}: {out.strip()[-400:]}")
+    run = json.loads(line)
+    run["median_s"] = stats.median(run["times_s"])
+    run["other"] = [s for s in out.splitlines() if not s.startswith("{")]
+    return run
+
+
+def mkl_isa_lines(driver: Path, cfg: dict) -> dict:
+    """The first MKL_VERBOSE line per ISA of the grid: the instruction set MKL reports it dispatched to."""
+    out = {}
+    for isa in sorted({c["isa"] for c in cells(cfg)}):
+        cell = {"name": f"mkl-{isa}", "rows": 1000, "cols": 16, "threads": 1, "dtype": "f64", "isa": isa,
+                "options": "cov", "seed": 1}
+        run = _run(driver, cfg, cell, 1, 0, {"MKL_VERBOSE": "1"})
+        out[isa] = [s for s in run["other"] if "oneMKL" in s][:2] or ["no MKL_VERBOSE line"]
+    return out
+
+
+def _brief(run: dict) -> dict:
+    """A run for the log: its output lines other than the JSON line are cut to the last 5."""
+    return {**run, "other": run["other"][-5:]}
+
+
+def run_pairs(driver_a: Path, driver_b: Path, cfg: dict, todo: list[dict], log: Path, pairs: int) -> dict:
+    """Calibrate every cell on A, then run `pairs` rounds; returns cell name -> its record."""
+    p = cfg["protocol"]
+    rng = random.Random(p["seed"])
+    rec: dict = {}
+    with open(log, "a", encoding="utf-8") as f:
+        for c in todo:
+            cal = _run(driver_a, cfg, c, 3, p["warmup"])
+            iters = stats.calibrate_iters(cal["median_s"], p["measure_s"], p["min_iters"], p["max_iters"])
+            rec[c["name"]] = {**c, "iters": iters, "calibration_s": cal["median_s"], "pairs": [],
+                              "problems": stats.run_problems(c["name"], cal, c["threads"])}
+            f.write(json.dumps({"calibrate": c["name"], "iters": iters, "run": cal}) + "\n")
+            f.flush()
+        for r in range(pairs):
+            order = list(todo)
+            rng.shuffle(order)
+            for c in order:
+                first = rng.choice("AB")
+                runs = {}
+                for side in (first, "B" if first == "A" else "A"):
+                    runs[side] = _run(driver_a if side == "A" else driver_b, cfg, c, rec[c["name"]]["iters"], p["warmup"])
+                    rec[c["name"]]["problems"] += stats.run_problems(c["name"], runs[side], c["threads"])
+                pair = {"round": r + 1, "first": first, **{f"{s}_s": runs[s]["median_s"] for s in "AB"},
+                        **{f"{s}_checksum": runs[s]["checksum"] for s in "AB"},
+                        **{f"{s}_maxrss_kib": runs[s]["maxrss_kib"] for s in "AB"}}
+                rec[c["name"]]["pairs"].append(pair)
+                f.write(json.dumps({"cell": c["name"], **pair, "A": runs["A"], "B": runs["B"]}) + "\n")
+                f.flush()
+    return rec
+
+
+def summarize(rec: dict, protocol: dict, aa: bool, margin_pct) -> tuple[list[dict], list[str]]:
+    """Per-cell summary and the problems the gate fails on: run problems, then the A/A precision or
+    the A/B verdict of each cell."""
+    out, problems = [], []
+    for name, r in rec.items():
+        d = [math.log(p["B_s"] / p["A_s"]) for p in r["pairs"]]
+        ci = stats.median_interval(d, protocol["confidence"]) if d else None
+        cell_problems = sorted(set(r["problems"]))
+        cell_problems += (stats.aa_problems(name, d, protocol["confidence"], protocol["precision_pct"]) if aa
+                          else stats.ab_problems(name, d, protocol["confidence"], margin_pct))
+        problems += cell_problems
+        sums = {s: sorted({p[f"{s}_checksum"] for p in r["pairs"]}) for s in "AB"}
+        out.append({
+            "cell": name, "iters": r["iters"], "calibration_s": r["calibration_s"], "pairs": len(d),
+            "median_A_s": stats.median([p["A_s"] for p in r["pairs"]]) if d else None,
+            "median_B_s": stats.median([p["B_s"] for p in r["pairs"]]) if d else None,
+            "median_pct": round(stats.pct(stats.median(d)), 3) if d else None,
+            "interval_pct": [round(stats.pct(ci[0]), 3), round(stats.pct(ci[1]), 3)] if ci else None,
+            "coverage": round(ci[2], 4) if ci else None,
+            "d": [round(x, 6) for x in d], "first": "".join(p["first"] for p in r["pairs"]),
+            "checksums_A": sums["A"], "checksums_B": sums["B"],
+            "maxrss_kib": sorted({p[f"{s}_maxrss_kib"] for p in r["pairs"] for s in "AB"}),
+            "ok": not cell_problems,
+        })
+    return out, problems
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def host_model() -> str:
+    try:
+        text = Path("/proc/cpuinfo").read_text()
+    except OSError:
+        return ""
+    return next((line.split(":", 1)[1].strip() for line in text.splitlines() if line.startswith("model name")), "")

@@ -10,26 +10,31 @@ mode = "bring-up"
 red = ["dev/gates/budgets.toml"]
 
 [stages.S1]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [stages.S2]
+status = "proposed"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "fast"
 
 [stages.S3]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [stages.S4]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [gate_g]
+status = "unset"
 frozen = false
 min_benefit_pct = "unset"
 '''
@@ -44,26 +49,31 @@ mode = "enforced"
 red = ["dev/gates/budgets.toml"]
 
 [stages.S1]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [stages.S2]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "unset"
 
 [stages.S3]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [stages.S4]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [gate_g]
+status = "unset"
 frozen = false
 min_benefit_pct = "unset"
 '''
@@ -78,26 +88,31 @@ mode = "relaxed"
 red = ["dev/gates/budgets.toml"]
 
 [stages.S1]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [stages.S2]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "unset"
 
 [stages.S3]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [stages.S4]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [gate_g]
+status = "unset"
 frozen = false
 min_benefit_pct = "unset"
 '''
@@ -112,26 +127,31 @@ mode = "bring-up"
 red = ["dev/gates/budgets.toml"]
 
 [stages.S1]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [stages.S2]
+status = "frozen"
 frozen = true
 size_growth_pct = "unset"
 perf_margin_pct = "unset"
 
 [stages.S3]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [stages.S4]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [gate_g]
+status = "unset"
 frozen = false
 min_benefit_pct = "unset"
 '''
@@ -145,6 +165,46 @@ mode = "bring-up"
 red = ["dev/gates/budgets.toml"]
 
 [stages.S1]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S2]
+status = "proposed"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = 5
+
+[stages.S3]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S4]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[gate_g]
+status = "unset"
+frozen = false
+min_benefit_pct = "unset"
+'''
+
+[case.fail_no_status]
+expect = ["stages.S2.status must be one of ('unset', 'proposed', 'frozen'), not None"]
+[case.fail_no_status.files]
+'tree/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
@@ -155,16 +215,136 @@ size_growth_pct = "unset"
 perf_margin_pct = 5
 
 [stages.S3]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [stages.S4]
+status = "unset"
 frozen = false
 size_growth_pct = "unset"
 perf_margin_pct = "n/a"
 
 [gate_g]
+status = "unset"
+frozen = false
+min_benefit_pct = "unset"
+'''
+
+[case.fail_status_not_frozen]
+expect = ["stages.S2.status is 'frozen' but frozen is False"]
+[case.fail_status_not_frozen.files]
+'tree/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S2]
+status = "frozen"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = 5
+
+[stages.S3]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S4]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[gate_g]
+status = "unset"
+frozen = false
+min_benefit_pct = "unset"
+'''
+
+[case.fail_unset_with_number]
+expect = ['stages.S2.status is "unset" but perf_margin_pct hold numbers']
+[case.fail_unset_with_number.files]
+'tree/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S2]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = 5
+
+[stages.S3]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S4]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[gate_g]
+status = "unset"
+frozen = false
+min_benefit_pct = "unset"
+'''
+
+[case.fail_proposed_without_number]
+expect = ['gate_g.status is "proposed" but no value is a number']
+[case.fail_proposed_without_number.files]
+'tree/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S2]
+status = "proposed"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = 5
+
+[stages.S3]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S4]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[gate_g]
+status = "proposed"
 frozen = false
 min_benefit_pct = "unset"
 '''

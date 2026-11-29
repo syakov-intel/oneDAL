@@ -56,6 +56,24 @@ class Tree:
         return run(args, cwd=self.repo).stdout.decode("utf-8", "replace").split()
 
 
+class WorkTree(Tree):
+    """Read-only view of the work tree: tracked and untracked files, not ignored ones."""
+
+    def __init__(self, repo: Path):
+        super().__init__(repo, "")
+
+    def grep(self, pattern: str, *paths: str) -> list[tuple[str, str]]:
+        cmd = ["git", "grep", "--untracked", "-o", "-I", "-E", "-e", pattern, "--", *(paths or ["."])]
+        proc = run(cmd, cwd=self.repo, check=False)
+        if proc.returncode > 1:
+            raise RuntimeError(proc.stderr.decode("utf-8", "replace"))
+        return [tuple(line.split(":", 1)) for line in proc.stdout.decode("utf-8", "replace").splitlines()]
+
+    def ls(self, prefix: str, dirs: bool = False) -> list[str]:
+        out = run(["git", "ls-files", "-co", "--exclude-standard", "--", prefix], cwd=self.repo).stdout
+        return [f for f in out.decode("utf-8", "replace").splitlines() if (self.repo / f).is_file()]
+
+
 def daal_include_files(t: "Tree") -> list[str]:
     """Files under cpp/oneapi/dal that include a DAAL header: by DAAL include root, or by a bare
     name that only cpp/daal has (such as daal_version.h in onedal_dll.rc)."""

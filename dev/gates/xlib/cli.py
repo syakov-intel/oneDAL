@@ -21,17 +21,8 @@ import argparse
 import os
 import sys
 
-from . import review, spec, zone
+from . import review, spec, t0, zone
 from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures
-
-PREFLIGHT = "; check a T0 host first: python dev/gates/tools/t0_preflight.py"
-NOT_YET = {
-    "build": "Make and Bazel builds at the pin: tracer T0 (dev/rust-migration/tracers/T0.md); "
-    "the Rust staticlib: tracer T1 (dev/rust-migration/tracers/T1.md)" + PREFLIGHT,
-    "test": "Bazel CPU tests and the Make package smoke test: tracer T0 (dev/rust-migration/tracers/T0.md)" + PREFLIGHT,
-    "bench": "benchmark harness and its precision: tracer T0 (dev/rust-migration/tracers/T0.md)" + PREFLIGHT,
-}
-
 
 def _check(args) -> int:
     checks = discover()
@@ -167,9 +158,19 @@ def _verify(args) -> int:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="x", description="One entry point: python dev/gates/x <verb>.")
     sub = ap.add_subparsers(dest="verb", required=True)
-    for verb, what in NOT_YET.items():
-        p = sub.add_parser(verb, help=f"not yet: {what.split(':')[0]}")
-        p.add_argument("rest", nargs=argparse.REMAINDER)
+    p = sub.add_parser("build", help="clean Make and Bazel release builds at the pin, compared with the T0 baseline (T0)")
+    p.add_argument("--repeat", type=int, default=1, help="clean builds in a row; each later one is compared with the first")
+    p.add_argument("--record-baseline", action="store_true", help="write dev/gates/baselines/T0* from the last build")
+    p = sub.add_parser("test", help="covariance and PCA Bazel CPU tests, smoke test of the Make packages (T0)")
+    p = sub.add_parser("bench", help="per-cell paired benchmark of dense covariance; A/A unless --b differs (T0)")
+    p.add_argument("--a", help="release tree A (default: __release_lnx)")
+    p.add_argument("--b", help="release tree B (default: A, an A/A run)")
+    p.add_argument("--stage", default="S2", choices=("S2", "S3", "S4"), help="stage whose perf margin an A/B run uses")
+    p.add_argument("--cells", metavar="GLOB", help="only these cells (shape.dtype.isa.tN.options); not the gate")
+    for verb in ("build", "test", "bench"):
+        sp = sub.choices[verb]
+        sp.add_argument("--results", help="results file (default: dev/gates/results/T0.json)")
+        sp.add_argument("--logs", help="log directory (default: __work_t0/logs)")
     p = sub.add_parser("verify", help="check an algorithm spec and run its fast-tier evidence")
     p.add_argument("algo")
     p.add_argument("--slow", action="store_true", help="also run the slow tier (Lean, TLA+)")
@@ -201,10 +202,10 @@ def main(argv: list[str]) -> int:
                    "(full or verification) whose head is COMMIT; the record covers base..head (dev/gates/README.md)")
     args = ap.parse_args(argv)
     try:
-        if args.verb in NOT_YET:
-            print(f"x {args.verb}: not implemented yet; {NOT_YET[args.verb]}", file=sys.stderr)
-            return 1
-        return {"check": _check, "zone": _zone, "review": _review, "verify": _verify}[args.verb](args)
+        if args.verb == "build" and args.repeat < 1:
+            raise GateError("--repeat must be at least 1")
+        return {"check": _check, "zone": _zone, "review": _review, "verify": _verify, "build": t0.build,
+                "test": t0.test, "bench": t0.bench_cmd}[args.verb](args)
     except GateError as e:
         print(f"x {args.verb}: {e}", file=sys.stderr)
         return 1

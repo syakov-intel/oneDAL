@@ -1,0 +1,113 @@
+# Fixtures of `x check identity`, run by `x check --fixtures` (format: dev/gates/README.md).
+# baseline.json and candidate.json hold tree facts, export lists and build times as x build records them.
+
+[common.files]
+'baseline.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}}
+'''
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+'budget.toml' = '''
+size_growth_pct = 1
+build_time_growth_pct = 10
+'''
+
+[case.pass]
+
+[case.pass_rebuilt_not_bit_identical]
+[case.pass_rebuilt_not_bit_identical.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2001, "file_sha256": "cc"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.pass_size_within_budget]
+[case.pass_size_within_budget.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1009, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_export_removed]
+expect = ["make/libx.so.4.0: export list: 1 removed, 0 added", "  - b FUNC GLOBAL DEFAULT"]
+[case.fail_export_removed.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 2, "exports_sha256": "e1a685bc483e1ca9d76561f601e8fbc9ff56a9c7ef659874ed251ab017ca1cc0", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_export_added]
+expect = ["make/libx.so.4.0: export list: 0 removed, 1 added", "  + onedal_rs_probe FUNC GLOBAL DEFAULT"]
+[case.fail_export_added.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 4, "exports_sha256": "609ded5b2e210dabc6df9f7e1668bba487babbc2f99e244741273337284f428b", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64", "onedal_rs_probe FUNC GLOBAL DEFAULT"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_object_size]
+expect = ["1 removed, 1 added", "  + c_table OBJECT GLOBAL DEFAULT 128"]
+[case.fail_object_size.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "a3cd2116761fc053bc46c61ccc07fcc9812896d35eb5c0c5a28ca652d35cfce6", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 128"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_needed]
+expect = ["make/libx.so.4.0: needed ['libc.so.6'] -> ['libc.so.6', 'libgcc_s.so.1']"]
+[case.fail_needed.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6", "libgcc_s.so.1"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_soname]
+expect = ["make/libx.so.4.0: soname libx.so.4 -> libx.so.5"]
+[case.fail_soname.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.5", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_version_needs]
+expect = ["make/libx.so.4.0: version_needs"]
+[case.fail_version_needs.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5", "libstdc++.so.6: GLIBCXX_3.4.32"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_runpath]
+expect = ["make/libx.so.4.0: runpath [] -> ['$ORIGIN']"]
+[case.fail_runpath.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": ["$ORIGIN"], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_library_set]
+expect = ["make: shared libraries ['libx.so.4.0'] -> ['libx.so.4.0', 'liby.so.4.0']"]
+[case.fail_library_set.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}, "liby.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"], "liby.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_size]
+expect = ["make/libx.so.4.0: normalized size 1000 -> 1011, above +1%"]
+[case.fail_size.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1011, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_build_time]
+expect = ["make: mean clean build 40.0 s, baseline 35.0 s, above +10%"]
+[case.fail_build_time.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [40.0]}, "abidiff": {"libx.so.4.0": 0}}
+'''
+
+[case.fail_abidiff_status_4]
+expect = ["abidiff baseline libx.so.4.0: status 4"]
+[case.fail_abidiff_status_4.files]
+'candidate.json' = '''
+{"trees": {"make": {"links": {"libx.so": "libx.so.4", "libx.so.4": "libx.so.4.0"}, "static": {"libx.a": {"normalized_bytes": 500, "file_bytes": 900, "file_sha256": "aa", "members": 3}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"], "runpath": [], "rpath": [], "version_defs": [], "version_needs": ["libc.so.6: GLIBC_2.2.5"], "export_count": 3, "exports_sha256": "89dc7de2ba09d23719f3fc912a867e4647e60f7f3dd9fffe78133b9bd0f90ed7", "normalized_bytes": 1000, "file_bytes": 2000, "file_sha256": "bb"}}}}, "exports": {"make": {"libx.so.4.0": ["a FUNC GLOBAL DEFAULT", "b FUNC GLOBAL DEFAULT", "c_table OBJECT GLOBAL DEFAULT 64"]}}, "build_wall_s": {"make": [35.0, 36.0, 34.0]}, "abidiff": {"libx.so.4.0": 4}}
+'''
+
+[case.fail_budget_unset]
+expect = ["make: size budget is 'unset', not a number", "make: build time budget is 'unset', not a number"]
+[case.fail_budget_unset.files]
+'budget.toml' = '''
+size_growth_pct = "unset"
+build_time_growth_pct = "unset"
+'''
