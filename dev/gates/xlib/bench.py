@@ -66,14 +66,22 @@ def pending(cfg: dict) -> tuple[set, str]:
 
 
 def cell_pairs(protocol: dict, cell: dict) -> int:
-    """Pairs of a cell: the protocol's, or more where `pairs_by_threads` names its thread count."""
+    """Pairs of a cell: the protocol's, or more where `pairs_by_threads` (A/A only) names its thread count."""
     return max(int(protocol["pairs"]), protocol.get("pairs_by_threads", {}).get(str(cell["threads"]), 0))
+
+
+def ab_protocol(protocol: dict, stage: dict) -> dict:
+    """The protocol of an A/B run: every cell takes the stage's perf_repetitions pairs and its confidence."""
+    out = {k: v for k, v in protocol.items() if k != "pairs_by_threads"}
+    out.update(pairs=int(stage["perf_repetitions"]), confidence=stage["perf_confidence"])
+    return out
 
 
 def config_problems(cfg: dict) -> list[str]:
     """A grid that names an unknown shape, ISA or thread count without pinning; a pending ISA the grid
-    does not have, or without a reason; pairs_by_threads for a thread count the grid lacks, or not a
-    positive integer."""
+    does not have, or without a reason; warmup_s that is not a finite number >= 0; pairs_by_threads that
+    is not a table, names a thread count the grid lacks, or gives one a value that is not a positive
+    integer."""
     errors = []
     pins = cfg.get("runner", {}).get("pinning", {})
     grid = cells(cfg) if all(s in cfg.get("shapes", {}) for g in cfg.get("grid", []) for s in g["shapes"]) else []
@@ -81,7 +89,14 @@ def config_problems(cfg: dict) -> list[str]:
     errors += [f"{CONFIG}: pending ISA {i} is not an ISA of the grid" for i in sorted(isas - {c["isa"] for c in grid})]
     if isas and not (isinstance(reason, str) and reason.strip()):
         errors.append(f"{CONFIG}: [pending] names ISAs without a reason")
-    for t, n in cfg.get("protocol", {}).get("pairs_by_threads", {}).items():
+    proto = cfg.get("protocol", {})
+    if "warmup_s" in proto and not (stats.number(proto["warmup_s"]) and proto["warmup_s"] >= 0):
+        errors.append(f"{CONFIG}: warmup_s must be a finite number of seconds, at least 0, not {proto['warmup_s']!r}")
+    by = proto.get("pairs_by_threads", {})
+    if not isinstance(by, dict):
+        errors.append(f"{CONFIG}: pairs_by_threads must be a table of thread count = pairs, not {by!r}")
+        by = {}
+    for t, n in by.items():
         if t not in {str(c["threads"]) for c in grid}:
             errors.append(f"{CONFIG}: pairs_by_threads names {t} threads, which no cell of the grid has")
         if not (isinstance(n, int) and not isinstance(n, bool) and n > 0):

@@ -21,9 +21,11 @@ inconclusive otherwise, which is not a pass. Too few pairs for the confidence, a
 number of threads or not mapping exactly the oneDAL library files of its arm, or a margin that is
 not a finite number fail (xlib/stats.py). The grid in dev/gates/bench/covariance.toml names pinning
 and an MKL ISA for every cell, each pending ISA (not measured) is an ISA of the grid with a reason,
-and pairs_by_threads raises the pairs of a thread count of the grid (never lowers them); a request for a gated ISA is honored only if the probe saw that kernel instantiation run (a
-pending ISA's probe is a note); a driver whose output is not one complete JSON line fails the run,
-and distinct A and B must map oneDAL libraries of different content (xlib/bench.py).
+warmup_s is a finite number >= 0, and pairs_by_threads raises the A/A pairs of a thread count of the
+grid (an A/B run takes the stage's perf_repetitions in every cell); a request for a gated ISA is
+honored only if the probe saw that kernel instantiation run (a pending ISA's probe is a note); a
+driver whose output is not one complete JSON line fails the run, and distinct A and B must map
+oneDAL libraries of different content (xlib/bench.py).
 """
 
 import tomllib
@@ -72,7 +74,8 @@ def run(ctx):
     if "config" in inputs:
         out += bench.config_problems(inputs["config"])
     for c in inputs.get("cell_pairs", []):
-        got = bench.cell_pairs(c["protocol"], {"threads": c["threads"]})
+        protocol = bench.ab_protocol(c["protocol"], c["stage"]) if "stage" in c else c["protocol"]
+        got = bench.cell_pairs(protocol, {"threads": c["threads"]})
         if got != c["pairs"]:
             out.append(f"cell_pairs at {c['threads']} threads: {got}, recorded {c['pairs']}")
     out += bench.dispatch_problems(inputs.get("dispatch", {}), set())[0]

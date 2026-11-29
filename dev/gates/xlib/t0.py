@@ -438,12 +438,12 @@ def bench_cmd(args) -> int:
     stage = _stage(ctx.budgets(), args.stage)
     protocol = dict(cfg["protocol"])
     if not aa:
-        # An A/B run takes repetitions, confidence and margin from the stage, pairs_by_threads still sets a
-        # cell's least pairs; the A/A run checks the harness.
+        # An A/B run takes repetitions (all of them: pairs_by_threads is the A/A's), confidence and margin
+        # from the stage; the A/A run checks the harness.
         bad = [k for k in ("perf_repetitions", "perf_confidence", "perf_margin_pct") if not number(stage.get(k))]
         if bad:
             raise GateError(f"[stages.{args.stage}] {', '.join(bad)} must be finite numbers for an A/B run")
-        protocol.update(pairs=int(stage["perf_repetitions"]), confidence=stage["perf_confidence"])
+        protocol = bench.ab_protocol(protocol, stage)
         print(f"x bench: A/B under [stages.{args.stage}], status {stage['status']}"
               + ("" if stage["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
     grid = bench.cells(cfg)

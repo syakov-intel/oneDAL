@@ -49,6 +49,12 @@ pairs = 20
 protocol = { pairs = 20 }
 threads = 1
 pairs = 20
+# An A/B run takes the stage's repetitions in every cell; pairs_by_threads is the A/A run's.
+[[cell_pairs]]
+protocol = { pairs = 20, pairs_by_threads = { "96" = 60 } }
+stage = { perf_repetitions = 20, perf_confidence = 0.95 }
+threads = 96
+pairs = 20
 [config.protocol]
 seed = 1
 pairs_by_threads = { "1" = 40 }
@@ -1058,6 +1064,52 @@ max_iters = 20000
 [config.protocol]
 seed = 1
 pairs_by_threads = { "7" = 40, "1" = 0 }
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_ab_takes_aa_pairs]
+expect = ["cell_pairs at 96 threads: 20, recorded 60"]
+[case.fail_ab_takes_aa_pairs.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[cell_pairs]]
+protocol = { pairs = 20, pairs_by_threads = { "96" = 60 } }
+stage = { perf_repetitions = 20, perf_confidence = 0.95 }
+threads = 96
+pairs = 60
+'''
+
+[case.fail_config_protocol_types]
+expect = ["dev/gates/bench/covariance.toml: warmup_s must be a finite number of seconds, at least 0, not nan",
+          "dev/gates/bench/covariance.toml: pairs_by_threads must be a table of thread count = pairs, not 60"]
+[case.fail_config_protocol_types.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[config.protocol]
+seed = 1
+warmup_s = nan
+pairs_by_threads = 60
 [config.shapes]
 small = [1000, 16]
 [config.isa]
