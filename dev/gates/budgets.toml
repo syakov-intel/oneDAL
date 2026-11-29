@@ -84,11 +84,11 @@ red = [".github/CODEOWNERS", "SECURITY.md", "MAINTAINERS.md", "dev/gates/budgets
 "SECURITY.md" = "red"
 "MAINTAINERS.md" = "red"
 
-# Stage budgets (B3) and gate G thresholds (ADR 0003), proposed at T0 from its baseline; frozen by the owner.
+# Stage budgets (B3) and gate G thresholds (ADR 0003), proposed at T0; the owner froze S1 (plan.md B6).
 # "unset" where T0 measures nothing to propose (accuracy: T4a, per dtype); "n/a" where it does not apply.
 [stages.S1]
-status = "proposed"
-frozen = false
+status = "frozen"
+frozen = true
 size_growth_pct = 0
 build_time_growth_pct = 15
 perf_margin_pct = "n/a"

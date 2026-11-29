@@ -269,34 +269,28 @@ Reordered reductions are a numerical-contract choice, recorded in the spec.
 
 Raised by T0 (`dev/gates/results/T0.json`), each with options and a recommendation:
 
-- D1, stage budgets and gate G thresholds, needed before T1 measures: `budgets.toml` holds them
-  with `status = "proposed"` and ADR 0003 is Proposed. S1: size +0 % (three clean builds were
-  bit-identical), clean build time +15 % (Make 26.7 to 27.7 s, Bazel 32.0 to 34.6 s); S2 and S3:
-  size +1 %, build time +20 %, perf margin 2 % at 20 pairs and 95 %; S4: size +0.5 %; gate G:
-  benefit 25 %, perf cost 2 %, size cost 0.1 %. Options: A, freeze all as proposed; B, freeze S1
-  now and S2 to S4 with gate G after D2, since a 2 % margin holds only where the precision does;
-  C, other values. Recommendation: B.
-- D2, host tuning for `x bench`, needed before T2 measures: the A/A run misses the +-1 % precision
-  in 79 of 140 cells (5 of 40 single-thread, 20 of 30 at 8 threads, 15 of 30 at 32, 39 of 40 at 96;
-  intervals up to -14 % to +12 %; an earlier run, in the results at 15118a639, also reached 61), so
-  the harness cannot resolve a 2 % margin there, and no ISA request below AVX-512 reaches the
-  kernel (D3). Scaled by
-  1/sqrt(pairs), the worst cells would need thousands of pairs. Kubernetes and container processes
-  run on socket 1, the governor is powersave, turbo and SMT are on (host conditions in the results).
-  Options: A, no tuning: those cells
-  stay inconclusive, which fails S2 and makes a go at gate G impossible; B, tune the runner for
-  benchmark windows (performance governor, a fixed uncore frequency, Kubernetes and other services
-  kept off socket 1 by cpuset, unattended-upgrades paused), then rerun the A/A; C, harness only:
-  more pairs or longer runs for the noisy cells. Recommendation: B, then C for cells still short.
-- D3, ISA dimension, needed before T2: batch covariance ignores the host policy's CPU-extension
-  limit (T0.md, Commands), so ISA cells limit MKL only. Options: A, accept that; B, a separate C++
-  change that passes the policy through the universal-SPMD dispatcher, with its own gate (B2: a
-  known behaviour is fixed only that way); C, a runner without AVX-512 for the AVX2 tier.
-  Recommendation: B.
-- D4, ADR 0004 to Accepted: T0 confirmed its checks. Recommendation: accept.
+- D5, when to freeze `[gate_g]`: ADR 0003, with its values, is accepted, but the table stays
+  proposed with S2 to S4, which ADR 0003's rule 1 judges against. Options: A, freeze it now;
+  B, freeze it with S2 to S4. Recommendation: B.
+
+Open follow-up: the dispatcher fix of D3, a separate C++ change with its own gate and review, after
+T0. It lets the host policy's CPU-extension limit reach the batch covariance kernel through the
+universal-SPMD dispatcher (T0.md, Commands); the sse2 and avx2 cells then leave `[pending]` in
+`dev/gates/bench/covariance.toml` and the A/A run is repeated. Gate G needs those cells.
 
 Decided on 29 Nov 2026:
 
+- D1, stage budgets and gate G thresholds: option B. `[stages.S1]` is frozen (size +0 %, the clean
+  builds being bit-identical; clean build time +15 %); S2 to S4 stay proposed until the A/A run of
+  `x bench` meets its precision on the tuned runner. Not taken: A, freeze all; C, other values.
+- D2, host tuning: option B, then C for cells still short. Benchmark windows on `onedal-gnr` set
+  the performance governor and a fixed uncore frequency on the benchmark socket, keep Kubernetes
+  off it by cpuset and pause unattended upgrades, and restore all of it afterwards; `x bench`
+  records the state in its host conditions. Not taken: A, no tuning.
+- D3, ISA dimension: option B, the dispatcher fix above. Until it lands the sse2 and avx2 cells
+  are not measured and no part of T0's gate, which says so. Not taken: A, accept MKL-only ISA
+  cells; C, a runner without AVX-512.
+- D4 and go/no-go thresholds: ADR 0003, as drafted, and ADR 0004 are Accepted.
 - C4 ([inventory](inventory/covariance.md), section 8), kernel scratch: option A, the oneDAL
   backend and the T3 reduce shim allocate and the kernel never does (B2, B3, T3). Not taken: B, an
   allocator callback (an ADR superseding ADR 0002's memory row), and C, one worst-case workspace

@@ -1,6 +1,6 @@
 # 0004. oneDAL interfaces first, DAAL as a thin adapter
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 DAAL interfaces are to be retired in favour of oneDAL interfaces; this migration must make that
@@ -43,7 +43,7 @@ DAAL, and there is no host BLAS, VML or VSL wrapper on the oneDAL side
   (`budgets.toml` `[legacy]`, may only fall); `dev/gates/baselines/T0.json` records the full
   export lists, and `x build` fails a build whose list differs. `libonedal_core.so` exports 7266
   symbols, 2201 of them in `daal::...::internal` (the `.github/.abignore` pattern), 54 of them
-  of `Covariance{DenseBatch,DenseOnline}Kernel`. Accepted when the owner approves (plan.md B6).
+  of `Covariance{DenseBatch,DenseOnline}Kernel`. Approved by the owner on 29 Nov 2026 (plan.md B6).
 
 ## Consequences
 - Retiring DAAL later means deleting adapters, not kernels; the exported kernel classes stay until

@@ -25,9 +25,9 @@ reason = "E1 applies PR 3938: a trailing color on every rule; .github/CODEOWNERS
 [[change]]
 path = "dev/gates/budgets.toml"
 old = "(absent)"
-new = "b7dd9bf2df16a033eaba8d990f583e4dab86d2e2cca41921aa8705d865bd9ecf"
-since = "ab2b181dab18bd1ff279b746faa509320e22295649ad8ab2722b8308bea1b2be"
-reason = "T0 proposes the stage budgets and gate G thresholds from its baseline (dev/gates/results/T0.json), all with status \"proposed\", none frozen: S1 size_growth_pct 0 (the clean builds of the pin were bit-identical) and build_time_growth_pct 15 (the baseline's three clean builds took Make 26.7 to 27.7 s and Bazel 32.0 to 34.6 s; 15 % is several times that spread, as the host is not tuned, plan.md B6 D2); S2 and S3 size 1.0 and build time 20 (room for the new kernel), perf margin 2 at 20 pairs and 0.95 (twice the predeclared +-1 % precision of x bench); S4 size 0.5; gate_g min_benefit_pct 25, max_perf_cost_pct 2, max_size_cost_pct 0.1 (ADR 0003). accuracy_rel_tol stays unset (T4a, per dtype). Nothing is loosened: every value was unset or n/a."
+new = "083872fd8de536af06f3ebbba084e33e4f3520cd71f28cbb420b3367f20e23e3"
+since = "b7dd9bf2df16a033eaba8d990f583e4dab86d2e2cca41921aa8705d865bd9ecf"
+reason = "Owner decision of 29 Nov 2026 (plan.md B6): [stages.S1] is frozen (status \"frozen\", frozen = true) with its proposed values unchanged, size_growth_pct 0 and build_time_growth_pct 15; S2 to S4 and gate_g stay \"proposed\" until the A/A run of x bench meets its precision on the tuned runner. Only status, frozen and a comment change; no value moves."
 
 [[change]]
 path = "dev/gates/baselines/T0.json"

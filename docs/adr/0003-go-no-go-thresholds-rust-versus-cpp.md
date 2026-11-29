@@ -1,6 +1,6 @@
 # 0003. Go/no-go thresholds for Rust versus C++
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 Gate G decides whether CPU kernels move to Rust or to modern C++ (plan B4): T4c writes the
