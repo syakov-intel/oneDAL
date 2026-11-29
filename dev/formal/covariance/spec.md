@@ -34,7 +34,7 @@ including the reduce: `_daal_static_threader_reduce` partitions statically and j
 deterministically, so the same thread count, `cpu_macro_block` and `cpu_grain_size` give the same
 partition and join order (P13).
 Otherwise results match the reference oracle within `accuracy_rel_tol` of the stage in
-`dev/gates/budgets.toml` (unset until T0). A reordered reduction is a contract change and is
+`dev/gates/budgets.toml` (unset at T0: per-dtype values come with the oracle, T4a). A reordered reduction is a contract change and is
 recorded here. Edge cases (one row with `bias = false`, constant column for `cor_matrix`, NaN and
 infinity) keep today's DAAL behavior, recorded at T4a.
 

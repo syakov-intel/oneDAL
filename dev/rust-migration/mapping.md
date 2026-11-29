@@ -9,20 +9,20 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A1 | `AGENTS.md` is a router within 150 lines | gate | `x check doc_budgets`, `x check router` |
 | A1 | ADR: one decision per file, 60 lines, stable path, index with status and supersession | gate | `x check adr_index`, `x check doc_budgets` |
 | A1 | One `spec.md` per algorithm | gate | `x check spec_evidence`; `dev/formal/_template/spec.md` |
-| A1 | Evidence: one results JSON per tracer or slice, with SHA and toolchain | invariant; deferred | charter; the results check is added with the first results file (T0) |
+| A1 | Evidence: one results JSON per tracer or slice, with SHA and toolchain | invariant, gate | charter; `x check results`; `dev/gates/results/T0.json` |
 | A2 | Layout: `rust/kernels`, `rust/ffi`, `rust/isa`, `docs/adr`, `dev/formal/<algo>`, `dev/gates` | invariant | `rust/AGENTS.md`, `AGENTS.md`; directories created by T1 |
 | A2 | `x` verbs build, test, bench, verify, check, zone, review | gate | `python dev/gates/x --help`; `x check router` |
 | A3 | ADR template, when-to-write rule, immutability of accepted ADRs | gate | `docs/adr/README.md`; `x check adr_index` (base comparison) |
 | A3 | At most one ADR per tracer or slice | invariant | charter, slice template; review |
 | A3 | ADRs 0001, 0002, 0004 at E4; 0009 drafted at E6; 0010 supersedes 0001; 0011 supersedes 0010 | ADR | `docs/adr/` |
-| A3 | ADRs 0003, 0005, 0006, 0007, 0008; 0009 final | deferred | T0, T1, T2, T3, G and T6, T5 |
+| A3 | ADR 0003 (Proposed at T0); 0005, 0006, 0007, 0008; 0009 final | ADR; deferred | `docs/adr/`; T1, T2, T3, G and T6, T5 |
 | A3 | Reuse versus invent, from an inventory regenerated at the pin | ADR, gate | ADR 0002; `x check inventory`; `dev/gates/tools/reuse_inventory.py` |
 | A3 | IPP use confirmed at the pin | gate | `dev/gates/reuse-inventory.md` (IPP section), `x check inventory` |
 | A3 | Shims wrap `service_*`, MKL and reference variants | invariant, gate | ADR 0002; T3 gate (MKL and OpenBLAS) |
 | A3 | Kernels called from `backend/cpu`, plain buffers, no `NumericTable` | ADR, gate | ADR 0004; T4a gate |
 | A3 | Kernels depend only on oneDAL-side interfaces; DAAL-backed bodies and DAAL interfaces listed as debt (shim, body, interface) | ADR | ADR 0004; slice template record; inventory section 3 |
 | A3 | DAAL class is a thin adapter onto the same kernel | ADR, gate | ADR 0004; T4a gate |
-| A3 | No new `daal/` include; DAAL-include count only falls | deferred | check activated at T0 (102 files at the pin) |
+| A3 | No new `daal/` include; DAAL-include count only falls | gate | `x check daal_includes`; `budgets.toml` `[legacy]` (102 at the pin) |
 | A3 | Correctness tiers: spec, oracle, Lean, TLA+, evidence check | gate | `x verify <algo>` (`--slow` for Lean and TLA+); `x check spec_evidence` (links and runner forms only; running the command is the proof) |
 | A3 | Spec evidence check tested on fixtures | gate | `dev/gates/fixtures/spec_evidence/` |
 | A3 | Oracle: exact rationals or high precision with residual checks; adversarial inputs; differential test | deferred | covariance spec P7, P10 (T4a, T4b); slice template |
@@ -56,15 +56,15 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | B2 | `csr_table` input to dense covariance through the new path, with a test | deferred | spec P14, P15; T4a, T4b gates |
 | B2 | Stages S1 to S4 with rollback; done only at S4; deletion per platform | invariant, gate | charter "Stages"; slice template; T5, T6 |
 | B3 | Acceptance criteria per stage | gate | charter table; `[stages.*]` in `budgets.toml`; T0 checks |
-| B3 | Public symbols: the full export list, exported kernel classes kept as adapters (C8) | ADR; deferred | ADR 0004; T0 baseline and symbol check; T5 gate |
-| B3 | Budgets frozen per stage before measuring; A/A shows precision only | gate | `x check budgets` (`frozen`); T0 |
+| B3 | Public symbols: the full export list, exported kernel classes kept as adapters (C8) | ADR, gate | ADR 0004; `dev/gates/baselines/T0.json`; `x build` and `x check identity`, `baseline`; T5 gate |
+| B3 | Budgets frozen per stage before measuring; A/A shows precision only | gate | `x check budgets` (`status`: proposed at T0, frozen by the owner); `x bench`, `x check bench_stats` |
 | B3 | Every gate is one `x` invocation, exit 0 or 1, one results JSON | invariant | ADR 0011; charter |
 | B4 | Tracer ladder with questions, gates and kill criteria | gate | `dev/rust-migration/tracers/` |
 | B4 | T2 and T3 standalone; Make and Bazel share sources and flags from T1 | invariant | T1, T2, T3 |
 | B4 | Each tracer: results JSON, at most one ADR, review, no net growth of `AGENTS.md` | invariant | charter "How to work" |
-| B4 | Rust versus C++ decided by evidence; a tie favors C++ | gate, ADR | T4c, gate G; `[gate_g]`; ADRs 0003, 0008 |
+| B4 | Rust versus C++ decided by evidence; a tie favors C++ | gate, ADR | T4c, gate G; `[gate_g]` (proposed); ADR 0003 (Proposed), 0008 |
 | B4 | Reordered reductions recorded in the spec | invariant | spec template; `rust/AGENTS.md` |
 | B4 | Reduce shim keeps the legacy partition and join order | deferred | T3 gate; covariance spec P13 |
 | B4 | Shims for every service the kernel uses; known legacy behaviours fixed only as a separate gated change | invariant; deferred | plan.md B2; T3, T4a; slice template |
 | B5 | Architecture document, slice order, no-regret C++ track with rebaseline | invariant | charter "After gate G"; slice template |
-| Plan | Phase M runners named; nothing pushed without asking | invariant | charter "Runners", "How to work" |
+| Plan | Phase M runners named; nothing pushed without asking | invariant | T0 "Runners"; charter "Runners", "How to work" |

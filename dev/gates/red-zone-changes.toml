@@ -27,4 +27,82 @@ path = "dev/gates/budgets.toml"
 old = "(absent)"
 new = "b7dd9bf2df16a033eaba8d990f583e4dab86d2e2cca41921aa8705d865bd9ecf"
 since = "ab2b181dab18bd1ff279b746faa509320e22295649ad8ab2722b8308bea1b2be"
-reason = "T0 proposes the stage budgets and gate G thresholds from its baseline (dev/gates/results/T0.json), all with status \"proposed\", none frozen: S1 size_growth_pct 0 (three clean builds of the pin were bit-identical) and build_time_growth_pct 15 (Make 27.5 to 28.8 s, Bazel 29.2 to 32.9 s; the widest deviation, 5.6 %, times about 2.5); S2 and S3 size 1.0 and build time 20 (room for the new kernel), perf margin 2 at 20 pairs and 0.95 (twice the predeclared +-1 % precision of x bench); S4 size 0.5; gate_g min_benefit_pct 25, max_perf_cost_pct 2, max_size_cost_pct 0.1 (ADR 0003). accuracy_rel_tol stays unset (T4a, per dtype). Nothing is loosened: every value was unset or n/a."
+reason = "T0 proposes the stage budgets and gate G thresholds from its baseline (dev/gates/results/T0.json), all with status \"proposed\", none frozen: S1 size_growth_pct 0 (three clean builds of the pin were bit-identical) and build_time_growth_pct 15 (the baseline's three clean builds took Make 27.2 to 27.8 s and Bazel 31.9 to 33.3 s; 15 % is several times that spread, as the host is not tuned, plan.md B6 D2); S2 and S3 size 1.0 and build time 20 (room for the new kernel), perf margin 2 at 20 pairs and 0.95 (twice the predeclared +-1 % precision of x bench); S4 size 0.5; gate_g min_benefit_pct 25, max_perf_cost_pct 2, max_size_cost_pct 0.1 (ADR 0003). accuracy_rel_tol stays unset (T4a, per dtype). Nothing is loosened: every value was unset or n/a."
+
+[[change]]
+path = "dev/gates/baselines/T0.json"
+old = "(absent)"
+new = "5bdbb055888360c1f1fc1a6154569b4ec80c01df78af68d2168d195d491c9efd"
+reason = "T0 baseline manifest, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: per library of the Make and Bazel releases SONAME, DT_NEEDED, RUNPATH, version needs, export count and sha256, normalized size, file sha256; the three clean build times; host and toolchain."
+
+[[change]]
+path = "dev/gates/baselines/T0/abi/libonedal.so.4.0.abi"
+old = "(absent)"
+new = "3ec182c5fac4cf48db00d03ee2b3d365c78d980d1dff1e5638f5891c56e2b8b4"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the abidw corpus of one Make release library (no DWARF, so ELF symbols only). x build runs abidiff of it against every later build and fails any status but 0."
+
+[[change]]
+path = "dev/gates/baselines/T0/abi/libonedal_core.so.4.0.abi"
+old = "(absent)"
+new = "a2f4582feac87b160e05bae6b31c7ecd7662459a32665d8401ae2eb17d81b05b"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the abidw corpus of one Make release library (no DWARF, so ELF symbols only). x build runs abidiff of it against every later build and fails any status but 0."
+
+[[change]]
+path = "dev/gates/baselines/T0/abi/libonedal_parameters.so.4.0.abi"
+old = "(absent)"
+new = "c45242c2378c750a12765176fa4f9f50c6808720b2560dbc7d37aa71510bf7f9"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the abidw corpus of one Make release library (no DWARF, so ELF symbols only). x build runs abidiff of it against every later build and fails any status but 0."
+
+[[change]]
+path = "dev/gates/baselines/T0/abi/libonedal_thread.so.4.0.abi"
+old = "(absent)"
+new = "238a2db4e4d54e31c14167939acdd969616b611be4d2b90819b51bd72b3098f7"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the abidw corpus of one Make release library (no DWARF, so ELF symbols only). x build runs abidiff of it against every later build and fails any status but 0."
+
+[[change]]
+path = "dev/gates/baselines/T0/bazel/libonedal.so.4.0.exports"
+old = "(absent)"
+new = "0565256cd841e9d42c84f1bc0495a770bd4dd1e48386b92b51ce31ea0a91193d"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the full export list of one library of the bazel release (readelf --dyn-syms; defined GLOBAL, WEAK or UNIQUE symbols with DEFAULT or PROTECTED visibility). x build compares every later build with it."
+
+[[change]]
+path = "dev/gates/baselines/T0/bazel/libonedal_core.so.4.0.exports"
+old = "(absent)"
+new = "79f56283071548f865b7a53b40d8fb823cc069b512515947d08c822fa405c8b1"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the full export list of one library of the bazel release (readelf --dyn-syms; defined GLOBAL, WEAK or UNIQUE symbols with DEFAULT or PROTECTED visibility). x build compares every later build with it."
+
+[[change]]
+path = "dev/gates/baselines/T0/bazel/libonedal_parameters.so.4.0.exports"
+old = "(absent)"
+new = "529da89ab9debaa092c54720c0c9cd7d840df81f43b9fc2eba3339fa7e31dff5"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the full export list of one library of the bazel release (readelf --dyn-syms; defined GLOBAL, WEAK or UNIQUE symbols with DEFAULT or PROTECTED visibility). x build compares every later build with it."
+
+[[change]]
+path = "dev/gates/baselines/T0/bazel/libonedal_thread.so.4.0.exports"
+old = "(absent)"
+new = "db25f23df05a5b0f3f5cf9df64aec4589f251cb291332975d7f84adf544dda18"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the full export list of one library of the bazel release (readelf --dyn-syms; defined GLOBAL, WEAK or UNIQUE symbols with DEFAULT or PROTECTED visibility). x build compares every later build with it."
+
+[[change]]
+path = "dev/gates/baselines/T0/make/libonedal.so.4.0.exports"
+old = "(absent)"
+new = "0565256cd841e9d42c84f1bc0495a770bd4dd1e48386b92b51ce31ea0a91193d"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the full export list of one library of the make release (readelf --dyn-syms; defined GLOBAL, WEAK or UNIQUE symbols with DEFAULT or PROTECTED visibility). x build compares every later build with it."
+
+[[change]]
+path = "dev/gates/baselines/T0/make/libonedal_core.so.4.0.exports"
+old = "(absent)"
+new = "79f56283071548f865b7a53b40d8fb823cc069b512515947d08c822fa405c8b1"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the full export list of one library of the make release (readelf --dyn-syms; defined GLOBAL, WEAK or UNIQUE symbols with DEFAULT or PROTECTED visibility). x build compares every later build with it."
+
+[[change]]
+path = "dev/gates/baselines/T0/make/libonedal_parameters.so.4.0.exports"
+old = "(absent)"
+new = "529da89ab9debaa092c54720c0c9cd7d840df81f43b9fc2eba3339fa7e31dff5"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the full export list of one library of the make release (readelf --dyn-syms; defined GLOBAL, WEAK or UNIQUE symbols with DEFAULT or PROTECTED visibility). x build compares every later build with it."
+
+[[change]]
+path = "dev/gates/baselines/T0/make/libonedal_thread.so.4.0.exports"
+old = "(absent)"
+new = "2b9411c2367692a566af9a69aa71247c66e0cecca712a643e8cdc195c093badd"
+reason = "T0 baseline, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: the full export list of one library of the make release (readelf --dyn-syms; defined GLOBAL, WEAK or UNIQUE symbols with DEFAULT or PROTECTED visibility). x build compares every later build with it."

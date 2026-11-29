@@ -1,0 +1,561 @@
+{
+ "build_wall_s": {
+  "bazel": [
+   33.26,
+   31.94,
+   32.46
+  ],
+  "make": [
+   27.22,
+   27.73,
+   27.78
+  ]
+ },
+ "commands": {
+  "bazel": "bazel build //:release --release_dpc=false",
+  "make": "make -f makefile daal oneapi_c PLAT=lnx32e -j<nproc>"
+ },
+ "conditions": {
+  "epp": [
+   "balance_performance"
+  ],
+  "governors": [
+   "powersave"
+  ],
+  "kernel": "6.8.0-151-generic",
+  "loadavg": "3.68 7.45 10.64 1/6696 851082",
+  "no_turbo": "0",
+  "services_last_cpu": {
+   "calico-node": [
+    65,
+    140,
+    245,
+    261,
+    305,
+    339
+   ],
+   "containerd": [
+    46
+   ],
+   "containerd-shim": [
+    38,
+    64,
+    125,
+    173,
+    229,
+    266,
+    269,
+    276,
+    281,
+    297,
+    298,
+    304,
+    308,
+    319,
+    327,
+    344,
+    354,
+    375,
+    382
+   ],
+   "etcd": [
+    321
+   ],
+   "kube-apiserver": [
+    235
+   ],
+   "kube-controller": [
+    94,
+    169
+   ],
+   "kube-proxy": [
+    367
+   ],
+   "kube-scheduler": [
+    128
+   ],
+   "kubelet": [
+    179
+   ]
+  },
+  "smt_active": "1",
+  "uptime_s": 15179.39,
+  "utc": "2026-11-29T16:58:30Z"
+ },
+ "host": {
+  "arch": "x86_64",
+  "cores": 384,
+  "cpu_model": "Intel(R) Xeon(R) 6972P",
+  "os": "Linux",
+  "ram_bytes": 1622930382848
+ },
+ "libdirs": {
+  "bazel": "bazel-bin/release/daal/latest/lib/intel64",
+  "make": "__release_lnx/daal/latest/lib/intel64"
+ },
+ "recorded_utc": "2026-11-29T17:01:57Z",
+ "sha": "133990d76999d3ae1d5cec96a54f3a1434094306",
+ "toolchain": {
+  "MKL": "2026.2.0",
+  "TBB": "2023.2.0",
+  "abidiff": "2.4.0",
+  "abidw": "2.4.0",
+  "ar": "2.42",
+  "bazel": "9.3.3",
+  "cargo": "1.100.1",
+  "cmake": "3.28.3",
+  "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "git": "2.43.0",
+  "icpx": "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)",
+  "icx": "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)",
+  "java": "21.0.13.1",
+  "lake": "5.0.0-src+611c117",
+  "make": "4.3",
+  "nm": "2.42",
+  "numactl": "2.0.18",
+  "oneDPL": "2022.14.0",
+  "perf": "6.8.12",
+  "python": "3.12.3",
+  "readelf": "2.42",
+  "rustc": "1.100.1",
+  "size": "2.42",
+  "unzip": "6.00",
+  "unzstd": "1.5.5"
+ },
+ "trees": {
+  "bazel": {
+   "links": {
+    "libonedal.so": "libonedal.so.4",
+    "libonedal.so.4": "libonedal.so.4.0",
+    "libonedal_core.so": "libonedal_core.so.4",
+    "libonedal_core.so.4": "libonedal_core.so.4.0",
+    "libonedal_parameters.so": "libonedal_parameters.so.4",
+    "libonedal_parameters.so.4": "libonedal_parameters.so.4.0",
+    "libonedal_thread.so": "libonedal_thread.so.4",
+    "libonedal_thread.so.4": "libonedal_thread.so.4.0"
+   },
+   "shared": {
+    "libonedal.so.4.0": {
+     "bss": 43976,
+     "comment": [
+      "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+     ],
+     "data": 596328,
+     "dwarf": false,
+     "export_count": 3574,
+     "exports_sha256": "0565256cd841e9d42c84f1bc0495a770bd4dd1e48386b92b51ce31ea0a91193d",
+     "file_bytes": 10500888,
+     "file_sha256": "9265c8d5152434e0655c06bd6cfa82e67e9341cc7beedeec34032f55cf586204",
+     "needed": [
+      "libstdc++.so.6",
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+     ],
+     "normalized_bytes": 8357565,
+     "rpath": [],
+     "runpath": [],
+     "soname": "libonedal.so.4",
+     "text": 7717261,
+     "version_defs": [],
+     "version_needs": [
+      "ld-linux-x86-64.so.2: GLIBC_2.3",
+      "libc.so.6: GLIBC_2.14",
+      "libc.so.6: GLIBC_2.2.5",
+      "libc.so.6: GLIBC_2.3.4",
+      "libc.so.6: GLIBC_2.32",
+      "libc.so.6: GLIBC_2.34",
+      "libc.so.6: GLIBC_2.38",
+      "libc.so.6: GLIBC_2.4",
+      "libgcc_s.so.1: GCC_3.0",
+      "libm.so.6: GLIBC_2.29",
+      "libstdc++.so.6: CXXABI_1.3",
+      "libstdc++.so.6: CXXABI_1.3.11",
+      "libstdc++.so.6: CXXABI_1.3.13",
+      "libstdc++.so.6: CXXABI_1.3.3",
+      "libstdc++.so.6: CXXABI_1.3.9",
+      "libstdc++.so.6: GLIBCXX_3.4",
+      "libstdc++.so.6: GLIBCXX_3.4.11",
+      "libstdc++.so.6: GLIBCXX_3.4.15",
+      "libstdc++.so.6: GLIBCXX_3.4.19",
+      "libstdc++.so.6: GLIBCXX_3.4.20",
+      "libstdc++.so.6: GLIBCXX_3.4.21",
+      "libstdc++.so.6: GLIBCXX_3.4.26",
+      "libstdc++.so.6: GLIBCXX_3.4.32",
+      "libstdc++.so.6: GLIBCXX_3.4.9"
+     ]
+    },
+    "libonedal_core.so.4.0": {
+     "bss": 61104,
+     "comment": [
+      "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+     ],
+     "data": 1084744,
+     "dwarf": false,
+     "export_count": 7266,
+     "exports_sha256": "79f56283071548f865b7a53b40d8fb823cc069b512515947d08c822fa405c8b1",
+     "file_bytes": 109897096,
+     "file_sha256": "78776303ca2f915d81cf03929c039cabd896d247caf95c78e2caf8c809410e55",
+     "needed": [
+      "libstdc++.so.6",
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+     ],
+     "normalized_bytes": 97727454,
+     "rpath": [],
+     "runpath": [],
+     "soname": "libonedal_core.so.4",
+     "text": 96581606,
+     "version_defs": [],
+     "version_needs": [
+      "ld-linux-x86-64.so.2: GLIBC_2.3",
+      "libc.so.6: GLIBC_2.14",
+      "libc.so.6: GLIBC_2.2.5",
+      "libc.so.6: GLIBC_2.3.4",
+      "libc.so.6: GLIBC_2.34",
+      "libc.so.6: GLIBC_2.38",
+      "libc.so.6: GLIBC_2.4",
+      "libgcc_s.so.1: GCC_3.0",
+      "libm.so.6: GLIBC_2.2.5",
+      "libm.so.6: GLIBC_2.29",
+      "libstdc++.so.6: CXXABI_1.3",
+      "libstdc++.so.6: CXXABI_1.3.5",
+      "libstdc++.so.6: CXXABI_1.3.9",
+      "libstdc++.so.6: GLIBCXX_3.4",
+      "libstdc++.so.6: GLIBCXX_3.4.11",
+      "libstdc++.so.6: GLIBCXX_3.4.19",
+      "libstdc++.so.6: GLIBCXX_3.4.21",
+      "libstdc++.so.6: GLIBCXX_3.4.26",
+      "libstdc++.so.6: GLIBCXX_3.4.32",
+      "libstdc++.so.6: GLIBCXX_3.4.9"
+     ]
+    },
+    "libonedal_parameters.so.4.0": {
+     "bss": 320,
+     "comment": [
+      "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+     ],
+     "data": 2784,
+     "dwarf": false,
+     "export_count": 81,
+     "exports_sha256": "529da89ab9debaa092c54720c0c9cd7d840df81f43b9fc2eba3339fa7e31dff5",
+     "file_bytes": 140000,
+     "file_sha256": "9ce05f68c1faac8733706451225f748a5b322211682f966c0633cb806d96c507",
+     "needed": [
+      "libonedal.so.4",
+      "libstdc++.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6"
+     ],
+     "normalized_bytes": 86559,
+     "rpath": [],
+     "runpath": [],
+     "soname": "libonedal_parameters.so.4",
+     "text": 83455,
+     "version_defs": [],
+     "version_needs": [
+      "libc.so.6: GLIBC_2.14",
+      "libc.so.6: GLIBC_2.2.5",
+      "libc.so.6: GLIBC_2.32",
+      "libc.so.6: GLIBC_2.4",
+      "libgcc_s.so.1: GCC_3.0",
+      "libstdc++.so.6: CXXABI_1.3",
+      "libstdc++.so.6: CXXABI_1.3.9",
+      "libstdc++.so.6: GLIBCXX_3.4",
+      "libstdc++.so.6: GLIBCXX_3.4.15",
+      "libstdc++.so.6: GLIBCXX_3.4.21",
+      "libstdc++.so.6: GLIBCXX_3.4.26",
+      "libstdc++.so.6: GLIBCXX_3.4.32",
+      "libstdc++.so.6: GLIBCXX_3.4.9"
+     ]
+    },
+    "libonedal_thread.so.4.0": {
+     "bss": 288,
+     "comment": [
+      "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+     ],
+     "data": 11088,
+     "dwarf": false,
+     "export_count": 69,
+     "exports_sha256": "db25f23df05a5b0f3f5cf9df64aec4589f251cb291332975d7f84adf544dda18",
+     "file_bytes": 794472,
+     "file_sha256": "6a3f57967e47f43e028dad49b35e7e3e4eb18391123014c21c6a842806d7cf34",
+     "needed": [
+      "libtbb.so.12",
+      "libtbbmalloc.so.2",
+      "libstdc++.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6"
+     ],
+     "normalized_bytes": 535344,
+     "rpath": [],
+     "runpath": [],
+     "soname": "libonedal_thread.so.4",
+     "text": 523968,
+     "version_defs": [],
+     "version_needs": [
+      "libc.so.6: GLIBC_2.14",
+      "libc.so.6: GLIBC_2.2.5",
+      "libc.so.6: GLIBC_2.3.4",
+      "libc.so.6: GLIBC_2.32",
+      "libc.so.6: GLIBC_2.34",
+      "libc.so.6: GLIBC_2.4",
+      "libc.so.6: GLIBC_2.7",
+      "libgcc_s.so.1: GCC_3.0",
+      "libstdc++.so.6: CXXABI_1.3",
+      "libstdc++.so.6: CXXABI_1.3.11",
+      "libstdc++.so.6: CXXABI_1.3.5",
+      "libstdc++.so.6: CXXABI_1.3.9",
+      "libstdc++.so.6: GLIBCXX_3.4",
+      "libstdc++.so.6: GLIBCXX_3.4.14",
+      "libstdc++.so.6: GLIBCXX_3.4.22"
+     ]
+    }
+   },
+   "static": {
+    "libonedal.a": {
+     "bss": 21753,
+     "data": 384012,
+     "file_bytes": 40752098,
+     "file_sha256": "c7560faa27610aab37451604f51e523f02bb216bc26b84cfd6fec95387aa229b",
+     "members": 258,
+     "normalized_bytes": 9609689,
+     "text": 9203924
+    },
+    "libonedal_core.a": {
+     "bss": 74659,
+     "data": 2115312,
+     "file_bytes": 220860042,
+     "file_sha256": "2bf962d6078cce133beed1a60f7a562ca33082ab144b2c13233bf7a645c49fd9",
+     "members": 1950,
+     "normalized_bytes": 57011707,
+     "text": 54821736
+    },
+    "libonedal_parameters.a": {
+     "bss": 760,
+     "data": 1536,
+     "file_bytes": 351190,
+     "file_sha256": "943182b79ffcd9ff36d3acf743a11a5b55ced81ada9ce276834166e359118edc",
+     "members": 9,
+     "normalized_bytes": 81394,
+     "text": 79098
+    },
+    "libonedal_thread.a": {
+     "bss": 275,
+     "data": 10128,
+     "file_bytes": 1328694,
+     "file_sha256": "e6c40e9d8468a43284548b69a9c60346a6a0fbacf385fdb9c5587477f56bf96e",
+     "members": 2,
+     "normalized_bytes": 485738,
+     "text": 475335
+    }
+   }
+  },
+  "make": {
+   "links": {
+    "libonedal.so": "libonedal.so.4",
+    "libonedal.so.4": "libonedal.so.4.0",
+    "libonedal_core.so": "libonedal_core.so.4",
+    "libonedal_core.so.4": "libonedal_core.so.4.0",
+    "libonedal_parameters.so": "libonedal_parameters.so.4",
+    "libonedal_parameters.so.4": "libonedal_parameters.so.4.0",
+    "libonedal_thread.so": "libonedal_thread.so.4",
+    "libonedal_thread.so.4": "libonedal_thread.so.4.0"
+   },
+   "shared": {
+    "libonedal.so.4.0": {
+     "bss": 43992,
+     "comment": [
+      "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+     ],
+     "data": 596440,
+     "dwarf": false,
+     "export_count": 3574,
+     "exports_sha256": "0565256cd841e9d42c84f1bc0495a770bd4dd1e48386b92b51ce31ea0a91193d",
+     "file_bytes": 10503368,
+     "file_sha256": "7c9a5e37d466c4031041cefcdd5ea7523a69fefcbf92b70cf9b12b89a7bbfa94",
+     "needed": [
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+     ],
+     "normalized_bytes": 8360432,
+     "rpath": [],
+     "runpath": [],
+     "soname": "libonedal.so.4",
+     "text": 7720000,
+     "version_defs": [],
+     "version_needs": [
+      "ld-linux-x86-64.so.2: GLIBC_2.3",
+      "libc.so.6: GLIBC_2.14",
+      "libc.so.6: GLIBC_2.2.5",
+      "libc.so.6: GLIBC_2.3.4",
+      "libc.so.6: GLIBC_2.32",
+      "libc.so.6: GLIBC_2.34",
+      "libc.so.6: GLIBC_2.38",
+      "libc.so.6: GLIBC_2.4",
+      "libgcc_s.so.1: GCC_3.0",
+      "libm.so.6: GLIBC_2.29"
+     ]
+    },
+    "libonedal_core.so.4.0": {
+     "bss": 61440,
+     "comment": [
+      "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+     ],
+     "data": 1084439,
+     "dwarf": false,
+     "export_count": 7266,
+     "exports_sha256": "79f56283071548f865b7a53b40d8fb823cc069b512515947d08c822fa405c8b1",
+     "file_bytes": 109817432,
+     "file_sha256": "8fa8da902b9a17535295de00b3bd4bfad4417bf90f37ab5233df8c64ac3d624f",
+     "needed": [
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+     ],
+     "normalized_bytes": 97655551,
+     "rpath": [],
+     "runpath": [],
+     "soname": "libonedal_core.so.4",
+     "text": 96509672,
+     "version_defs": [],
+     "version_needs": [
+      "ld-linux-x86-64.so.2: GLIBC_2.3",
+      "libc.so.6: GLIBC_2.14",
+      "libc.so.6: GLIBC_2.2.5",
+      "libc.so.6: GLIBC_2.3.4",
+      "libc.so.6: GLIBC_2.34",
+      "libc.so.6: GLIBC_2.38",
+      "libc.so.6: GLIBC_2.4",
+      "libgcc_s.so.1: GCC_3.0",
+      "libm.so.6: GLIBC_2.2.5",
+      "libm.so.6: GLIBC_2.29"
+     ]
+    },
+    "libonedal_parameters.so.4.0": {
+     "bss": 320,
+     "comment": [
+      "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+     ],
+     "data": 2784,
+     "dwarf": false,
+     "export_count": 81,
+     "exports_sha256": "529da89ab9debaa092c54720c0c9cd7d840df81f43b9fc2eba3339fa7e31dff5",
+     "file_bytes": 139384,
+     "file_sha256": "1a74e8c223fbced40ead6377f3a109cd93471185bccb695b917b876a0e0270e1",
+     "needed": [
+      "libonedal.so.4",
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6"
+     ],
+     "normalized_bytes": 86308,
+     "rpath": [],
+     "runpath": [],
+     "soname": "libonedal_parameters.so.4",
+     "text": 83204,
+     "version_defs": [],
+     "version_needs": [
+      "libc.so.6: GLIBC_2.14",
+      "libc.so.6: GLIBC_2.2.5",
+      "libc.so.6: GLIBC_2.32",
+      "libc.so.6: GLIBC_2.4",
+      "libgcc_s.so.1: GCC_3.0"
+     ]
+    },
+    "libonedal_thread.so.4.0": {
+     "bss": 288,
+     "comment": [
+      "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+     ],
+     "data": 11088,
+     "dwarf": false,
+     "export_count": 72,
+     "exports_sha256": "2b9411c2367692a566af9a69aa71247c66e0cecca712a643e8cdc195c093badd",
+     "file_bytes": 794256,
+     "file_sha256": "6d63d289c1e0ffebe974a81a0fe853aa28d3f769a273fefd0817192736ea1dec",
+     "needed": [
+      "libtbb.so.12",
+      "libtbbmalloc.so.2",
+      "libm.so.6",
+      "libgcc_s.so.1",
+      "libc.so.6"
+     ],
+     "normalized_bytes": 535226,
+     "rpath": [],
+     "runpath": [],
+     "soname": "libonedal_thread.so.4",
+     "text": 523850,
+     "version_defs": [],
+     "version_needs": [
+      "libc.so.6: GLIBC_2.14",
+      "libc.so.6: GLIBC_2.2.5",
+      "libc.so.6: GLIBC_2.3.4",
+      "libc.so.6: GLIBC_2.32",
+      "libc.so.6: GLIBC_2.34",
+      "libc.so.6: GLIBC_2.4",
+      "libc.so.6: GLIBC_2.7",
+      "libgcc_s.so.1: GCC_3.0"
+     ]
+    }
+   },
+   "static": {
+    "libonedal.a": {
+     "bss": 21753,
+     "data": 384012,
+     "file_bytes": 40764202,
+     "file_sha256": "1bbb4e5c86e4e4462b7a9acb8a15f6ef094b8aba2727527c9a565decdefad333",
+     "members": 258,
+     "normalized_bytes": 9609674,
+     "text": 9203909
+    },
+    "libonedal_core.a": {
+     "bss": 74659,
+     "data": 2115312,
+     "file_bytes": 220928968,
+     "file_sha256": "457f0b182c5dd06a1144d7c93c288e628985bf15119ca8db569941e9bb1ab854",
+     "members": 1950,
+     "normalized_bytes": 57013011,
+     "text": 54823040
+    },
+    "libonedal_parameters.a": {
+     "bss": 760,
+     "data": 1536,
+     "file_bytes": 351634,
+     "file_sha256": "bd72e338663f15101b3fae39eb9f031e3356d08c552fa962e47c27b320ccacb5",
+     "members": 9,
+     "normalized_bytes": 81394,
+     "text": 79098
+    },
+    "libonedal_thread.a": {
+     "bss": 275,
+     "data": 10128,
+     "file_bytes": 1328694,
+     "file_sha256": "a24644dffcc96d1c5619c9bbcf29b6acd93bb3dd94818a80f5a795c15f42ae40",
+     "members": 2,
+     "normalized_bytes": 485738,
+     "text": 475335
+    }
+   }
+  }
+ }
+}

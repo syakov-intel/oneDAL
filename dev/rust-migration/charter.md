@@ -113,7 +113,7 @@ The A/A run only shows the harness reaches the required precision; it does not s
 ## Runners
 
 Phase E runs on Windows without `cargo`, `rustc` or `bazel`; only the Windows part of T0 can run
-there. Phase M needs named runners: at least one Linux host with icx, MKL, TBB, the pinned Rust,
-Lean and TLC. T0 names the runner matrix.
+there. Phase M runs on named runners with icx, MKL, TBB, the pinned Rust, Lean and TLC; the matrix
+is in [T0](tracers/T0.md) (Linux x86-64: `onedal-gnr`; other platforms: no runner yet).
 
 Requirement coverage: [mapping.md](mapping.md). Owner decisions still open: [plan.md](plan.md), B6.

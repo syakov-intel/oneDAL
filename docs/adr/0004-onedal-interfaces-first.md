@@ -39,8 +39,11 @@ DAAL, and there is no host BLAS, VML or VSL wrapper on the oneDAL side
   (T0, Windows part), sections 1 to 3; the exported kernel classes, section 4 and C8.
 - DAAL-include count at the pin: 102 files (reuse inventory, DAAL coupling; reconciled in the
   inventory, section 7).
-- To confirm at T0 on Linux: the include-count check and the export-list baseline; this ADR
-  becomes Accepted then.
+- Confirmed at T0 on Linux x86-64: `x check daal_includes` holds the count at 102
+  (`budgets.toml` `[legacy]`, may only fall); `dev/gates/baselines/T0.json` records the full
+  export lists, and `x build` fails a build whose list differs. `libonedal_core.so` exports 7266
+  symbols, 2201 of them in `daal::...::internal` (the `.github/.abignore` pattern), 54 of them
+  of `Covariance{DenseBatch,DenseOnline}Kernel`. Accepted when the owner approves (plan.md B6).
 
 ## Consequences
 - Retiring DAAL later means deleting adapters, not kernels; the exported kernel classes stay until

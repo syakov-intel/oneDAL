@@ -267,8 +267,33 @@ Reordered reductions are a numerical-contract choice, recorded in the spec.
 
 ## B6. Open decisions (owner)
 
-None open. A tracer's inventory (T0) adds new ones here, with options and a recommendation, each
-needed before the tracer it names. Decided on 29 Nov 2026:
+Raised by T0 (`dev/gates/results/T0.json`), each with options and a recommendation:
+
+- D1, stage budgets and gate G thresholds, needed before T1 measures: `budgets.toml` holds them
+  with `status = "proposed"` and ADR 0003 is Proposed. S1: size +0 % (three clean builds were
+  bit-identical), clean build time +15 % (Make 27.2 to 27.8 s, Bazel 31.9 to 33.3 s); S2 and S3:
+  size +1 %, build time +20 %, perf margin 2 % at 20 pairs and 95 %; S4: size +0.5 %; gate G:
+  benefit 25 %, perf cost 2 %, size cost 0.1 %. Options: A, freeze all as proposed; B, freeze S1
+  now and S2 to S4 with gate G after D2, since a 2 % margin holds only where the precision does;
+  C, other values. Recommendation: B.
+- D2, host tuning for `x bench`, needed before T2 measures: the A/A run misses the +-1 % precision
+  in 79 of 140 cells (5 of 40 single-thread, 20 of 30 at 8 threads, 16 of 30 at 32, 38 of 40 at 96;
+  intervals up to -28 % to +31 %), so the harness cannot resolve a 2 % margin there. Scaled by
+  1/sqrt(pairs), the worst cells would need thousands of pairs. Kubernetes and container processes
+  run on socket 1, the governor is powersave, turbo and SMT are on (host conditions in the results).
+  Options: A, no tuning: those cells
+  stay inconclusive, which fails S2 and makes a go at gate G impossible; B, tune the runner for
+  benchmark windows (performance governor, a fixed uncore frequency, Kubernetes and other services
+  kept off socket 1 by cpuset, unattended-upgrades paused), then rerun the A/A; C, harness only:
+  more pairs or longer runs for the noisy cells. Recommendation: B, then C for cells still short.
+- D3, ISA dimension, needed before T2: batch covariance ignores the host policy's CPU-extension
+  limit (T0.md, Commands), so ISA cells limit MKL only. Options: A, accept that; B, a separate C++
+  change that passes the policy through the universal-SPMD dispatcher, with its own gate (B2: a
+  known behaviour is fixed only that way); C, a runner without AVX-512 for the AVX2 tier.
+  Recommendation: B.
+- D4, ADR 0004 to Accepted: T0 confirmed its checks. Recommendation: accept.
+
+Decided on 29 Nov 2026:
 
 - C4 ([inventory](inventory/covariance.md), section 8), kernel scratch: option A, the oneDAL
   backend and the T3 reduce shim allocate and the kernel never does (B2, B3, T3). Not taken: B, an

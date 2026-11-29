@@ -122,8 +122,8 @@ The spec states the same CPU semantics (`dev/formal/covariance/spec.md:16-19`, P
 | `daal/` or `daal::`, `cpp/oneapi/dal/algo/covariance` | first command with `-- cpp/oneapi/dal/algo/covariance` | 5: `backend/cpu/compute_kernel_common.{hpp,cpp}`, `compute_kernel_dense.cpp`, `partial_compute_kernel_dense.cpp`, `finalize_compute_kernel_dense.cpp` |
 | repository metric, covariance | | 4 (`compute_kernel_common.cpp` only references `daal::`) |
 
-The 102 recorded by the repository is confirmed; 116 is a wider definition. `budgets.toml` has
-no DAAL-include key, set or unset; T0 on Linux adds the budget (T0.md, "Checks activated").
+The 102 recorded by the repository is confirmed; 116 is a wider definition. T0 adds the budget,
+`budgets.toml` `[legacy].daal_include_files = 102`, held by `x check daal_includes`.
 
 ## 8. Contradictions with the plan, and open questions
 
