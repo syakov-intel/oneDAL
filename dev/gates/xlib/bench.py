@@ -160,10 +160,10 @@ def arm_libraries(arm: dict, cfg: dict) -> list[str]:
 
 
 def arms_problem(a: Path, b: Path, sums_a: list[str], sums_b: list[str]) -> str | None:
-    """Distinct trees asked for as A and B whose drivers map oneDAL libraries of the same content (the
-    sha256 of the files each arm's runs map): B would measure what A measures, however the trees alias
-    each other."""
-    if a != b and sorted(sums_a) == sorted(sums_b):
+    """Distinct trees asked for as A and B whose drivers map oneDAL libraries of the same content (the set
+    of sha256 of the files each arm's runs map, so a second copy of a file adds nothing): B would measure
+    what A measures, however the trees alias each other."""
+    if a != b and set(sums_a) == set(sums_b):
         return (f"{b.as_posix()} and {a.as_posix()}: the runs of both map oneDAL libraries of the same content "
                 "(sha256); an A/B run needs two different releases")
     return None

@@ -37,6 +37,22 @@ TREE_CHECK = False
 RUNS_IN = "x bench, on the T0 host"
 
 
+def _probe_problems(probe: dict) -> list[str]:
+    """bench.dispatch_lines on probe["config"], each driver process replaced by the recorded exit code and
+    output of its ISA (probe["runs"]), then the problems bench.dispatch_problems finds."""
+    def process(cmd, **_):
+        r = probe["runs"][cmd[cmd.index("--isa") + 1]]
+        return r["code"], r["out"]
+    arm = {"tag": "a", "driver": Path("/fixture/covariance_bench"), "libdir": Path("/fixture/lib")}
+    real, bench.capture = bench.capture, process
+    try:
+        return bench.dispatch_problems(bench.dispatch_lines(arm, probe["config"]), bench.pending(probe["config"])[0])[0]
+    except GateError as e:
+        return [str(e)]
+    finally:
+        bench.capture = real
+
+
 def run(ctx):
     if not ctx.fixture:
         return []
@@ -55,7 +71,9 @@ def run(ctx):
             out.append(f"calibrate {c['t_iter']} s: {got} timed calls, recorded {c['iters']}")
     if "config" in inputs:
         out += bench.config_problems(inputs["config"])
-    out += bench.dispatch_problems(inputs.get("dispatch", {}), set(inputs.get("dispatch_pending", [])))[0]
+    out += bench.dispatch_problems(inputs.get("dispatch", {}), set())[0]
+    if "probe" in inputs:
+        out += _probe_problems(inputs["probe"])
     for c in inputs.get("parse", []):
         try:
             bench.parse_run(c["name"], c["code"], c["out"])

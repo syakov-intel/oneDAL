@@ -3,7 +3,6 @@
 
 [common.files]
 'inputs.toml' = '''
-dispatch_pending = ["sse2"]
 [protocol]
 confidence = 0.95
 precision_pct = 1.0
@@ -59,7 +58,6 @@ options = ["cov"]
 [dispatch]
 "f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
 "f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]
-"f64.sse2" = ["probe failed: probe-f64.sse2: driver exited 1: abort"]
 [[parse]]
 name = "ok"
 code = 0
@@ -73,7 +71,33 @@ sums_b = ["o1", "c2"]
 a = "/r/a"
 b = "/r/a"
 sums_a = ["c1"]
-sums_b = ["c1"]'''
+sums_b = ["c1"]
+# A failed probe of a pending ISA is a note; the gated ISA's probe ran the kernel it asked for.
+[probe.config.protocol]
+seed = 1
+[probe.config.shapes]
+small = [1000, 16]
+[probe.config.isa]
+sse2 = "SSE4_2"
+avx512 = "AVX512"
+[probe.config.pending]
+isas = ["sse2"]
+reason = "pending dispatcher fix"
+[probe.config.runner.pinning]
+"1" = ["--physcpubind=96"]
+[[probe.config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["sse2", "avx512"]
+options = ["cov"]
+[probe.runs.avx512]
+code = 0
+out = "{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"maxrss_kib\": 1, \"loaded\": [\"/fixture/lib/libonedal_core.so.4\"], \"times_s\": [0.1]}\nisa_probe: CovarianceDenseBatchKernel<double, avx512>::compute\n"
+[probe.runs.sse2]
+code = 134
+out = "Aborted\n"
+'''
 
 [case.pass]
 
@@ -921,7 +945,7 @@ max_iters = 20000
 a = "/r/a"
 b = "/r/b"
 sums_a = ["c1", "o1"]
-sums_b = ["o1", "c1"]
+sums_b = ["o1", "c1", "c1"]
 '''
 
 [case.fail_parse_loaded_not_paths]
@@ -971,18 +995,38 @@ isas = ["avx512"]
 options = ["cov"]
 '''
 
-[case.fail_dispatch_gated_probe_failed]
-expect = ["f64.avx512: requested CovarianceDenseBatchKernel<double, avx512>::compute, ran probe failed: probe-f64.avx512: driver exited 1"]
-[case.fail_dispatch_gated_probe_failed.files]
+[case.fail_probe_gated_failed]
+expect = ["probe-f64.avx512: driver exited 134: Aborted"]
+[case.fail_probe_gated_failed.files]
 'inputs.toml' = '''
-dispatch_pending = ["sse2"]
 [protocol]
 confidence = 0.95
 precision_pct = 1.0
 measure_s = 0.3
 min_iters = 3
 max_iters = 20000
-[dispatch]
-"f64.avx512" = ["probe failed: probe-f64.avx512: driver exited 1: abort"]
-"f64.sse2" = ["probe failed: probe-f64.sse2: driver exited 1: abort"]
+[probe.config.protocol]
+seed = 1
+[probe.config.shapes]
+small = [1000, 16]
+[probe.config.isa]
+sse2 = "SSE4_2"
+avx512 = "AVX512"
+[probe.config.pending]
+isas = ["sse2"]
+reason = "pending dispatcher fix"
+[probe.config.runner.pinning]
+"1" = ["--physcpubind=96"]
+[[probe.config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["sse2", "avx512"]
+options = ["cov"]
+[probe.runs.avx512]
+code = 134
+out = "Aborted\n"
+[probe.runs.sse2]
+code = 134
+out = "Aborted\n"
 '''
