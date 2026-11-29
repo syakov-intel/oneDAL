@@ -40,7 +40,8 @@ Files under `git/` are committed to a throwaway repository (`ctx.repo`, used by 
 `tree` is the index, `work` the work tree, default `tree`), and `config core.fileMode false` turns
 mode tracking off. `history.txt` lines `<git mode> <blob> <path>` are a path's entries in commits
 after the pin (`pin`). `ledger-history/<n>/` is the tree of a commit after the base that changed the
-red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`) are read by their check.
+red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`, `commits/`) are
+read by their check.
 
 ## Review
 

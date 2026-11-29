@@ -15,10 +15,14 @@
 #===============================================================================
 """Review record (E7): a fresh, cross-vendor, settled record exists for the diff; run by `x review --enforce`."""
 
+import re
+import shutil
+import tempfile
 import tomllib
+from pathlib import Path
 
 from xlib import review
-from xlib.core import GateError
+from xlib.core import GateError, run as git_run, scratch_git_env
 
 # Records live outside the tree, so `x check` leaves this to `x review --enforce` on the trusted base.
 TREE_CHECK = False
@@ -39,13 +43,7 @@ def run(ctx):
             rerun = meta["rerun"]
             review.save_record(ctx.case / "records", rerun["stem"], rerun["output"], rerun["record"])
         if "follow" in meta:
-            # The round `x review --fixes-since` would follow: follow.round, from the diff follow.prior.
-            f = meta["follow"]
-            anchor, problem = review.round_to_follow(review.load_records(ctx.case / "records"), meta["base_sha"],
-                                                     f["prior"], meta["diff_sha256"], author,
-                                                     review.OTHER.get(author), diff_of, f["since"], mode)
-            if problem or anchor["_file"] != f["round"]:
-                return [problem or f"x review would follow {anchor['_file']}, not {f['round']}"]
+            return _follow(ctx, meta["follow"], author)
         if "dismiss" in meta:
             # `x review --dismiss <reason>` on these records, then enforcement on what it wrote.
             before = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}
@@ -69,3 +67,36 @@ def run(ctx):
     mode = ctx.budgets().get("mode", "bring-up")
     return review.enforce(review.load_records(review.store(ctx.repo)), base, dsha, author, mode,
                           review.diff_checker(head, ctx.repo))
+
+
+def _follow(ctx, follow: dict, author: str) -> list[str]:
+    """The round `x review --fixes-since c<since>` follows, head the last commit, must be follow.round: the
+    trees commits/<n>/ become commits c0, c1, ... of a throwaway repository, and "<cN>" and "<cA..cB>" in
+    records/ stand for their SHAs and diff sha256. The mode comes from the last tree's budgets.toml."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        repo.mkdir()
+        env = scratch_git_env(Path(tmp), GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
+        ident = ["-c", "user.name=fixture", "-c", "user.email=fixture@invalid", "-c", "core.autocrlf=false",
+                 "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={(Path(tmp) / 'no-hooks').as_posix()}"]
+        git_run(["git", "init", "-q", "--object-format=sha1"], cwd=repo, env=env)
+        shas = []
+        for tree in sorted((ctx.case / "commits").iterdir(), key=lambda d: int(d.name)):
+            for old in [x for x in repo.iterdir() if x.name != ".git"]:
+                shutil.rmtree(old) if old.is_dir() else old.unlink()
+            shutil.copytree(tree, repo, dirs_exist_ok=True)
+            git_run(["git", *ident, "add", "-A"], cwd=repo, env=env)
+            git_run(["git", *ident, "commit", "-q", "--allow-empty", "-m", tree.name], cwd=repo, env=env)
+            shas.append(git_run(["git", "rev-parse", "HEAD"], cwd=repo, env=env).stdout.decode().strip())
+
+        def value(m: re.Match) -> str:
+            a, b = m.group(1), m.group(2)
+            return shas[int(a)] if b is None else review.diff_sha256(shas[int(a)], shas[int(b)], repo)
+        for f in (ctx.case / "records").glob("*.json"):
+            f.write_text(re.sub(r"<c(\d+)(?:\.\.c(\d+))?>", value, f.read_text(encoding="utf-8")), encoding="utf-8")
+        try:
+            scope, _ = review.verification_scope(shas[0], shas[follow["since"]], shas[-1], author, repo,
+                                                 review.load_records(ctx.case / "records"))
+        except GateError as e:
+            return [str(e)]
+        return [] if scope["prior"] == follow["round"] else [f"x review would follow {scope['prior']}, not {follow['round']}"]

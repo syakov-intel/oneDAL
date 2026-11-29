@@ -3028,10 +3028,28 @@ dismiss = "B1: out of scope for this change."
 dismissed = "record-0.json"
 '''
 
-# In enforced mode x review --fixes-since follows the base-config round, not a newer tree-config one;
-# the common record-0.json (AGREE) settles the final diff for the enforce step that follows.
+# In enforced mode x review --fixes-since c1 (verification_scope, as the CLI runs it) follows the
+# base-config round of c0..c1, not a newer tree-config one; the mode is in the last commit's budgets.toml.
 [case.pass_follow_enforced_skips_tree]
 [case.pass_follow_enforced_skips_tree.files]
+'commits/0/dev/gates/budgets.toml' = '''
+mode = "enforced"
+'''
+'commits/0/a.txt' = '''
+0
+'''
+'commits/1/dev/gates/budgets.toml' = '''
+mode = "enforced"
+'''
+'commits/1/a.txt' = '''
+1
+'''
+'commits/2/dev/gates/budgets.toml' = '''
+mode = "enforced"
+'''
+'commits/2/a.txt' = '''
+2
+'''
 'records/review-cr.txt' = '''
 B1 a finding.
 VERDICT: CHANGES REQUIRED
@@ -3039,9 +3057,9 @@ VERDICT: CHANGES REQUIRED
 'records/record-1.json' = '''
 {
   "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "base_sha": "<c0>",
+  "head_sha": "<c1>",
+  "diff_sha256": "<c0..c1>",
   "author_vendor": "anthropic",
   "reviewer_vendor": "openai",
   "reviewer_cli": "codex",
@@ -3056,9 +3074,9 @@ VERDICT: CHANGES REQUIRED
 'records/record-2.json' = '''
 {
   "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "base_sha": "<c0>",
+  "head_sha": "<c1>",
+  "diff_sha256": "<c0..c1>",
   "author_vendor": "anthropic",
   "reviewer_vendor": "openai",
   "reviewer_cli": "codex",
@@ -3071,11 +3089,8 @@ VERDICT: CHANGES REQUIRED
 }
 '''
 'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "enforced"
 trailer_vendor = "anthropic"
-follow = { prior = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", since = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", round = "record-1.json" }
+follow = { since = 1, round = "record-1.json" }
 '''
 
 # A verification round without a verdict is no fork of the rebuttal it names, so the rebuttal

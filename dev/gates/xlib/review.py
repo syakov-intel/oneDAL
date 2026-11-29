@@ -357,6 +357,29 @@ def _tree_state(repo: Path) -> str:
     ])
 
 
+def verification_scope(base: str, since: str, head: str, author: str, repo: Path = REPO,
+                       records: list[dict] | None = None) -> tuple[dict, str]:
+    """(scope, prompt note) of a verification round of the fixes since..head: the round of
+    git diff base since it follows (round_to_follow, under the mode in budgets.toml), with that round's
+    output and dismissal and the fix commit messages; records default to the record store."""
+    if since == head or not (git_ok("merge-base", "--is-ancestor", base, since, cwd=repo)
+                             and git_ok("merge-base", "--is-ancestor", since, head, cwd=repo)):
+        raise GateError(f"--fixes-since needs a commit after the base and before the head, not {since[:12]}")
+    prior = diff_sha256(base, since, repo)
+    records = load_records(store(repo)) if records is None else records
+    anchor, problem = round_to_follow(records, base, prior, diff_sha256(base, head, repo), author, OTHER[author],
+                                      diff_of=diff_checker(head, repo), since=since,
+                                      mode=zone.mode(Ctx(root=repo, base=base)))
+    if problem:
+        raise GateError(f"no verification round: {problem}")
+    commits = git("log", "--format=%H%n%B", f"{since}..{head}", cwd=repo).strip()
+    note = string.Template(VERIFY_NOTE).substitute(
+        base=base, since=since, findings=anchor["_output"].strip(),
+        dismissal=anchor.get("dismissal") or "(none)", commits=commits)
+    return {"since": since, "prior_diff_sha256": prior, "prior_output_sha256": output_sha256(anchor["_output"]),
+            "prior_dismissal": anchor.get("dismissal"), "prior": anchor["_file"]}, note
+
+
 def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_tree: bool = False,
                repo: Path = REPO, since: str | None = None) -> Path | None:
     """Review base..head (full SHAs); the reviewer reads the diff and the files, and runs no change code.
@@ -371,23 +394,8 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
     final = diff_sha256(base, head, repo)
     shown, note, scope = base, "", None
     if since:
-        if since == head or not (git_ok("merge-base", "--is-ancestor", base, since, cwd=repo)
-                                 and git_ok("merge-base", "--is-ancestor", since, head, cwd=repo)):
-            raise GateError(f"--fixes-since needs a commit after the base and before the head, not {since[:12]}")
-        prior = diff_sha256(base, since, repo)
-        records = load_records(store(repo))
-        anchor, problem = round_to_follow(records, base, prior, final, author, reviewer,
-                                          diff_of=diff_checker(head, repo), since=since,
-                                          mode=zone.mode(Ctx(root=repo, base=base)))
-        if problem:
-            raise GateError(f"no verification round: {problem}")
+        scope, note = verification_scope(base, since, head, author, repo)
         shown = since
-        commits = git("log", "--format=%H%n%B", f"{since}..{head}", cwd=repo).strip()
-        note = string.Template(VERIFY_NOTE).substitute(
-            base=base, since=since, findings=anchor["_output"].strip(),
-            dismissal=anchor.get("dismissal") or "(none)", commits=commits)
-        scope = {"since": since, "prior_diff_sha256": prior, "prior_output_sha256": output_sha256(anchor["_output"]),
-                 "prior_dismissal": anchor.get("dismissal"), "prior": anchor["_file"]}
     diff = diff_bytes(shown, head, repo)
     dsha = hashlib.sha256(diff).hexdigest()
     read = string.Template(vcfg.get("read", "")).substitute(base=shown, head=head)
