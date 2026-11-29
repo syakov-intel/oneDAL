@@ -8,8 +8,9 @@ Pin: `dev/gates/pin.toml`. Dense CPU covariance through the oneDAL API, float an
 batch `compute` (T4a) and online `partial_compute` plus `finalize_compute` (T4b). Today's code:
 `cpp/oneapi/dal/algo/covariance/backend/cpu/compute_kernel_dense.cpp` calls
 `daal::algorithms::covariance` through `interop::call_daal_kernel`; the DAAL kernel
-(`cpp/daal/src/algorithms/covariance/covariance_impl.i`) is `xsyrk`, SIMD reductions,
-`static_threader_reduce` and the `denseUpdateStepBlockSize` hyperparameter.
+(`cpp/daal/src/algorithms/covariance/covariance_impl.i`) runs BLAS `xsyrk` and `xscal`, VML `vSub`,
+`vAdd` and `vInvSqrtI`, VSL `xmeansOnePass`, SIMD loops and two `static_threader_reduce` passes,
+steered by five hyperparameters ([inventory](../../rust-migration/inventory/covariance.md), sections 1 and 3).
 Options: `bias`, `assume_centered`, result options `cov_matrix`, `cor_matrix`, `means`.
 Out of scope: CSR input, GPU, SPMD (callers are mapped at T5).
 
@@ -17,10 +18,17 @@ Notation: data X has n rows and p columns, row x_i. Partial result (oneDAL `part
 `partial_sum`, `partial_crossproduct`; DAAL `nObservations`, `sum`, `crossProduct`): n, the sums
 s, and the cross-product P. By default s = sum_i x_i and P = sum_i (x_i - s/n)(x_i - s/n)^T
 (centered). With `assume_centered` the sums are not accumulated (s = 0) and P = sum_i x_i x_i^T.
+On CPU, n is a 1 x 1 table (`Float` in oneDAL, `size_t` in DAAL, read and written by the kernel as
+the float type, so exact up to 2^24 rows in float), s is 1 x p, and P is p x p with both triangles
+written. The GPU backend stores a raw X^T X in P in both modes, so CPU and GPU partial results do
+not interchange; GPU stays out of scope.
 
 ## Numerical contract
 
-Bitwise equality is promised only between runs with the same operation order, BLAS and ISA.
+Bitwise equality is promised only between runs with the same operation order, BLAS and ISA,
+including the reduce: `_daal_static_threader_reduce` partitions statically and joins
+deterministically, so the same thread count, `cpu_macro_block` and `cpu_grain_size` give the same
+partition and join order (P13).
 Otherwise results match the reference oracle within `accuracy_rel_tol` of the stage in
 `dev/gates/budgets.toml` (unset until T0). A reordered reduction is a contract change and is
 recorded here. Edge cases (one row with `bias = false`, constant column for `cor_matrix`, NaN and
@@ -56,9 +64,9 @@ Evidence: [online.cpp](../../../cpp/oneapi/dal/algo/covariance/test/online.cpp)
 Run: `bazel test --config=host //cpp/oneapi/dal/algo/covariance:tests`
 Tier: fast
 
-### P5. Block size is a performance knob only
-Statement: any CPU macro block size (the `denseUpdateStepBlockSize` override) gives the P1 result.
-Assumptions: as P1; block sizes 140 and 1024 as in the test.
+### P5. Hyperparameters are performance knobs only
+Statement: any `cpu_macro_block`, `cpu_grain_size` and `cpu_max_cols_batched` give the P1 result.
+Assumptions: as P1; values 140 and 1024, 1 and 4, 1 and 100000 as in the test; `cpu_max_cols_batched` 1 takes the non-batched branch, where block and grain have no effect; user values reach only single-rank batch.
 Evidence: [compute_parameters.cpp](../../../cpp/oneapi/dal/algo/covariance/test/compute_parameters.cpp)
 Run: `bazel test --config=host //cpp/oneapi/dal/algo/covariance:tests`
 Tier: fast
@@ -96,7 +104,7 @@ Tier: fast
 
 ### P11. Partial-state interchange
 Statement: a partial result produced by the legacy kernel continues in the Rust kernel and the reverse, with the P3 result.
-Assumptions: the public partial result fields and their two modes listed under Notation.
+Assumptions: CPU partial results as listed under Notation, both modes, through the oneDAL and the DAAL public types (count `Float` or `size_t`).
 Evidence: pending T4b: both-mode online test
 Tier: fast
 
@@ -105,3 +113,9 @@ Statement: an online or threaded merge never reads a partial result before it is
 Assumptions: TLC bounds and the model-to-code mapping are recorded with the model.
 Evidence: pending T4b: TLA+ model under dev/formal/covariance/tla/
 Tier: slow
+
+### P13. Deterministic reduce
+Statement: for a fixed thread count, `cpu_macro_block` and `cpu_grain_size`, the reduce the new kernel uses partitions the row blocks and joins the partial results exactly as `_daal_static_threader_reduce` does, so the same per-block updates give bitwise-equal sums and cross-products.
+Assumptions: batched branch, default and `assume_centered` modes; thread counts 1, N and nested, as in the T3 gate.
+Evidence: pending T3: reduce-shim test against `_daal_static_threader_reduce`
+Tier: fast

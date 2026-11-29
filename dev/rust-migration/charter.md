@@ -28,6 +28,7 @@ history, is [plan.md](plan.md); this charter is what an agent works from.
 - Budgets and tolerances: `dev/gates/budgets.toml`, frozen at T0 before measuring.
 - Decisions: at most one ADR per tracer or slice ([docs/adr/README.md](../../docs/adr/README.md)).
 - Review: `x review` by the other vendor before a human; `x review --enforce` checks the record.
+  How to pick `--base` and close the last round: [dev/gates/README.md](../gates/README.md).
   In CI both run from a checkout of the trusted base with `--base <base SHA> --head <change SHA>`,
   so no code of the change runs where reviewer credentials are, and the record says
   `config_from = base`; enforced mode accepts only such records. That isolated CI job is deferred
@@ -75,11 +76,19 @@ The A/A run only shows the harness reaches the required precision; it does not s
 
 ## Facts at the pin
 
-- Covariance CPU: `compute_kernel_dense.cpp` -> `interop::call_daal_kernel` -> `covariance_impl.i`
-  (`xsyrk`, SIMD reductions, `static_threader_reduce`, `denseUpdateStepBlockSize`). The hot loop is
-  MKL `xsyrk`, so T4 tests plumbing and T2 tests SIMD.
-- Threading has C entry points on both sides (`_daal_threader_*`, exported `_onedal_threader_*`);
-  `_daal_threader_reduce` takes a C++ `daal::Reducer&` and needs a shim.
+- Covariance CPU ([inventory](inventory/covariance.md)): `compute_kernel_dense.cpp` ->
+  `interop::call_daal_kernel` -> `covariance_impl.i`. MKL `xsyrk` is the only O(n p^2) step; the
+  default mode adds column sums and row-block centering (SIMD), `xscal`, VML `vSub`, `vAdd`,
+  `vInvSqrtI` and VSL `xmeansOnePass`, so T4 tests SIMD and vector math as well as plumbing.
+  Five hyperparameters; user values reach only single-rank batch.
+- Threading has C entry points on both sides (`_daal_threader_*`, exported `_onedal_threader_*`).
+  Covariance uses `_daal_static_threader_reduce` over a C++ `daal::Reducer&` (static, deterministic
+  partition); the oneDAL side has none, so T3 adds a shim with the same partition and join order.
+- The oneDAL-side threading, CPU-detection and memory headers are DAAL-free, their bodies are not;
+  there is no host BLAS, VML or VSL wrapper on the oneDAL side. Kernels depend on the interfaces;
+  the bodies are debt (ADR 0004).
+- CPU partial results hold a centered cross-product (raw with `assume_centered`; GPU: raw X^T X
+  always); the count is `Float` in oneDAL and `size_t` in DAAL.
 - MKL use is BLAS, LAPACK, sparse BLAS, VML, VSL RNG and VSL summary statistics, each with a
   reference variant; no IPP routine ([dev/gates/reuse-inventory.md](../gates/reuse-inventory.md)).
 - ISA specialization is whole-file recompilation per CPU (`makefile:505-517`).
@@ -96,7 +105,8 @@ The A/A run only shows the harness reaches the required precision; it does not s
    (primal and dual path of PR 3899); basic statistics (reuses the PR 4015 models); k-means; trees
    and SVM last.
 3. No-regret C++ track: remaining host services (BLAS, LAPACK, VML, RNG, memory) move behind
-   DAAL-free oneDAL-side headers, as separate changes with an explicit rebaseline.
+   DAAL-free oneDAL-side headers, and the DAAL-backed bodies behind the oneDAL-side threading,
+   CPU-detection and memory headers are inverted, as separate changes with an explicit rebaseline.
 
 ## Runners
 
@@ -104,4 +114,4 @@ Phase E runs on Windows without `cargo`, `rustc` or `bazel`; only the Windows pa
 there. Phase M needs named runners: at least one Linux host with icx, MKL, TBB, the pinned Rust,
 Lean and TLC. T0 names the runner matrix.
 
-Requirement coverage: [mapping.md](mapping.md).
+Requirement coverage: [mapping.md](mapping.md). Owner decisions still open: [plan.md](plan.md), B6.

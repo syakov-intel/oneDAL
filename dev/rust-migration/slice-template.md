@@ -8,10 +8,17 @@ throughout.
 
 - Spec: `dev/formal/<algo>/spec.md` from `dev/formal/_template/spec.md`; every property linked
   or `pending <tracer>`; `x check spec_evidence` exits 0.
-- Callers and DAAL coupling: each DAAL header and symbol the algorithm uses, with file and line;
-  each `_daal_*` or `daal::` service the slice keeps is listed here as debt (ADR 0004).
-- Reuse: services from `dev/gates/reuse-inventory.md` through shims (ADR 0002); a missing
-  oneDAL-side shim is added by this slice.
+- Inventory: `dev/rust-migration/inventory/<algo>.md` with the sections T0 lists
+  ([tracers/T0.md](tracers/T0.md)); contradictions with the plan are fixed in the docs or go to
+  plan.md, B6, as owner decisions.
+- DAAL debt (ADR 0004), recorded below: "shim" (a DAAL-only service the slice wraps), "body" (a
+  oneDAL-side interface whose body calls DAAL), "interface" (a oneDAL-side header that includes
+  DAAL). The kernel depends only on oneDAL-side interfaces.
+- Reuse: every service the kernel uses, not only its hot loop, through shims (ADR 0002,
+  `dev/gates/reuse-inventory.md`); a missing oneDAL-side shim is added by this slice.
+- Reductions keep the legacy partition and join order, or the spec records the change.
+- Known behaviours of the legacy path (such as repeated kernel runs) stay; a fix is a separate
+  change with its own measured gate.
 - Budgets: the slice uses the frozen `[stages.*]` of `dev/gates/budgets.toml`; a change is a
   red-zone change with a reason.
 
@@ -36,7 +43,7 @@ gets `x review` and `x review --enforce`.
 | Algorithm | `<algo>` |
 | Spec | `dev/formal/<algo>/spec.md` |
 | Kernel | `rust/kernels/<algo>/` or the C++ arm |
-| DAAL debt kept | |
+| DAAL debt kept | shim: ; body: ; interface: |
 | ADR (at most one) | |
 | Results | `dev/gates/results/<algo>.json`, one entry per step |
 | Platforms at S4 | Linux x86-64 first; others per T6 |

@@ -17,7 +17,7 @@ Rust CPU kernels for oneDAL, linked into `libonedal_core` behind the C ABI. Noth
 - `panic = "abort"` with a specified panic handler; nothing unwinds across the C ABI. Errors cross as status codes.
 - The interface is `extern "C"` with `#[repr(C)]` types and plain pointers plus lengths; no Rust types cross it, no `NumericTable`.
 - Exported symbols start with `onedal_rs_` and stay hidden in `libonedal_core`: no new public symbols or dependencies (T1).
-- Threads and BLAS come only through the C shims over `_onedal_threader_*` and `service_*` (T3); no Rayon, no `std::thread`, no BLAS crate.
+- Threads, BLAS, VML and VSL come only through the C shims over `_onedal_threader_*` and `service_*` (T3); no Rayon, no `std::thread`, no BLAS crate.
 - No `target-cpu=native`; ISA-specific code follows ADR 0006.
 - Names follow `rustfmt` and `clippy` defaults; the C side keeps the oneAPI `snake_case`.
 - Reordering a reduction changes the numerical contract; record it in `dev/formal/<algo>/spec.md`.

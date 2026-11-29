@@ -1,7 +1,8 @@
 # T4a. Covariance batch
 
 Question: does a kernel work end to end, batch? Adds one risk: the oneDAL integration.
-Covariance's hot loop is MKL `xsyrk`, so this tests plumbing, not Rust SIMD.
+MKL `xsyrk` is the only O(n p^2) step, but the default mode also runs SIMD passes (T2) and the VML
+and VSL shims (T3); `assume_centered` skips the centering. So this is not plumbing only.
 
 ## Do
 
@@ -9,7 +10,16 @@ Covariance's hot loop is MKL `xsyrk`, so this tests plumbing, not Rust SIMD.
   `cpp/oneapi/dal/algo/covariance/backend/cpu/` without `interop::call_daal_kernel`
   ([ADR 0004](../../../docs/adr/0004-onedal-interfaces-first.md)).
 - The DAAL covariance class forwards to the same kernel; no new `daal/` include.
-- The block-size override (`denseUpdateStepBlockSize`) is honored.
+- The five hyperparameters keep their effect
+  (`cpp/daal/src/algorithms/covariance/covariance_impl.i:706-772`): `cpu_max_cols_batched`,
+  `cpu_small_rows_threshold` and `cpu_small_rows_max_cols_batched` select the branch;
+  `cpu_macro_block` and `cpu_grain_size` act on the batched branch only. Check the block-size
+  override on a single-rank batch shape that takes the batched branch (p below `cpu_max_cols_batched`, and p
+  below `cpu_small_rows_max_cols_batched` or n above `cpu_small_rows_threshold`); online and host
+  SPMD use the defaults.
+- Known behaviour kept: cov plus cor runs the kernel twice, cov plus means finalizes twice
+  (plan.md, B1); a fix is a separate change with its own measured gate. Benchmark cells fix the
+  result options.
 - Oracle and differential tests: DAAL kernel, Rust kernel and exact-rational oracle, edge cases
   and adversarial inputs; link them from `dev/formal/covariance/spec.md` (P7, P8) and record the
   edge-case behavior in its numerical contract.

@@ -7,34 +7,45 @@ DAAL interfaces are to be retired in favour of oneDAL interfaces; this migration
 easier. Today the covariance CPU path is
 `cpp/oneapi/dal/algo/covariance/backend/cpu/compute_kernel_dense.cpp` ->
 `interop::call_daal_kernel` -> `daal::algorithms::covariance`. `daal::` classes are public ABI used
-by scikit-learn-intelex, and public partial results expose count, sum and cross-product. Counts at
-the pin are in [dev/gates/reuse-inventory.md](../../dev/gates/reuse-inventory.md) (DAAL coupling).
+by scikit-learn-intelex, and public partial results expose count, sum and cross-product. At the pin
+the oneDAL-side threading, CPU-detection and memory headers are DAAL-free but their bodies call
+DAAL, and there is no host BLAS, VML or VSL wrapper on the oneDAL side
+([inventory](../../dev/rust-migration/inventory/covariance.md), section 3). Counts at the pin are in
+[dev/gates/reuse-inventory.md](../../dev/gates/reuse-inventory.md) (DAAL coupling).
 
 ## Decision
 - New kernels are called from `cpp/oneapi/dal/algo/<algo>/backend/cpu/` directly, not through
   `interop::call_daal_kernel`. The kernel ABI takes plain buffers from `dal::table` and
   `dal::array`; no `NumericTable`.
-- Services come from the oneDAL side where they exist: the exported `_onedal_threader_*` entry
-  points (`cpp/oneapi/dal/detail/threading.hpp`), oneDAL CPU detection, oneDAL hyperparameters.
-  A `_daal_*` or `daal::` service is used only where no oneDAL one exists, and each such use is
-  listed as debt in the slice record.
-- A host service that exists only on the DAAL side (BLAS, LAPACK, VML, RNG wrappers) gets a
-  DAAL-free C shim on the oneDAL side, added by the first slice that needs it.
+- New kernels depend only on oneDAL-side interfaces (DAAL-free headers): the exported
+  `_onedal_threader_*` entry points (`cpp/oneapi/dal/detail/threading.hpp`), oneDAL CPU detection,
+  oneDAL hyperparameters. A DAAL-free interface is not a DAAL-free implementation: each DAAL-backed
+  body the kernel reaches is listed as debt in the slice record and inverted later by the
+  no-regret C++ track, not bypassed. A `_daal_*` or `daal::` interface is used only where no
+  oneDAL one exists, also listed as debt.
+- A host service that exists only on the DAAL side (BLAS, LAPACK, VML, VSL, RNG wrappers) gets a
+  DAAL-free C shim header on the oneDAL side, added by the first slice that needs it; its body may
+  call the `service_*` layer (ADR 0002).
 - While the DAAL public API exists, the DAAL class is a thin adapter that forwards to the same kernel.
 - New code includes no `daal/` header. The count of files under `cpp/oneapi/dal` that include
   DAAL headers may only fall (check active from T0).
 
 ## Evidence
-- Call path: `compute_kernel_dense.cpp` and `covariance_impl.i` at the pin.
-- DAAL-include count at the pin: 102 files (reuse inventory, DAAL coupling).
-- To confirm at T0: the covariance dependency and caller inventory (each DAAL header and symbol,
-  file and line); this ADR becomes Accepted then.
+- Call path, services and their debt: [inventory/covariance.md](../../dev/rust-migration/inventory/covariance.md)
+  (T0, Windows part), sections 1 to 3.
+- DAAL-include count at the pin: 102 files (reuse inventory, DAAL coupling; reconciled in the
+  inventory, section 7).
+- To confirm at T0 on Linux: the include-count check; this ADR becomes Accepted then.
 
 ## Consequences
 - Retiring DAAL later means deleting adapters, not kernels.
-- The no-regret C++ track (moving host services behind DAAL-free headers) is pulled in on demand
-  and lands separately with a rebaseline.
-- The `_daal_threader_reduce` path takes a C++ `daal::Reducer&` and needs a shim (T3).
+- The no-regret C++ track (DAAL-free bodies behind oneDAL-side headers, host services behind
+  DAAL-free headers) is pulled in on demand and lands separately with a rebaseline.
+- Covariance debt at the pin: shims for `xsyrk`, `xscal`, `vSub`, `vAdd`, `vInvSqrtI`,
+  `xmeansOnePass` and the reduce; bodies of threading, CPU detection, memory and the block-size
+  heuristic inputs; `backend/dispatcher_cpu.hpp` includes `daal_defines.h`.
+- Covariance reduces through `_daal_static_threader_reduce`, a C++ `daal::Reducer&` with a static,
+  deterministic partition; the T3 shim keeps its partition and join order.
 
 ## Supersedes
 None.

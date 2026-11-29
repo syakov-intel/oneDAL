@@ -5,8 +5,11 @@ Question: do partial results work end to end? Adds one risk: state that crosses 
 ## Do
 
 - Online `partial_compute` and `finalize_compute` at S2 on the T4a kernel.
-- Partial states (`nObservations`, `sum`, `crossProduct`) interchange both ways between the
-  legacy and Rust kernels.
+- CPU partial states interchange both ways between the legacy and new kernels, through the
+  oneDAL `partial_compute_result` and the DAAL `PartialResult`, in both modes: count 1 x 1
+  (`Float` in oneDAL, `size_t` in DAAL, read as the float type), sums 1 x p (zero with
+  `assume_centered`), cross-product p x p, both triangles, centered, or raw X^T X with
+  `assume_centered` (spec Notation). GPU partials (raw X^T X) are out of scope (inventory Q3).
 - Exercise the slow tier once: the Lean merge theorem (extend
   `dev/formal/lean/OnedalStats/Moments.lean` to cross-products) and a TLA+ model of the merge
   protocol with TLC bounds and the model-to-code mapping; numeric harness with large offsets, as
@@ -15,7 +18,8 @@ Question: do partial results work end to end? Adds one risk: state that crosses 
 ## Gate
 
 - `x verify covariance --slow` exits 0; the spec has no pending property and can be Accepted.
-- Both-mode online tests pass; `dev/gates/results/T4b.json`.
+- Both-mode online tests pass, including the interchange test both ways, both modes, float and
+  double; `dev/gates/results/T4b.json`.
 
 ## Kill or branch
 
