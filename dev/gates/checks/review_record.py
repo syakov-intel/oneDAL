@@ -15,6 +15,7 @@
 #===============================================================================
 """Review record (E7): a fresh, cross-vendor record of the diff ends in AGREE (ADR 0011); run by `x review --enforce`."""
 
+import contextlib
 import os
 import re
 import shutil
@@ -44,7 +45,8 @@ def run(ctx):
             rerun = meta["rerun"]
             review.save_record(ctx.case / "records", rerun["stem"], rerun["output"], rerun["record"])
         if "follow" in meta:
-            return _follow(ctx, meta["follow"], author)
+            with _caller_git_config(ctx.case, meta.get("caller_git_config", {})):
+                return _follow(ctx, meta["follow"], author)
         records = review.load_records(ctx.case / "records")
         return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, mode, diff_of)
     base = review.resolve(ctx.base_ref(), ctx.repo)
@@ -56,6 +58,29 @@ def run(ctx):
     mode = ctx.budgets().get("mode", "bring-up")
     return review.enforce(review.load_records(review.store(ctx.repo)), base, dsha, author, mode,
                           review.diff_checker(head, ctx.repo))
+
+
+@contextlib.contextmanager
+def _caller_git_config(case: Path, config: dict):
+    """Give the caller these git settings (review-case.toml `caller_git_config`, "section.key" = value) as
+    global config (HOME, XDG_CONFIG_HOME, GIT_CONFIG_GLOBAL) and GIT_CONFIG_COUNT, for the scratch
+    repository to ignore."""
+    saved = dict(os.environ)
+    if config:
+        home = case / "caller-home"
+        (home / ".config" / "git").mkdir(parents=True)
+        for f in (home / ".gitconfig", home / ".config" / "git" / "config"):
+            for key, value in config.items():
+                git_run(["git", "config", "--file", str(f), key, value], cwd=case)
+        os.environ.update(HOME=str(home), USERPROFILE=str(home), XDG_CONFIG_HOME=str(home / ".config"),
+                          GIT_CONFIG_GLOBAL=str(home / ".gitconfig"), GIT_CONFIG_COUNT=str(len(config)))
+        for i, (key, value) in enumerate(config.items()):
+            os.environ.update({f"GIT_CONFIG_KEY_{i}": key, f"GIT_CONFIG_VALUE_{i}": value})
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
 
 
 def _follow(ctx, follow: dict, author: str) -> list[str]:
