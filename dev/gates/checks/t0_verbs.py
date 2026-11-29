@@ -44,7 +44,8 @@ def run(ctx):
     for name, s in sorted(inputs.get("smoke", {}).items()):
         out += t0.smoke_problems(name, s["exit_code"], t0.smoke_summary(s["log"]))
     for name, r in sorted(inputs.get("release", {}).items()):
-        out += [f"release {name}: {m}" for m in t0.release_problems(r.get("stamp"), r["state"], r["digests"])]
+        out += [f"release {name}: {m}" for m in t0.release_problems(r.get("stamp"), r["state"], r["digests"],
+                                                                   r.get("outputs", []))]
     for name, u in sorted(inputs.get("sources", {}).items()):
         got = t0.untracked_sources(u["untracked"], u["outputs"])
         if got != u["counted"]:

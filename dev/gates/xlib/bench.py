@@ -89,7 +89,7 @@ def build_driver(release: Path, build: Path, logs: Path, tag: str) -> tuple[dict
     if bad or not driver.is_file():
         raise GateError(f"building the benchmark driver failed; see {logs / f'bench-build-{tag}.log'}")
     libdir = (release / "daal/latest/lib/intel64").resolve()
-    return {"tag": tag, "driver": driver, "libdir": libdir}, [s.as_dict() for s in steps]
+    return {"tag": tag, "driver": driver, "libdir": libdir, "files": library_files(libdir)}, [s.as_dict() for s in steps]
 
 
 def _run(arm: dict, cfg: dict, cell: dict, iters: int, warmup: int, extra_env: dict | None = None) -> dict:
@@ -120,6 +120,8 @@ def parse_run(name: str, code: int | None, out: str) -> dict:
     except json.JSONDecodeError as e:
         raise GateError(f"{name}: driver printed malformed JSON ({e})") from e
     bad = [k for k, t in RUN_KEYS.items() if not isinstance(run.get(k) if isinstance(run, dict) else None, t)]
+    if not bad and not all(isinstance(f, str) for f in run["loaded"]):
+        bad = ["loaded as paths"]
     if bad or not run["times_s"] or not all(stats.number(t) and t > 0 for t in run["times_s"]):
         raise GateError(f"{name}: driver output lacks {', '.join(bad) or 'positive times_s'}")
     run["median_s"] = stats.median(run["times_s"])
@@ -127,11 +129,17 @@ def parse_run(name: str, code: int | None, out: str) -> dict:
     return run
 
 
-def arms_problem(a: Path, b: Path, libdir_a: Path, libdir_b: Path) -> str | None:
-    """Distinct trees asked for as A and B whose library directories resolve to the same one: B would
-    measure A's libraries."""
-    if a != b and libdir_a == libdir_b:
-        return f"{b.as_posix()} and {a.as_posix()} resolve to the same libraries ({libdir_a.as_posix()}); an A/B run needs two releases"
+def library_files(libdir: Path) -> list[str]:
+    """The files the oneDAL libraries of libdir resolve to (symlinks followed), as /proc/self/maps names them."""
+    return sorted({os.path.realpath(p) for p in libdir.glob("libonedal*.so*")})
+
+
+def arms_problem(a: Path, b: Path, files_a: list[str], files_b: list[str]) -> str | None:
+    """Distinct trees asked for as A and B that share a library file: B would measure A's libraries."""
+    shared = sorted(set(files_a) & set(files_b))
+    if a != b and shared:
+        return (f"{b.as_posix()} and {a.as_posix()} share library files ({', '.join(shared[:2])}); an A/B run "
+                "needs two releases")
     return None
 
 
@@ -190,7 +198,7 @@ def run_pairs(arm_a: dict, arm_b: dict, cfg: dict, todo: list[dict], log: Path, 
             cal = _run(arm_a, cfg, c, 3, p["warmup"])
             iters = stats.calibrate_iters(cal["median_s"], p["measure_s"], p["min_iters"], p["max_iters"])
             rec[c["name"]] = {**c, "iters": iters, "calibration_s": cal["median_s"], "pairs": [],
-                              "problems": stats.run_problems(c["name"], cal, c["threads"], str(arm_a["libdir"]))}
+                              "problems": stats.run_problems(c["name"], cal, c["threads"], arm_a["files"])}
             f.write(json.dumps({"calibrate": c["name"], "iters": iters, "run": _brief(cal)}) + "\n")
             f.flush()
         for r in range(pairs):
@@ -202,7 +210,7 @@ def run_pairs(arm_a: dict, arm_b: dict, cfg: dict, todo: list[dict], log: Path, 
                 for side in (first, "B" if first == "A" else "A"):
                     runs[side] = _run(arms[side], cfg, c, rec[c["name"]]["iters"], p["warmup"])
                     rec[c["name"]]["problems"] += stats.run_problems(c["name"], runs[side], c["threads"],
-                                                                     str(arms[side]["libdir"]))
+                                                                     arms[side]["files"])
                 pair = {"round": r + 1, "first": first, **{f"{s}_s": runs[s]["median_s"] for s in "AB"},
                         **{f"{s}_checksum": runs[s]["checksum"] for s in "AB"},
                         **{f"{s}_maxrss_kib": runs[s]["maxrss_kib"] for s in "AB"}}

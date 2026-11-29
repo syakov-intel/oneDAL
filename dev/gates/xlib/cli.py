@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import sys
+from pathlib import Path
 
-from . import review, spec, t0, zone
+from . import results, review, spec, t0, zone
 from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures
 
 def _check(args) -> int:
@@ -38,9 +40,15 @@ def _check(args) -> int:
         bad = run_fixtures(checks, set(args.names) or None)
         print(f"fixtures: {bad} failed" if bad else "fixtures: all passed")
         return 1 if bad else 0
+    if args.results and (len(args.names) != 1 or not next(c for c in checks if c.name == args.names[0]).tree):
+        raise GateError("--results records one check of x check: name exactly one "
+                        "(x check gate_g --results dev/gates/results/G.json)")
     ctx = Ctx(root=REPO, base=args.base)
+    needed = next((c.requires for c in checks if args.results and c.name == args.names[0]), "")
+    if needed and not ctx.exists(needed):
+        raise GateError(f"{args.names[0]} decides nothing without {needed}; nothing recorded")
     print(f"x check (base {ctx.base_ref()[:12]}, mode {zone.mode(ctx)})")
-    failed = 0
+    failed, msgs = 0, []
     for c in checks:
         if args.names and c.name not in args.names:
             continue
@@ -56,6 +64,12 @@ def _check(args) -> int:
             print(f"       {m}")
         failed += bool(msgs)
     print(f"{failed} check(s) failed" if failed else "all checks passed")
+    if args.results:
+        path = Path(args.results)
+        rec = results.record(path.stem, f"check {args.names[0]}", 1 if failed else 0,
+                             {"python": platform.python_version()}, {"messages": msgs, "base": ctx.base_ref()},
+                             path.resolve())
+        print(f"results: {rec}")
     return 1 if failed else 0
 
 
@@ -182,6 +196,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("--fixtures", action="store_true", help="run every check on its pass and fail fixtures")
     p.add_argument("--list", action="store_true")
     p.add_argument("--base", help="base commit for diffs (default: the pin)")
+    p.add_argument("--results", metavar="FILE", help="record the one named check's outcome and messages in FILE "
+                   "(gate G: dev/gates/results/G.json)")
     p = sub.add_parser("zone", help="color zone of paths; red-zone change report")
     p.add_argument("paths", nargs="*")
     p.add_argument("--changed", action="store_true", help="zone of every file changed since the base")

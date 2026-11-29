@@ -1,7 +1,6 @@
 # dev/gates
 
-Run `python dev/gates/x <verb>` from the repository root (Python 3.11+, standard library only).
-`x --help` lists the verbs, `x check --list` the checks.
+Run `python dev/gates/x <verb>` from the repository root (Python 3.11+, standard library only); `x --help` lists the verbs, `x check --list` the checks.
 
 ## Adding a check
 
@@ -11,7 +10,8 @@ A check is `checks/<name>.py`, found by name:
 - `run(ctx)` returns one message per violation; an empty list means the rule holds.
 - `ctx` (`Ctx` in `xlib/core.py`) is the repository or a fixture case. Read files and changes
   through it (`files`, `text`, `toml`, `changes`, `base_text`); git-reading checks use `ctx.repo`.
-- `TREE_CHECK = False` keeps it out of `x check`; `RUNS_IN` names where it runs (`x check --list`).
+- `TREE_CHECK = False` keeps it out of `x check`; `RUNS_IN` names where it runs (`x check --list`);
+  `x check <name> --results FILE` records one check, and refuses while its `REQUIRES` file is missing.
 
 ## Fixtures
 

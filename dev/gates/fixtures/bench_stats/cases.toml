@@ -20,7 +20,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -61,13 +61,13 @@ out = "MKL_VERBOSE x\n{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"
 [[arms]]
 a = "/r/a"
 b = "/r/b"
-libdir_a = "/r/a/daal/latest/lib/intel64"
-libdir_b = "/r/b/daal/latest/lib/intel64"
+files_a = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
+files_b = ["/r/b/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 [[arms]]
 a = "/r/a"
 b = "/r/a"
-libdir_a = "/r/a/daal/latest/lib/intel64"
-libdir_b = "/r/a/daal/latest/lib/intel64"'''
+files_a = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
+files_b = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]'''
 
 [case.pass]
 
@@ -92,7 +92,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -148,7 +148,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -204,7 +204,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -260,7 +260,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -316,7 +316,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -372,7 +372,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -428,7 +428,7 @@ margin_pct = "unset"
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -484,7 +484,7 @@ margin_pct = 2
 [[run]]
 name = "tall.f64.avx512.t96.cov"
 threads = 96
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 48, affinity = 96, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -540,7 +540,7 @@ margin_pct = 2
 [[run]]
 name = "tall.f64.avx512.t1.cov"
 threads = 1
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 1, affinity = 1, times_s = [], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -596,7 +596,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -652,7 +652,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -708,7 +708,7 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -779,7 +779,7 @@ margin_pct = nan
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-libdir = "/r/a/daal/latest/lib/intel64"
+files = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
@@ -829,27 +829,7 @@ name = "edge"
 d = [-0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01]
 '''
 
-[case.fail_wrong_libraries]
-expect = ["t.f64.avx512.t1.cov: loaded /r/a/daal/latest/lib/intel64/libonedal_core.so.4.0, not the libraries of /r/b/daal/latest/lib/intel64", "u.f64.avx512.t1.cov: loaded no oneDAL library, not the libraries of /r/b/daal/latest/lib/intel64"]
-[case.fail_wrong_libraries.files]
-'inputs.toml' = '''
-[protocol]
-confidence = 0.95
-precision_pct = 1.0
-measure_s = 0.3
-min_iters = 3
-max_iters = 20000
-[[run]]
-name = "t.f64.avx512.t1.cov"
-threads = 1
-libdir = "/r/b/daal/latest/lib/intel64"
-run = { threads = 1, affinity = 1, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0", "/r/b/daal/latest/lib/intel64/libonedal.so.4.0"] }
-[[run]]
-name = "u.f64.avx512.t1.cov"
-threads = 1
-libdir = "/r/b/daal/latest/lib/intel64"
-run = { threads = 1, affinity = 1, times_s = [0.1] }
-'''
+
 
 [case.fail_parse_malformed]
 expect = ["x: driver printed malformed JSON"]
@@ -899,9 +879,31 @@ code = 2
 out = "covariance_bench: --dtype must be f32 or f64\n"
 '''
 
-[case.fail_b_resolves_to_a]
-expect = ["/r/b and /r/a resolve to the same libraries (/r/a/daal/latest/lib/intel64)"]
-[case.fail_b_resolves_to_a.files]
+[case.fail_wrong_libraries]
+expect = ["t.f64.avx512.t1.cov: loaded /r/a/daal/latest/lib/intel64/libonedal_core.so.4.0, not a library of its release", "u.f64.avx512.t1.cov: loaded no oneDAL library, not a library of its release"]
+[case.fail_wrong_libraries.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[run]]
+name = "t.f64.avx512.t1.cov"
+threads = 1
+files = ["/r/b/daal/latest/lib/intel64/libonedal_core.so.4.0"]
+run = { threads = 1, affinity = 1, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0", "/r/b/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
+[[run]]
+name = "u.f64.avx512.t1.cov"
+threads = 1
+files = ["/r/b/daal/latest/lib/intel64/libonedal_core.so.4.0"]
+run = { threads = 1, affinity = 1, times_s = [0.1] }
+'''
+
+[case.fail_b_shares_a_library]
+expect = ["/r/b and /r/a share library files (/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0); an A/B run needs two releases"]
+[case.fail_b_shares_a_library.files]
 'inputs.toml' = '''
 [protocol]
 confidence = 0.95
@@ -912,6 +914,22 @@ max_iters = 20000
 [[arms]]
 a = "/r/a"
 b = "/r/b"
-libdir_a = "/r/a/daal/latest/lib/intel64"
-libdir_b = "/r/a/daal/latest/lib/intel64"
+files_a = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
+files_b = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0", "/r/b/daal/latest/lib/intel64/libonedal.so.4.0"]
+'''
+
+[case.fail_parse_loaded_not_paths]
+expect = ["w: driver output lacks loaded as paths"]
+[case.fail_parse_loaded_not_paths.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[parse]]
+name = "w"
+code = 0
+out = "{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"maxrss_kib\": 1, \"loaded\": [1], \"times_s\": [0.1]}\n"
 '''

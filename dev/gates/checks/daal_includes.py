@@ -31,8 +31,9 @@ KEY = "daal_include_files"
 
 
 def _history(ctx) -> list[tuple[str, int]]:
-    """(commit, budget) of each commit after the base that changed budgets.toml, lowest budget first; a
-    fixture lists `<label> <budget>` lines in budget-history.txt."""
+    """(commit, budget) of each commit after the base that changed budgets.toml, side branches a merge
+    dropped included (--full-history), lowest budget first; a fixture lists `<label> <budget>` lines in
+    budget-history.txt."""
     out = []
     if ctx.fixture:
         f = ctx.case / "budget-history.txt"
@@ -40,7 +41,8 @@ def _history(ctx) -> list[tuple[str, int]]:
             label, value = line.split()
             out.append((label, int(value)))
     else:
-        for sha in git("log", "--format=%H", f"{ctx.base_ref()}..HEAD", "--", BUDGETS, cwd=ctx.root).split():
+        log = git("log", "--full-history", "--format=%H", f"{ctx.base_ref()}..HEAD", "--", BUDGETS, cwd=ctx.root)
+        for sha in log.split():
             try:
                 value = tomllib.loads(git("show", f"{sha}:{BUDGETS}", cwd=ctx.root)).get("legacy", {}).get(KEY)
             except tomllib.TOMLDecodeError:

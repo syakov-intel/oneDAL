@@ -16,11 +16,12 @@
 """Gate G (T0, ADR 0003): Rust is a go only if T4c's comparison meets the frozen [gate_g]; a tie favors C++.
 
 Inactive until dev/gates/results/T4c.json exists. Its `compare` entry holds, for the Rust arm against
-the C++ arm: `margin_pct` and the A/B verdict of every cell of the grid in dev/gates/bench/covariance.toml
-(`cells`), whether each arm passes [stages.S2] (`stage_s2`), the normalized bytes of
-`libonedal_core.so` and `libonedal_core.a` per arm (`normalized_bytes`), the defects and lines per arm,
-and `unsafe_outside_ffi_isa`. The A/A entry `bench` of dev/gates/results/T0.json must have passed for
-that grid. Every message is a reason for a no-go.
+the C++ arm: `margin_pct`, `config_sha256` and the A/B verdict of every cell of the grid in
+dev/gates/bench/covariance.toml (`cells`), whether each arm passes [stages.S2] (`stage_s2`), the
+normalized bytes of `libonedal_core.so` and `libonedal_core.a` per arm (`normalized_bytes`), the
+defects and lines per arm, and `unsafe_outside_ffi_isa`. The A/A entry `bench` of
+dev/gates/results/T0.json must have passed for that grid at a precision of at most half the margin.
+Every message is a reason for a no-go.
 """
 
 import json
@@ -30,6 +31,8 @@ from xlib.core import BUDGETS, sha256_text
 from xlib.stats import number
 
 INPUT = "dev/gates/results/T4c.json"
+# x check gate_g --results refuses to record a decision without this input.
+REQUIRES = INPUT
 AA = "dev/gates/results/T0.json"
 ARMS = ("rust", "cpp")
 LIBS = ("libonedal_core.so", "libonedal_core.a")
@@ -75,21 +78,27 @@ def run(ctx):
                    f"{len(set(cells) - grid)} unknown)")
     out += [f"no-go: performance cost in {c} ({v}; an inconclusive cell counts)" for c, v in sorted(cells.items())
             if v != "pass"]
-    aa = _aa_entry(ctx)
-    if not aa or aa.get("exit_code") != 0 or aa.get("data", {}).get("config_sha256") != (
-            sha256_text(ctx.text(CONFIG)) if ctx.exists(CONFIG) else None):
-        out.append(f"no-go: no passing A/A run of this grid in {AA} (gate `bench`): the harness has not shown "
-                   "the precision a 2 % margin needs")
+    config_sha = sha256_text(ctx.text(CONFIG)) if ctx.exists(CONFIG) else None
+    if data.get("config_sha256") != config_sha:
+        out.append(f"no-go: the cells were measured with another {CONFIG} (sha256 {data.get('config_sha256')})")
+    aa = _aa_entry(ctx) or {}
+    precision = aa.get("data", {}).get("protocol", {}).get("precision_pct")
+    if aa.get("exit_code") != 0 or aa.get("data", {}).get("config_sha256") != config_sha:
+        out.append(f"no-go: no passing A/A run of this grid in {AA} (gate `bench`)")
+    elif not (number(precision) and 2 * precision <= g["max_perf_cost_pct"]):
+        out.append(f"no-go: the A/A precision +-{precision}% cannot resolve a margin of {g['max_perf_cost_pct']}% "
+                   "(it must be at most half of it)")
     out += [f"no-go: the {arm} arm does not pass [stages.S2] against the legacy kernel" for arm in ARMS
             if s2.get(arm) is not True]
     for lib in LIBS:
         r, c = size.get("rust", {}).get(lib), size.get("cpp", {}).get(lib)
-        if not (number(r) and number(c) and c > 0):
+        if not (number(r) and number(c) and r > 0 and c > 0):
             out.append(f"no-go: no size of {lib} for both arms")
         elif r > c * (1 + g["max_size_cost_pct"] / 100):
             out.append(f"no-go: size cost in {lib}: {r} bytes against {c}, above +{g['max_size_cost_pct']}%")
-    if not all(number(c.get(a)) for c in (defects, lines) for a in ARMS):
-        return out + ["no-go: defects and lines must be numbers for both arms"]
+    if not all(isinstance(c.get(a), int) and not isinstance(c.get(a), bool) and c.get(a) >= 0
+               for c in (defects, lines) for a in ARMS):
+        return out + ["no-go: defects and lines must be non-negative integers for both arms"]
     verdicts = {m: _benefit(m, counts, g["min_benefit_pct"]) for m, counts in (("defects", defects), ("lines", lines))}
     if not any(better for better, _ in verdicts.values()):
         out.append(f"no-go: Rust is not better by {g['min_benefit_pct']}% and 3 in defects or lines "

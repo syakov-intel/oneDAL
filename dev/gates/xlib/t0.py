@@ -74,7 +74,9 @@ def _logs(args, verb: str) -> Path:
     base = Path(args.logs) if args.logs else REPO / "__work_t0" / "logs"
     d = base / f"{verb}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
     d.mkdir(parents=True, exist_ok=True)
-    _register(base)
+    _register(d)
+    if args.results:
+        _register(Path(args.results))
     return d
 
 
@@ -196,22 +198,24 @@ STAMP = "__work_t0/release.json"
 GATE_OUTPUTS = (results.RESULTS, results.BASELINES)
 
 
+def _outputs() -> list[str]:
+    return json.loads((REPO / OUTPUTS).read_text(encoding="utf-8")) if (REPO / OUTPUTS).is_file() else []
+
+
 def _tree_state() -> dict:
-    """HEAD, whether tracked files differ from it (as the results JSON records it), and the sha256 of the
-    tracked changes and untracked files; the gates' outputs (results, baselines, files the verbs wrote)
-    are left out."""
+    """HEAD, whether tracked files differ from it (as the results JSON records it), the sha256 of the
+    tracked changes, and the sha256 of each untracked file the verbs did not write; the gates' outputs
+    (results, baselines) are left out."""
     excl = [f":(exclude){d}" for d in GATE_OUTPUTS]
     diff = capture(["git", "diff", "--binary", "HEAD", "--", ".", *excl], cwd=REPO, stdout_only=True)[1]
-    h = hashlib.sha256(diff.encode("utf-8"))
     untracked = capture(["git", "ls-files", "-o", "--exclude-standard", "--", ".", *excl], cwd=REPO,
                         stdout_only=True)[1].splitlines()
-    outputs = json.loads((REPO / OUTPUTS).read_text(encoding="utf-8")) if (REPO / OUTPUTS).is_file() else []
-    for f in untracked_sources(untracked, outputs):
-        h.update(f.encode("utf-8") + b"\0" + (artifacts.sha256_file(REPO / f).encode() if (REPO / f).is_file() else b"-"))
     status = capture(["git", "status", "--porcelain", "--untracked-files=no", "--", ".", *excl],
                      cwd=REPO, stdout_only=True)[1]
     return {"sha": capture(["git", "rev-parse", "HEAD"], cwd=REPO, stdout_only=True)[1].strip(),
-            "dirty": bool(status.strip()), "source_sha256": h.hexdigest()}
+            "dirty": bool(status.strip()), "tracked_sha256": hashlib.sha256(diff.encode("utf-8")).hexdigest(),
+            "untracked": {f: artifacts.sha256_file(REPO / f) if (REPO / f).is_file() else "-"
+                          for f in untracked_sources(untracked, _outputs())}}
 
 
 def untracked_sources(untracked: list[str], outputs: list[str]) -> list[str]:
@@ -225,15 +229,21 @@ def _lib_digests(libdir: Path) -> dict:
             for p in sorted(libdir.glob("lib*"))}
 
 
-def release_problems(stamp: dict | None, state: dict, digests: dict) -> list[str]:
+def release_problems(stamp: dict | None, state: dict, digests: dict, outputs: list[str]) -> list[str]:
     """Why the Make release in the tree is not the one x build made from this tree: no stamp, another
-    commit or source state, or libraries or symlinks that changed since."""
+    commit or tracked change, an untracked file added, changed or removed since (files the verbs wrote,
+    outputs, do not count, also when registered after the build), or a library or symlink that changed."""
     if not stamp:
         return [f"no {STAMP}: the release was not built by x build; run x build"]
     out = []
-    if (stamp.get("sha"), stamp.get("source_sha256")) != (state["sha"], state["source_sha256"]):
-        out.append(f"the release was built at {stamp.get('sha')} (source {stamp.get('source_sha256')}), the tree "
-                   f"is at {state['sha']} (source {state['source_sha256']}); run x build")
+    if (stamp.get("sha"), stamp.get("tracked_sha256")) != (state["sha"], state["tracked_sha256"]):
+        out.append(f"the release was built at {stamp.get('sha')} (tracked changes {stamp.get('tracked_sha256')}), "
+                   f"the tree is at {state['sha']} (tracked changes {state['tracked_sha256']}); run x build")
+    then, now = ({f: h for f, h in d.items() if f in untracked_sources([f], outputs)}
+                 for d in (stamp.get("untracked", {}), state["untracked"]))
+    moved = sorted(f for f in set(then) | set(now) if then.get(f) != now.get(f))
+    if moved:
+        out.append(f"untracked files changed since x build: {', '.join(moved)}; run x build")
     changed = sorted(k for k in set(stamp.get("libraries", {})) | set(digests)
                      if stamp.get("libraries", {}).get(k) != digests.get(k))
     if changed:
@@ -244,7 +254,7 @@ def release_problems(stamp: dict | None, state: dict, digests: dict) -> list[str
 def _release(verb: str) -> dict:
     stamp_path = REPO / STAMP
     stamp = json.loads(stamp_path.read_text(encoding="utf-8")) if stamp_path.is_file() else None
-    problems = release_problems(stamp, _tree_state(), _lib_digests(REPO / artifacts.MAKE_LIBDIR))
+    problems = release_problems(stamp, _tree_state(), _lib_digests(REPO / artifacts.MAKE_LIBDIR), _outputs())
     if problems:
         raise GateError(f"x {verb} tests the release x build made from this tree: " + "; ".join(problems))
     return stamp
@@ -449,11 +459,11 @@ def bench_cmd(args) -> int:
     for tree in {a, b}:
         if not (tree / "daal/latest/lib/intel64/libonedal_core.so").exists():
             raise GateError(f"no release in {tree}; run x build first")
-    lib_a, lib_b = ((t / "daal/latest/lib/intel64").resolve() for t in (a, b))
-    same = bench.arms_problem(a, b, lib_a, lib_b)
+    files_a, files_b = (bench.library_files(t / "daal/latest/lib/intel64") for t in (a, b))
+    same = bench.arms_problem(a, b, files_a, files_b)
     if same:
         raise GateError(same)
-    aa = lib_a == lib_b
+    aa = files_a == files_b
     stage = _stage(ctx.budgets(), args.stage)
     protocol = dict(cfg["protocol"])
     if not aa:

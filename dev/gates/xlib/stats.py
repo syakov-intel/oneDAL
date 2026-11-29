@@ -96,16 +96,16 @@ def ab_problems(name: str, d: list[float], confidence: float, margin_pct) -> lis
     return [f"{name}: {verdict}{where} against a margin of +{margin_pct}%"]
 
 
-def run_problems(name: str, run: dict, threads: int, libdir: str) -> list[str]:
+def run_problems(name: str, run: dict, threads: int, files: list[str]) -> list[str]:
     """A run whose driver did not report the requested threads, a full affinity mask, its times, or that
-    mapped no oneDAL library or one outside libdir (the arm's release)."""
+    mapped no oneDAL library or one that is not a library file of its arm's release (files)."""
     out = []
     if run.get("threads") != threads or run.get("affinity") != threads:
         out.append(f"{name}: ran with {run.get('threads')} threads on {run.get('affinity')} CPUs, not {threads}")
     if not run.get("times_s"):
         out.append(f"{name}: no timed calls")
     loaded = run.get("loaded") or []
-    stray = [f for f in loaded if not f.startswith(libdir.rstrip("/") + "/")]
+    stray = [str(f) for f in loaded if f not in files]
     if not loaded or stray:
-        out.append(f"{name}: loaded {', '.join(stray) or 'no oneDAL library'}, not the libraries of {libdir}")
+        out.append(f"{name}: loaded {', '.join(stray) or 'no oneDAL library'}, not a library of its release")
     return out
