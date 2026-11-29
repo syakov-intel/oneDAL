@@ -2689,7 +2689,7 @@ base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 mode = "bring-up"
 trailer_vendor = "anthropic"
-diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..3333333333333333333333333333333333333333" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..4444444444444444444444444444444444444444" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..5555555555555555555555555555555555555555" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..6666666666666666666666666666666666666666" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "2222222222222222222222222222222222222222..3333333333333333333333333333333333333333" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "3333333333333333333333333333333333333333..4444444444444444444444444444444444444444" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "4444444444444444444444444444444444444444..5555555555555555555555555555555555555555" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "5555555555555555555555555555555555555555..6666666666666666666666666666666666666666" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "6666666666666666666666666666666666666666..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }
+diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..3333333333333333333333333333333333333333" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..4444444444444444444444444444444444444444" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..5555555555555555555555555555555555555555" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..6666666666666666666666666666666666666666" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "2222222222222222222222222222222222222222..3333333333333333333333333333333333333333" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "3333333333333333333333333333333333333333..4444444444444444444444444444444444444444" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "4444444444444444444444444444444444444444..5555555555555555555555555555555555555555" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "5555555555555555555555555555555555555555..6666666666666666666666666666666666666666" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "6666666666666666666666666666666666666666..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "2222222222222222222222222222222222222222..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "3333333333333333333333333333333333333333..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "4444444444444444444444444444444444444444..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "5555555555555555555555555555555555555555..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }
 '''
 
 # A dismissal that is not a string settles nothing, next to an AGREE too.
@@ -2966,4 +2966,113 @@ mode = "bring-up"
 trailer_vendor = "anthropic"
 dismiss = "B1: out of scope for this change."
 dismissed = "record-0.json"
+'''
+
+# A verification round that gave no verdict counts for nothing, so the round it names can take a dismissal.
+[case.pass_dismiss_past_unknown_child]
+[case.pass_dismiss_past_unknown_child.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-stopped.txt' = '''
+The reviewer stopped before the end.
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "UNKNOWN",
+  "output": "review-stopped.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+dismiss = "B1: out of scope for this change."
+dismissed = "record-0.json"
+'''
+
+# In enforced mode x review --fixes-since follows the base-config round, not a newer tree-config one.
+[case.pass_follow_enforced_skips_tree]
+[case.pass_follow_enforced_skips_tree.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-1.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "tree",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "enforced"
+trailer_vendor = "anthropic"
+follow = { prior = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", since = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", round = "record-1.json" }
 '''

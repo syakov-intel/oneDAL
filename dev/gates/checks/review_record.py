@@ -38,6 +38,14 @@ def run(ctx):
             # The record `x review` writes after its reviewer ran again, under the same stem.
             rerun = meta["rerun"]
             review.save_record(ctx.case / "records", rerun["stem"], rerun["output"], rerun["record"])
+        if "follow" in meta:
+            # The round `x review --fixes-since` would follow: follow.round, from the diff follow.prior.
+            f = meta["follow"]
+            anchor, problem = review.round_to_follow(review.load_records(ctx.case / "records"), meta["base_sha"],
+                                                     f["prior"], meta["diff_sha256"], author,
+                                                     review.OTHER.get(author), diff_of, f["since"], mode)
+            if problem or anchor["_file"] != f["round"]:
+                return [problem or f"x review would follow {anchor['_file']}, not {f['round']}"]
         if "dismiss" in meta:
             # `x review --dismiss <reason>` on these records, then enforcement on what it wrote.
             before = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}

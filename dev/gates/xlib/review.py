@@ -452,8 +452,8 @@ def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | No
                      mode: str = "bring-up", diff_of=None) -> Path:
     """Write a dismissal onto the last CHANGES REQUIRED record it settles on its own (with only the
     rounds it follows), one without a dismissal first, whatever the other records of the diff say; never
-    onto a record a verification record names as scope.prior, whose link that would break. Refuse when
-    enforce() would honor it on none."""
+    onto a record that a verification round with a verdict names as scope.prior, whose link that would
+    break. Refuse when enforce() would honor it on none."""
     if not written_reason(reason):
         raise GateError("dismissal not written: the reason is empty")
     records = load_records(directory)
@@ -469,9 +469,9 @@ def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | No
                         "only a CHANGES REQUIRED verdict can be dismissed")
     others = [r for r in records if r.get("diff_sha256") != diff_sha]
     chains = {r["_file"]: chain(r, records, diff_of, mode) for r in targets}
-    # A dismissal would change what a later round was shown, whether or not that round's chain stands now.
-    shown = {r["scope"]["prior"] for r in records if is_verification(r) and r.get("base_sha") == base
-             and isinstance(r["scope"].get("prior"), str)}
+    # A dismissal would change what a later round that can count was shown, even while its chain does not stand.
+    shown = {r["scope"]["prior"] for r in records if is_verification(r) and isinstance(r["scope"].get("prior"), str)
+             and _round_of(r, base, r.get("diff_sha256"), author, OTHER[author], mode)}
     problems = {r["_file"]: ["a later round was shown it; that round's record takes the dismissal"]
                 if r["_file"] in shown else
                 enforce([dict(r, dismissal=reason)] + [x for x in chains[r["_file"]][0] if x not in others] + others,
