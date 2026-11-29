@@ -28,7 +28,8 @@ RUNS_IN = "python dev/gates/tools/t0_preflight.py, on the T0 host"
 
 def _recorded(case):
     """host.toml, with patch.toml on top: its tools, env and files entries replace or add, its other keys
-    replace, and `drop` lists "tools.<exe>", "env.<name>", "files.<path>" or top-level keys to remove."""
+    replace, and `drop` lists "tools.<exe>", "env.<name>", "files.<path>" or top-level keys to remove.
+    `want_versions` (name = version) is what the results toolchain must record."""
     host = tomllib.loads((case / "host.toml").read_text(encoding="utf-8"))
     patch = tomllib.loads((case / "patch.toml").read_text(encoding="utf-8")) if (case / "patch.toml").exists() else {}
     for key in patch.pop("drop", []):
@@ -77,4 +78,7 @@ def run(ctx):
             and entry["toolchain"].get(r.name) != r.version]
     if lost or entry["exit_code"] != code:
         missing.append(f"the results entry loses {', '.join(lost) or f'exit code {code}'}")
+    for name, version in host.get("want_versions", {}).items():
+        if entry["toolchain"].get(name) != version:
+            missing.append(f"the results entry records {name} {entry['toolchain'].get(name)}, not {version}")
     return missing

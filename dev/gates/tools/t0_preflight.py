@@ -15,7 +15,8 @@
 # limitations under the License.
 #===============================================================================
 """Check a host for tracer T0: print what it has and lacks, write the T0 results entry, exit 0 only if
-every T0 requirement is met. Runs on any OS; builds and runs nothing but `--version` commands.
+every T0 requirement is met. Runs on any OS; builds nothing and runs only version queries (`--version`,
+and a C compiler's predefined macros: -dM -E on empty input).
 
     python dev/gates/tools/t0_preflight.py                    # table; entry in dev/gates/results/T0.json
     python dev/gates/tools/t0_preflight.py --results FILE     # the entry goes to FILE instead

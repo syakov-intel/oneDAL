@@ -43,6 +43,8 @@ output = "GNU Make 4.3\nBuilt for x86_64-pc-linux-gnu\n"
 path = "/opt/intel/oneapi/compiler/2026.2/bin/icx"
 status = 0
 output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\nTarget: x86_64-unknown-linux-gnu\n"
+macros_status = 0
+macros = "#define __INTEL_LLVM_COMPILER 20260201\n#define __clang__ 1\n#define __clang_major__ 20\n#define __clang_minor__ 0\n#define __clang_patchlevel__ 0\n"
 [tools.icpx]
 path = "/opt/intel/oneapi/compiler/2026.2/bin/icpx"
 status = 0
@@ -51,6 +53,8 @@ output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\nTarge
 path = "/usr/bin/gcc"
 status = 0
 output = "gcc (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0\nCopyright (C) 2023 Free Software Foundation, Inc.\n"
+macros_status = 0
+macros = "#define __GNUC__ 13\n#define __GNUC_MINOR__ 3\n#define __GNUC_PATCHLEVEL__ 0\n"
 [tools.bazel]
 path = "/usr/local/bin/bazel"
 status = 0
@@ -101,6 +105,8 @@ CC = "clang-18"
 path = "/usr/bin/clang-18"
 status = 0
 output = "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\n"
+macros_status = 0
+macros = "#define __clang__ 1\n#define __clang_major__ 18\n#define __clang_minor__ 1\n#define __clang_patchlevel__ 3\n#define __GNUC__ 4\n#define __GNUC_MINOR__ 2\n#define __GNUC_PATCHLEVEL__ 1\n"
 [files]
 "/opt/intel/oneapi/mkl/latest/include/mkl_version.h" = "#define INTEL_MKL_VERSION 20260202\n"
 "/opt/intel/oneapi/mkl/latest/lib/libmkl_core.a" = ""
@@ -161,6 +167,8 @@ CC = "gcc-10"
 path = "/usr/bin/gcc-10"
 status = 0
 output = "gcc-10 (Ubuntu 10.5.0-1ubuntu1~22.04) 10.5.0\n"
+macros_status = 0
+macros = "#define __GNUC__ 10\n#define __GNUC_MINOR__ 5\n#define __GNUC_PATCHLEVEL__ 0\n"
 '''
 
 # CC that is not on PATH fails Bazel's configuration, as does a name Bazel cannot place or an empty CC
@@ -199,10 +207,14 @@ drop = ["tools.icx"]
 path = "/usr/bin/gcc"
 status = 0
 output = "gcc (GCC) 10.5.0\n"
+macros_status = 0
+macros = "#define __GNUC__ 10\n#define __GNUC_MINOR__ 5\n#define __GNUC_PATCHLEVEL__ 0\n"
 [tools.clang]
 path = "/usr/bin/clang"
 status = 0
 output = "clang version 18.1.8\n"
+macros_status = 0
+macros = "#define __clang__ 1\n#define __clang_major__ 18\n#define __clang_minor__ 1\n#define __clang_patchlevel__ 8\n#define __GNUC__ 4\n#define __GNUC_MINOR__ 2\n#define __GNUC_PATCHLEVEL__ 1\n"
 '''
 
 # A Bazel other than .bazelversion (bazelisk installed as bazel would report the pinned one), and a
@@ -303,34 +315,42 @@ CC = "/opt/cluster/bin/icx"
 path = "/opt/cluster/bin/icx"
 status = 0
 output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\n"
+macros_status = 0
+macros = "#define __INTEL_LLVM_COMPILER 20260201\n#define __clang__ 1\n#define __clang_major__ 20\n#define __clang_minor__ 0\n#define __clang_patchlevel__ 0\n"
 '''
 
-# A gcc banner with a date and a vendor suffix after the version (RHEL) passes.
+# RHEL's gcc 11.4.1 (a date and a vendor suffix after the version in its banner) passes.
 [case.pass_cc_rhel_gcc]
 [case.pass_cc_rhel_gcc.files]
 'patch.toml' = '''
+want_versions = { bazel_cc = "gcc 11.4.1" }
 [env]
 CC = "gcc"
 [tools."$CC"]
 path = "/usr/bin/gcc"
 status = 0
 output = "gcc (GCC) 11.4.1 20231218 (Red Hat 11.4.1-3)\nCopyright (C) 2021 Free Software Foundation, Inc.\n"
+macros_status = 0
+macros = "#define __GNUC__ 11\n#define __GNUC_MINOR__ 4\n#define __GNUC_PATCHLEVEL__ 1\n"
 '''
 
 # CC=icpx from another oneAPI than the icx on PATH: the results entry keeps both versions.
 [case.pass_cc_icpx_other_version]
 [case.pass_cc_icpx_other_version.files]
 'patch.toml' = '''
+want_versions = { bazel_cc = "icx 2026.3.0", icx = "2026.2.1" }
 [env]
 CC = "/opt/intel/oneapi/compiler/2026.3/bin/icpx"
 [tools."$CC"]
 path = "/opt/intel/oneapi/compiler/2026.3/bin/icpx"
 status = 0
 output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.3.0 (2026.3.0.20261201)\n"
+macros_status = 0
+macros = "#define __INTEL_LLVM_COMPILER 20260300\n#define __clang__ 1\n#define __clang_major__ 20\n#define __clang_minor__ 0\n#define __clang_patchlevel__ 0\n"
 '''
 
-# Placed as cl too, but its banner says gcc 10 (after a wrapper's own line), older than the oldest
-# tested gcc; output with no compiler banner is refused.
+# Placed as cl too, and whatever its version text says (a wrapper's own line, a clang mention), its
+# predefined macros say gcc 10, older than the oldest tested gcc.
 [case.fail_cc_placed_as_cl_old_gcc]
 expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags), gcc 10.5.0 < 11)"]
 [case.fail_cc_placed_as_cl_old_gcc.files]
@@ -341,24 +361,43 @@ CC = "/opt/cluster/bin/cc"
 path = "/opt/cluster/bin/cc"
 status = 0
 output = "Site compiler wrapper 2025.1\ncc (GCC) 10.5.0\nCopyright (C) 2020 Free Software Foundation, Inc.\n"
+macros_status = 0
+macros = "#define __GNUC__ 10\n#define __GNUC_MINOR__ 5\n#define __GNUC_PATCHLEVEL__ 0\n"
 '''
 
-# Metadata after the gcc banner that mentions another compiler does not change it.
-[case.fail_cc_banner_then_metadata]
+[case.fail_cc_clang_mention_before_gcc]
 expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags), gcc 10.5.0 < 11)"]
-[case.fail_cc_banner_then_metadata.files]
+[case.fail_cc_clang_mention_before_gcc.files]
 'patch.toml' = '''
 [env]
 CC = "/opt/cluster/bin/cc"
 [tools."$CC"]
 path = "/opt/cluster/bin/cc"
 status = 0
-output = "cc (GCC) 10.5.0\nSite metadata: clang version 19.1.0\n"
+output = "Site wrapper was built with clang version 19.1.0\ncc (GCC) 10.5.0\n"
+macros_status = 0
+macros = "#define __GNUC__ 10\n#define __GNUC_MINOR__ 5\n#define __GNUC_PATCHLEVEL__ 0\n"
 '''
 
-[case.fail_cc_unknown_output]
-expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags): its --version output has no icx, clang or gcc banner)"]
-[case.fail_cc_unknown_output.files]
+# A ccache wrapper's own first line does not hide the clang 18 behind it.
+[case.pass_cc_ccache_clang]
+[case.pass_cc_ccache_clang.files]
+'patch.toml' = '''
+want_versions = { bazel_cc = "clang 18.1.3" }
+[env]
+CC = "/usr/lib/ccache/clang"
+[tools."$CC"]
+path = "/usr/lib/ccache/clang"
+status = 0
+output = "ccache (site wrapper) 4.11.3 forwarding to compiler\nUbuntu clang version 18.1.3 (1ubuntu1)\n"
+macros_status = 0
+macros = "#define __clang__ 1\n#define __clang_major__ 18\n#define __clang_minor__ 1\n#define __clang_patchlevel__ 3\n#define __GNUC__ 4\n#define __GNUC_MINOR__ 2\n#define __GNUC_PATCHLEVEL__ 1\n"
+'''
+
+# A compiler whose macros name none of them, or that cannot list them, is refused.
+[case.fail_cc_no_compiler_macros]
+expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags): its predefined macros name no icx, clang or gcc)"]
+[case.fail_cc_no_compiler_macros.files]
 'patch.toml' = '''
 [env]
 CC = "/opt/cluster/bin/cc"
@@ -366,6 +405,22 @@ CC = "/opt/cluster/bin/cc"
 path = "/opt/cluster/bin/cc"
 status = 0
 output = "tcc version 0.9.27 (x86_64 Linux)\n"
+macros_status = 0
+macros = "#define __TINYC__ 927\n"
+'''
+
+[case.fail_cc_macros_fail]
+expect = ["missing: Bazel C++ compiler (CC=/opt/cluster/bin/cc (Bazel places it as cl: generic flags): cannot list its predefined macros (exits 1: cc: error: unrecognized option '-dM'))"]
+[case.fail_cc_macros_fail.files]
+'patch.toml' = '''
+[env]
+CC = "/opt/cluster/bin/cc"
+[tools."$CC"]
+path = "/opt/cluster/bin/cc"
+status = 0
+output = "cc 1.0\n"
+macros_status = 1
+macros = "cc: error: unrecognized option '-dM'\n"
 '''
 
 # What the probe collects: an empty CC is kept, other empty variables are not; a __deps root with only

@@ -15,8 +15,9 @@
 #===============================================================================
 """T0 host preflight: probe a host (probe), judge it against what tracer T0 needs (evaluate, report).
 
-The probe records raw facts (platform, CPU, memory, disk, environment, library files, and the exit
-status and output of each tool's version command), so a fixture can replay them; evaluate turns them
+The probe records raw facts (platform, CPU, memory, disk, environment, library files, the exit
+status and output of each tool's version command, and the predefined macros of the C compilers), so a
+fixture can replay them; evaluate turns them
 into rows. A row's `need` is "T0" (unmet makes the exit code 1), "later" (a later tracer or the
 reference backend; reported only) or "info". Every requirement names its source at the pin; T0.md
 lists the commands it serves. A tool counts only if its version command exits 0.
@@ -206,8 +207,9 @@ def _tool_row(host: dict, item: str, need: str, alternatives: list, source: str)
 def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
     """The C++ compiler Bazel takes on Linux: CC when set, placed by the first of gcc, clang, cl, icx, icpx
     in it (cl: generic flags), else the first of icx, gcc and clang on PATH, else (x86-64) the gcc it
-    downloads. It must run, and the banner of its version output (not its name) tells whether it is icx,
-    clang or gcc, which version, and so the oldest tested version it must meet."""
+    downloads. It must run, and its predefined macros (not its name or version text, which wrappers
+    such as ccache change) tell whether it is icx, clang or gcc, which version, and so the oldest tested
+    version it must meet."""
     item, source = "Bazel C++ compiler", "dev/bazel/README.md:60,140-150; dev/bazel/toolchains/common.bzl:62-82"
     tools, env = host.get("tools", {}), host.get("env", {})
     if "CC" in env:
@@ -225,33 +227,38 @@ def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
                 "Bazel downloads its pinned gcc" if linux_x86 else "only a Linux x86-64 host downloads gcc"), source)
         label, tool = family, tools[family]
     runs, _, why = judge(tool, "")
-    banner = compiler_of(tool.get("output", "")) if runs else None
-    if not runs or banner is None:
-        why = why if not runs else "its --version output has no icx, clang or gcc banner"
-        return Row("T0", item, False, "-", f"{label} {why}" if not runs else f"{label}: {why}", source)
-    actual, version = banner
+    if not runs:
+        return Row("T0", item, False, "-", f"{label} {why}", source)
+    listed, _, why = judge({"status": tool.get("macros_status"), "output": tool.get("macros", "")}, "")
+    if not listed:
+        return Row("T0", item, False, "-", f"{label}: cannot list its predefined macros ({why})", source)
+    compiler = compiler_of(tool.get("macros", ""))
+    if compiler is None:
+        return Row("T0", item, False, "-", f"{label}: its predefined macros name no icx, clang or gcc", source)
+    actual, version = compiler
     ok, why = meets(version, COMPILERS[actual])
     found = f"{label}, {actual} ({tool.get('path', '')})" if ok else f"{label}, {actual} {why}"
     # Its own results key: CC may be another icx (or icpx) than the one on PATH.
     return Row("T0", item, ok, f"{actual} {version}" if ok else "-", found, source, "bazel_cc" if ok else "")
 
 
-# Version banner lines of the compilers Bazel supports, each from the start of its line: icx's, clang's
-# after vendor words (Ubuntu, Apple), gcc's `<program> (<package version>) <version> [<suffix>]`.
-_BANNERS = (("icx", re.compile(r"Intel\(R\) oneAPI DPC\+\+/C\+\+ Compiler (\d+(?:\.\d+)+\S*)")),
-            ("clang", re.compile(r"(?:[A-Za-z][\w.-]* )*clang version (\d+(?:\.\d+)+\S*)")),
-            ("gcc", re.compile(r"\S*(?:gcc|cc|g\+\+|c\+\+)\S* \(.*?\) (\d+(?:\.\d+)+)(?:\s|$)")))
+# The preprocessor run that lists a C compiler's predefined macros, on empty input.
+MACROS = ["-dM", "-E", "-x", "c", "-"]
 
 
-def compiler_of(output: str) -> tuple[str, str] | None:
-    """(icx, clang or gcc; its version) from the first line of a compiler's --version output that is a
-    banner; lines before it (a wrapper's own) and after it (metadata) do not count. None if none is."""
-    for line in output.splitlines():
-        for family, pattern in _BANNERS:
-            m = pattern.match(line.strip())
-            if m:
-                return family, m.group(1)
-    return None
+def compiler_of(macros: str) -> tuple[str, str] | None:
+    """(icx, clang or gcc; its version) from a C compiler's predefined macros: icx defines
+    __INTEL_LLVM_COMPILER (YYYYMMPP) besides __clang__, clang __clang__, gcc only __GNUC__. None if
+    none is defined."""
+    d = dict(re.findall(r"^\s*#define\s+(\w+)\s+(\S+)\s*$", macros, re.M))
+    v = d.get("__INTEL_LLVM_COMPILER", "")
+    if v.isdigit() and len(v) == 8:
+        return "icx", f"{v[:4]}.{int(v[4:6])}.{int(v[6:])}"
+    family = "clang" if "__clang__" in d else "gcc"
+    keys = ("__clang_major__", "__clang_minor__", "__clang_patchlevel__") if family == "clang" else (
+        "__GNUC__", "__GNUC_MINOR__", "__GNUC_PATCHLEVEL__")
+    parts = [d.get(k, "") for k in keys]
+    return (family, ".".join(parts)) if all(p.isdigit() for p in parts) else None
 
 
 def _library_row(host: dict, lib: tuple) -> Row:
@@ -386,9 +393,12 @@ def _ram(which) -> int | None:
     return None
 
 
-def _tool(path: str, args: list[str]) -> dict:
+def _tool(path: str, args: list[str], compiler: bool = False) -> dict:
     status, output = _run(path, args)
-    return {"path": path, "status": status, "output": output}
+    tool = {"path": path, "status": status, "output": output}
+    if compiler:
+        tool["macros_status"], tool["macros"] = _run(path, MACROS)
+    return tool
 
 
 def environment(environ) -> dict:
@@ -419,10 +429,10 @@ def probe(environ=None, repo: Path = REPO, which=shutil.which) -> dict:
     host["files"] = {f: _read(f) if f.endswith(".h") else "" for f in candidate_files(host) if Path(f).is_file()}
     exes = {exe: args for _, _, alternatives, _ in TOOLS for exe, args, _ in alternatives}
     exes.update({c: ["--version"] for c in ("gcc", "clang")})
-    host["tools"] = {exe: _tool(path, args) for exe, args in exes.items() if (path := which(exe))}
+    host["tools"] = {exe: _tool(path, args, exe in COMPILERS) for exe, args in exes.items() if (path := which(exe))}
     cc = host["env"].get("CC")
     if cc and (path := which(cc)):
-        host["tools"]["$CC"] = _tool(path, ["--version"])
+        host["tools"]["$CC"] = _tool(path, ["--version"], True)
     return host
 
 
