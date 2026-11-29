@@ -61,7 +61,7 @@ expect = ['not in record format 1']
 }
 '''
 
-# A reviewer that gave no verdict cannot be dismissed; the review has to run again.
+# A dismissal does not stand in for a missing verdict; the review has to run again.
 [case.fail_dismissed_unknown]
 expect = ["unsettled: openai gave no verdict ('UNKNOWN'); run the review again"]
 [case.fail_dismissed_unknown.files]
@@ -86,9 +86,9 @@ The reviewer stopped before the end.
 }
 """
 
-# Only text is a written reason; a list that reads like one is not.
+# A dismissal of any shape settles nothing.
 [case.fail_dismissal_not_string]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-0.json: the dismissal is not a string)"]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED'; only AGREE settles a review"]
 [case.fail_dismissal_not_string.files]
 'records/review.txt' = '''
 B1 a finding.
@@ -110,196 +110,6 @@ VERDICT: CHANGES REQUIRED
   "output": "review.txt",
   "dismissal": ["B1: the inventory counts files, not call sites."]
 }
-'''
-
-# `x review --dismiss` (review-case.toml `dismiss`) writes only a dismissal enforcement honors.
-[case.fail_dismiss_empty_reason]
-expect = ['dismissal not written: the reason is empty']
-[case.fail_dismiss_empty_reason.files]
-'records/review.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review.txt",
-  "dismissal": null
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "   "
-'''
-
-[case.fail_dismiss_enforced_tree_config]
-expect = ['dismissal not written: it would not settle record-0.json: untrusted: in enforced mode']
-[case.fail_dismiss_enforced_tree_config.files]
-'records/review.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "tree",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review.txt",
-  "dismissal": null
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "enforced"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
-'''
-
-# A settled base-config AGREE does not make a dismissal of a later record count.
-[case.fail_dismiss_mixed_enforced_tree_config]
-expect = ['dismissal not written: it would not settle record-1.json: untrusted: in enforced mode']
-[case.fail_dismiss_mixed_enforced_tree_config.files]
-'records/review-cr.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/record-1.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "tree",
-  "created_utc": "2026-11-28T13:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "enforced"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
-'''
-
-[case.fail_dismiss_mixed_missing_output]
-expect = ["dismissal not written: it would not settle record-1.json: unsettled: record-1.json records verdict 'CHANGES REQUIRED', but its output 'review-cr.txt' is missing"]
-[case.fail_dismiss_mixed_missing_output.files]
-'records/record-1.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T13:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
-'''
-
-[case.fail_dismiss_no_verdict]
-expect = ["dismissal not written: record-0.json records verdict 'UNKNOWN'; only a CHANGES REQUIRED verdict can be dismissed"]
-[case.fail_dismiss_no_verdict.files]
-'records/review.txt' = '''
-The reviewer stopped before the end.
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "UNKNOWN",
-  "output": "review.txt",
-  "dismissal": null
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "The reviewer crashed; dismissing."
-'''
-
-# The only record for the diff is same-vendor: there is nothing a dismissal could settle.
-[case.fail_dismiss_same_vendor]
-expect = ['dismissal not written: same-vendor: author is anthropic; no record from openai for this diff']
-[case.fail_dismiss_same_vendor.files]
-'records/review.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "anthropic",
-  "reviewer_cli": "claude",
-  "reviewer_model": "opus",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review.txt",
-  "dismissal": null
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
 '''
 
 [case.fail_enforced_tree_config]
@@ -409,7 +219,7 @@ Example of the required last line:
     VERDICT: AGREE
 """
 
-# A record without its reviewer output cannot settle the review, not even by dismissal.
+# A record without its reviewer output cannot settle the review.
 [case.fail_missing_output]
 expect = ["unsettled: record-0.json records verdict 'AGREE', but its output 'review.txt' is missing"]
 [case.fail_missing_output.files]
@@ -467,7 +277,7 @@ mode = "bring-up"
 '''
 
 [case.fail_unsettled]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded"]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED'; only AGREE settles a review"]
 [case.fail_unsettled.files]
 'records/review.txt' = '''
 B1 a finding.
@@ -513,8 +323,10 @@ VERDICT: CHANGES REQUIRED
 }
 '''
 
-[case.pass_dismissed]
-[case.pass_dismissed.files]
+# A written dismissal settles nothing (ADR 0011): only AGREE does.
+[case.fail_dismissal_settles_nothing]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED'; only AGREE settles a review"]
+[case.fail_dismissal_settles_nothing.files]
 'records/review.txt' = '''
 B1 a finding.
 VERDICT: CHANGES REQUIRED
@@ -535,104 +347,6 @@ VERDICT: CHANGES REQUIRED
   "output": "review.txt",
   "dismissal": "B1: the inventory counts files, not call sites; stated in its header."
 }
-'''
-
-# The dismissal goes to the cross-vendor record, not to the later same-vendor one.
-[case.pass_dismiss]
-[case.pass_dismiss.files]
-'records/review.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review.txt",
-  "dismissal": null
-}
-'''
-'records/record-1.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "anthropic",
-  "reviewer_cli": "claude",
-  "reviewer_model": "opus",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review.txt",
-  "dismissal": null
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "B1: the inventory counts files, not call sites; stated in its header."
-'''
-
-# A later record the dismissal cannot settle (tree config, enforced mode) does not hide the earlier one.
-[case.pass_dismiss_skips_unsettleable]
-[case.pass_dismiss_skips_unsettleable.files]
-'records/review.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review.txt",
-  "dismissal": null
-}
-'''
-'records/record-1.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "tree",
-  "created_utc": "2026-11-28T13:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review.txt",
-  "dismissal": null
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "enforced"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
 '''
 
 [case.pass_enforced_base_config]
@@ -754,9 +468,10 @@ trailer_vendor = "anthropic"
 diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
 '''
 
-# A dismissal settles a verification round as it does a full one.
-[case.pass_dismiss_verification]
-[case.pass_dismiss_verification.files]
+# Nor does it settle a verification round.
+[case.fail_dismissed_verification]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED'; only AGREE settles a review"]
+[case.fail_dismissed_verification.files]
 'records/review-cr.txt' = '''
 B1 a finding.
 VERDICT: CHANGES REQUIRED
@@ -792,7 +507,7 @@ VERDICT: CHANGES REQUIRED
   "created_utc": "2026-11-28T13:00:00Z",
   "verdict": "CHANGES REQUIRED",
   "output": "review-cr.txt",
-  "dismissal": null,
+  "dismissal": "B1: the finding asks for a check this change does not add.",
   "scope": {
     "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
     "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
@@ -808,7 +523,6 @@ diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 mode = "bring-up"
 trailer_vendor = "anthropic"
 diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
-dismiss = "B1: the finding asks for a check this change does not add."
 '''
 
 [case.fail_verification_unanchored]
@@ -1175,7 +889,7 @@ VERDICT: CHANGES REQUIRED
 
 # Of two verification rounds for one final diff, an AGREE does not hide the other's findings.
 [case.fail_verification_later_findings]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded"]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' (record-3.json; another record of the diff does not settle it)"]
 [case.fail_verification_later_findings.files]
 'records/review-cr.txt' = '''
 B1 a finding.
@@ -1995,7 +1709,7 @@ trailer_vendor = "anthropic"
 
 # A full review of the final diff with findings is not settled by the chain's AGREE.
 [case.fail_final_hidden_findings]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-3.json; another record of the diff does not settle it)"]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' (record-3.json; another record of the diff does not settle it)"]
 [case.fail_final_hidden_findings.files]
 'records/review-cr.txt' = '''
 B1 a finding.
@@ -2099,62 +1813,9 @@ trailer_vendor = "anthropic"
 diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "3333333333333333333333333333333333333333333333333333333333333333", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "1111111111111111111111111111111111111111111111111111111111111111", "2222222222222222222222222222222222222222..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
 '''
 
-# A dismissal goes to the record still open, not over the reason of one already dismissed.
-[case.pass_dismiss_second_open]
-[case.pass_dismiss_second_open.files]
-'records/review-cr.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/review-other.txt' = '''
-B1 another finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-other.txt",
-  "dismissal": null
-}
-'''
-'records/record-1.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": "B1: the finding asks for a check this change does not add."
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
-'''
-
 # x review writes a rerun of the same diffs under a new name: its AGREE does not erase the earlier findings.
 [case.fail_rerun_keeps_findings]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-0.json; another record of the diff does not settle it)"]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' (record-0.json; another record of the diff does not settle it)"]
 [case.fail_rerun_keeps_findings.files]
 'records/review-cr.txt' = '''
 B1 a finding.
@@ -2388,7 +2049,7 @@ diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeee
 
 # A rebuttal round that insists with the same output is not passed on by the round it was shown.
 [case.fail_rebuttal_verbatim]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-1.json; another record of the diff does not settle it)"]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' (record-1.json; another record of the diff does not settle it)"]
 [case.fail_rebuttal_verbatim.files]
 'records/review-cr.txt' = '''
 B1 a finding.
@@ -2457,63 +2118,6 @@ base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 mode = "bring-up"
 trailer_vendor = "anthropic"
-'''
-
-# A dismissal goes to the rebuttal round that insisted, not to the round it was shown, whose link it would break.
-[case.pass_dismiss_rebuttal_round]
-[case.pass_dismiss_rebuttal_round.files]
-'records/review-cr.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null
-}
-'''
-'records/record-1.json' = '''
-{
-  "format": 2,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "2222222222222222222222222222222222222222",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T11:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null,
-  "scope": {
-    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
-    "prior": "record-0.json"
-  }
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
-dismissed = "record-1.json"
 '''
 
 # Six rebuttal rounds of one diff: each link follows scope.prior and its diffs are checked.
@@ -2692,10 +2296,10 @@ trailer_vendor = "anthropic"
 diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..3333333333333333333333333333333333333333" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..4444444444444444444444444444444444444444" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..5555555555555555555555555555555555555555" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..6666666666666666666666666666666666666666" = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "2222222222222222222222222222222222222222..3333333333333333333333333333333333333333" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "3333333333333333333333333333333333333333..4444444444444444444444444444444444444444" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "4444444444444444444444444444444444444444..5555555555555555555555555555555555555555" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "5555555555555555555555555555555555555555..6666666666666666666666666666666666666666" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "6666666666666666666666666666666666666666..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "2222222222222222222222222222222222222222..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "3333333333333333333333333333333333333333..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "4444444444444444444444444444444444444444..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "5555555555555555555555555555555555555555..HEAD" = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" }
 '''
 
-# A dismissal that is not a string settles nothing, next to an AGREE too.
-[case.fail_dismissal_array]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-0.json; another record of the diff does not settle it)"]
-[case.fail_dismissal_array.files]
+# Next to an AGREE of the same diff, a dismissed record still has open findings.
+[case.fail_dismissed_beside_agree]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' (record-0.json; another record of the diff does not settle it)"]
+[case.fail_dismissed_beside_agree.files]
 'records/review-cr.txt' = '''
 B1 a finding.
 VERDICT: CHANGES REQUIRED
@@ -2714,9 +2318,7 @@ VERDICT: CHANGES REQUIRED
   "created_utc": "2026-11-28T12:00:00Z",
   "verdict": "CHANGES REQUIRED",
   "output": "review-cr.txt",
-  "dismissal": [
-    "B1: rebutted."
-  ]
+  "dismissal": "B1: rebutted."
 }
 '''
 'records/record-1.json' = '''
@@ -2745,7 +2347,7 @@ trailer_vendor = "anthropic"
 
 # A rebuttal round that gave no verdict passes nothing on: the findings it was shown stay open.
 [case.fail_passed_on_without_verdict]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-0.json; another record of the diff does not settle it)"]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' (record-0.json; another record of the diff does not settle it)"]
 [case.fail_passed_on_without_verdict.files]
 'records/review-cr.txt' = '''
 B1 a finding.
@@ -2821,7 +2423,7 @@ trailer_vendor = "anthropic"
 
 # In enforced mode a rebuttal round from the tree config passes nothing on.
 [case.fail_passed_on_tree_config]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-0.json; another record of the diff does not settle it)"]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' (record-0.json; another record of the diff does not settle it)"]
 [case.fail_passed_on_tree_config.files]
 'records/review-cr.txt' = '''
 B1 a finding.
@@ -2892,142 +2494,6 @@ mode = "enforced"
 trailer_vendor = "anthropic"
 '''
 
-# An open rerun breaks the rebuttal's chain for now; the dismissal still never goes to the round the
-# rebuttal was shown (record-2.json), so the rebuttal's findings remain to settle.
-[case.fail_dismiss_keeps_shown_round]
-expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-1.json; another record of the diff does not settle it)"]
-[case.fail_dismiss_keeps_shown_round.files]
-'records/review-cr.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "2222222222222222222222222222222222222222",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T14:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null
-}
-'''
-'records/record-1.json' = '''
-{
-  "format": 2,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "2222222222222222222222222222222222222222",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T13:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null,
-  "scope": {
-    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
-    "prior": "record-2.json"
-  }
-}
-'''
-'records/record-2.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
-dismissed = "record-0.json"
-'''
-
-# A verification round that gave no verdict counts for nothing, so the round it names can take a dismissal.
-[case.pass_dismiss_past_unknown_child]
-[case.pass_dismiss_past_unknown_child.files]
-'records/review-cr.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/review-stopped.txt' = '''
-The reviewer stopped before the end.
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null
-}
-'''
-'records/record-1.json' = '''
-{
-  "format": 2,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "2222222222222222222222222222222222222222",
-  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T13:00:00Z",
-  "verdict": "UNKNOWN",
-  "output": "review-stopped.txt",
-  "dismissal": null,
-  "scope": {
-    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
-    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
-    "prior": "record-0.json"
-  }
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
-dismissed = "record-0.json"
-'''
-
 # In enforced mode x review --fixes-since c1 (verification_scope, as the CLI runs it) follows the
 # base-config round of c0..c1, not a newer tree-config one; the mode is in the last commit's budgets.toml.
 [case.pass_follow_enforced_skips_tree]
@@ -3091,89 +2557,4 @@ VERDICT: CHANGES REQUIRED
 'review-case.toml' = '''
 trailer_vendor = "anthropic"
 follow = { since = 1, round = "record-1.json" }
-'''
-
-# A verification round without a verdict is no fork of the rebuttal it names, so the rebuttal
-# round still stands and takes the dismissal (the full review it was shown stays untouched).
-[case.pass_dismiss_rebuttal_unknown_child]
-[case.pass_dismiss_rebuttal_unknown_child.files]
-'records/review-cr.txt' = '''
-B1 a finding.
-VERDICT: CHANGES REQUIRED
-'''
-'records/review-stopped.txt' = '''
-The reviewer stopped before the end.
-'''
-'records/record-0.json' = '''
-{
-  "format": 1,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T12:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null
-}
-'''
-'records/record-1.json' = '''
-{
-  "format": 2,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "2222222222222222222222222222222222222222",
-  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T13:00:00Z",
-  "verdict": "CHANGES REQUIRED",
-  "output": "review-cr.txt",
-  "dismissal": null,
-  "scope": {
-    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
-    "prior": "record-0.json"
-  }
-}
-'''
-'records/record-2.json' = '''
-{
-  "format": 2,
-  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "head_sha": "3333333333333333333333333333333333333333",
-  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
-  "author_vendor": "anthropic",
-  "reviewer_vendor": "openai",
-  "reviewer_cli": "codex",
-  "reviewer_model": "us.openai.gpt-6.2-sol",
-  "config_from": "base",
-  "created_utc": "2026-11-28T14:00:00Z",
-  "verdict": "UNKNOWN",
-  "output": "review-stopped.txt",
-  "dismissal": null,
-  "scope": {
-    "since": "2222222222222222222222222222222222222222",
-    "diff_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
-    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
-    "prior": "record-1.json"
-  }
-}
-'''
-'review-case.toml' = '''
-base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-mode = "bring-up"
-trailer_vendor = "anthropic"
-dismiss = "B1: out of scope for this change."
-dismissed = "record-1.json"
 '''

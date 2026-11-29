@@ -45,13 +45,16 @@ _TRAILER = re.compile(r"^co-authored-by:\s*(.+)$", re.I | re.M)
 _RECORD_STRINGS = ("base_sha", "diff_sha256", "author_vendor", "reviewer_vendor", "verdict", "output")
 _VERDICT = re.compile(r"^VERDICT: (AGREE|CHANGES REQUIRED)\s*$")
 _SCOPE_KEYS = ("since", "diff_sha256", "prior_diff_sha256", "prior_output_sha256", "prior")
+# Only an AGREE verdict settles a review (ADR 0011); a finding is fixed or rebutted, never dismissed.
+AGREE_ONLY = "only AGREE settles a review: fix or rebut each finding, then run x review --fixes-since"
 # Appended to the prompt of a verification round, whose change is the fix-only diff since..head.
 VERIFY_NOTE = """
 Verification round: the change above holds only the fixes made after the review round (full, or
 an earlier verification round) of `git diff $base $since`. That round's output, its recorded
-dismissal and the messages of the fix commits (which say how each finding was handled) follow
-between tags. Check that each finding is fixed or rebutted with a sound reason, and that the fixes
-add no new problem.
+dismissal (a note from before ADR 0011, if any; it settles nothing) and the messages of the fix
+commits (which say how each finding was fixed or rebutted) follow between tags. Check that each
+finding is fixed, or rebutted with a reason you accept (say so; report again a finding you still
+hold), and that the fixes add no new problem.
 <findings>
 $findings
 </findings>
@@ -164,11 +167,14 @@ def has_verdict(rec: dict) -> bool:
 
 
 def open_findings(rec: dict) -> bool:
-    return rec.get("verdict") == "CHANGES REQUIRED" and not written_reason(rec.get("dismissal"))
+    """A CHANGES REQUIRED round has open findings until a later round accepts their fix or rebuttal;
+    a dismissal in the record does not close them (ADR 0011)."""
+    return rec.get("verdict") == "CHANGES REQUIRED"
 
 
 def basis(rec: dict) -> tuple[str, str | None]:
-    """What a verification round of the fixes after this round is shown: its output and dismissal."""
+    """What a verification round of the fixes after this round is shown: its output and dismissal (a
+    field x review writes as null since ADR 0011; editing it later breaks the chain)."""
     return output_sha256(rec["_output"]), rec.get("dismissal")
 
 
@@ -261,7 +267,8 @@ def round_to_follow(records: list[dict], base: str, prior_sha: str, final_sha: s
 
 def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, mode: str = "bring-up",
             diff_of=None) -> list[str]:
-    """Reject a missing, stale, same-vendor or unsettled record; enforced mode also needs base config."""
+    """Reject a missing, stale, same-vendor or unsettled record: only an AGREE of the diff at the end of
+    a standing chain settles it (ADR 0011); enforced mode also needs base config."""
     if author not in VENDORS:
         return [f"author vendor is {author or 'unknown'}: name it with --author ({' or '.join(VENDORS)})"]
     for_base = [r for r in records if r.get("base_sha") == base]
@@ -290,8 +297,7 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     every, other = other, [r for r in other if not why[r["_file"]]]
     # A record counts only with its reviewer output, whose last line gives the recorded verdict.
     consistent = [r for r in other if r.get("_output") is not None and parse_verdict(r["_output"]) == r.get("verdict")]
-    settled = [r for r in consistent if r.get("verdict") == "AGREE"
-               or (r.get("verdict") == "CHANGES REQUIRED" and written_reason(r.get("dismissal")))]
+    settled = [r for r in consistent if r.get("verdict") == "AGREE"]
     if not settled and len(consistent) < len(other):
         r = [r for r in other if r not in consistent][-1]
         got = "is missing" if r.get("_output") is None else f"ends with verdict {parse_verdict(r['_output'])}"
@@ -299,26 +305,18 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     if not settled and other[-1].get("verdict") != "CHANGES REQUIRED":
         return [f"unsettled: {OTHER[author]} gave no verdict ({other[-1].get('verdict')!r}); run the review again"]
     if not settled:
-        odd = [r["_file"] for r in other if r.get("dismissal") is not None and not isinstance(r.get("dismissal"), str)]
-        note = f" ({', '.join(odd)}: the dismissal is not a string)" if odd else ""
-        verdict = other[-1].get("verdict")
-        return [f"unsettled: {OTHER[author]} verdict is {verdict!r} and no dismissal reason is recorded{note}"]
+        return [f"unsettled: {OTHER[author]} verdict is {other[-1].get('verdict')!r}; {AGREE_ONLY}"]
     # No record of the diff, standing or not, hides another's findings unless a standing round of this
     # diff was shown them (a rebuttal); enforced mode trusts only the base config.
     rounds = [r for r in every if _round_of(r, base, diff_sha, author, OTHER[author], mode)]
     shown = passed_on({r["_file"]: chains[r["_file"]] for r in rounds})
     left = [r for r in rounds if open_findings(r) and r["_file"] not in shown]
     if left:
-        return [f"unsettled: {OTHER[author]} verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded "
+        return [f"unsettled: {OTHER[author]} verdict is 'CHANGES REQUIRED' "
                 f"({left[-1]['_file']}; another record of the diff does not settle it)"]
     if mode == "enforced" and not any(r.get("config_from") == "base" for r in settled):
         return ["untrusted: in enforced mode the reviewer config must come from the base commit (config_from = base)"]
     return []
-
-
-def written_reason(dismissal) -> bool:
-    """A dismissal counts only as non-blank text."""
-    return isinstance(dismissal, str) and bool(dismissal.strip())
 
 
 def parse_verdict(output: str) -> str:
@@ -437,6 +435,7 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
         "config_from": source,
         "created_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "verdict": parse_verdict(output),
+        # Kept so records keep their format; x review never fills it, and a dismissal settles nothing (ADR 0011).
         "dismissal": None,
     }
     if scope:
@@ -461,46 +460,6 @@ def save_record(directory: Path, stem: str, output: str, record: dict) -> Path:
         return directory / f"{name}.json"
 
 
-def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | None, reason: str,
-                     mode: str = "bring-up", diff_of=None) -> Path:
-    """Write a dismissal onto the last CHANGES REQUIRED record it settles on its own (with only the
-    rounds it follows), one without a dismissal first, whatever the other records of the diff say; never
-    onto a record that a verification round with a verdict names as scope.prior, whose link that would
-    break. Refuse when enforce() would honor it on none."""
-    if not written_reason(reason):
-        raise GateError("dismissal not written: the reason is empty")
-    records = load_records(directory)
-    targets = [r for r in records if author in VENDORS and r.get("base_sha") == base
-               and r.get("diff_sha256") == diff_sha and (is_full(r) or is_verification(r))
-               and r.get("author_vendor") == author and r.get("reviewer_vendor") == OTHER[author]]
-    if not targets:
-        raise GateError("dismissal not written: " + "; ".join(enforce(records, base, diff_sha, author, mode, diff_of)))
-    eligible = sorted((r for r in targets if r.get("verdict") == "CHANGES REQUIRED"),
-                      key=lambda r: not written_reason(r.get("dismissal")))
-    if not eligible:
-        raise GateError(f"dismissal not written: {targets[-1]['_file']} records verdict {targets[-1].get('verdict')!r}; "
-                        "only a CHANGES REQUIRED verdict can be dismissed")
-    others = [r for r in records if r.get("diff_sha256") != diff_sha]
-    chains = {r["_file"]: chain(r, records, diff_of, mode) for r in targets}
-    # A dismissal would change what a later round that can count was shown, even while its chain does not stand.
-    shown = {r["scope"]["prior"] for r in records if is_verification(r) and isinstance(r["scope"].get("prior"), str)
-             and _round_of(r, base, r.get("diff_sha256"), author, OTHER[author], mode)}
-    problems = {r["_file"]: ["a later round was shown it; that round's record takes the dismissal"]
-                if r["_file"] in shown else
-                enforce([dict(r, dismissal=reason)] + [x for x in chains[r["_file"]][0] if x not in others] + others,
-                        base, diff_sha, author, mode, diff_of)
-                for r in eligible}
-    target = next((r for r in reversed(eligible) if not problems[r["_file"]]), None)
-    if target is None:
-        raise GateError("dismissal not written: it would not settle "
-                        + "; ".join(f"{f}: {'; '.join(p)}" for f, p in problems.items()))
-    target["dismissal"] = reason
-    path = directory / target.pop("_file")
-    target.pop("_output", None)
-    path.write_text(json.dumps(target, indent=2) + "\n", encoding="utf-8")
-    return path
-
-
 def diff_checker(head: str, repo: Path = REPO):
     """diff_of(a, b) for enforce(): the diff sha256 of a..b in the repository, "HEAD" being head; each
     pair runs git once, however many chains ask for it."""
@@ -512,8 +471,3 @@ def diff_checker(head: str, repo: Path = REPO):
             return None
     return diff_of
 
-
-def dismiss(base: str, head: str, reason: str, author: str | None, repo: Path = REPO) -> Path:
-    """Attach a written dismissal of the remaining findings to the current diff's record."""
-    return attach_dismissal(store(repo), base, diff_sha256(base, head, repo), author, reason,
-                            zone.mode(Ctx(root=repo, base=base)), diff_checker(head, repo))

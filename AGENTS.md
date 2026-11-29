@@ -109,5 +109,5 @@ Every gate is `python dev/gates/x <verb>` (Python 3.11 or newer, standard librar
 | Cross-vendor review | `x review` runs the other vendor's CLI on the diff; `x review --enforce` checks the record |
 
 - Crates, `unsafe`, FFI, panics, threads, shipped-build limits: [rust/AGENTS.md](rust/AGENTS.md). Kernel entry and DAAL: [ADR 0004](docs/adr/0004-onedal-interfaces-first.md). BLAS, LAPACK, VML, RNG, threading: reuse, never reimplement ([ADR 0002](docs/adr/0002-reuse-versus-invent.md), [inventory](dev/gates/reuse-inventory.md)).
-- Spec properties and their evidence: [template](dev/formal/_template/spec.md). Zones and red-zone reasons: [ADR 0009](docs/adr/0009-color-zones.md). Review: [ADR 0010](docs/adr/0010-agentic-first-process-and-confined-review.md); name both models in the PR description.
+- Spec properties and their evidence: [template](dev/formal/_template/spec.md). Zones and red-zone reasons: [ADR 0009](docs/adr/0009-color-zones.md). Review: [ADR 0011](docs/adr/0011-review-ends-only-at-agree.md); name both models in the PR description.
 - A new rule is a check with fixtures ([dev/gates/README.md](dev/gates/README.md)), not a paragraph here.

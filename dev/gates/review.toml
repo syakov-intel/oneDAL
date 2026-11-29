@@ -40,7 +40,7 @@ End with exactly one line: VERDICT: AGREE or VERDICT: CHANGES REQUIRED
 """
 
 # Read-only sandbox: the reviewer's commands cannot write or use the network, but can read any
-# file the user can and see this environment. What is confined, and the deferred CI job: ADR 0010.
+# file the user can and see this environment. What is confined, and the deferred CI job: ADR 0011.
 [vendors.openai]
 model = "us.openai.gpt-6.2-sol"
 command = ["codex", "exec", "-s", "read-only", "--skip-git-repo-check", "--ephemeral",
@@ -48,9 +48,8 @@ command = ["codex", "exec", "-s", "read-only", "--skip-git-repo-check", "--ephem
 env_pass = ["CODEX_HOME", "OPENAI_*", "AWS_*"]
 read = "Read the change with `git diff --no-ext-diff --no-textconv $base $head` and `git show $head:<path>`."
 
-# No shell and no web: the diff comes in the prompt. --restricted confines Read, Grep and Glob to the
-# working directory and ignores settings files, --strict-mcp-config loads no MCP server, and dontAsk
-# denies anything else without waiting (ADR 0010). Bedrock needs AWS_BEARER_TOKEN_BEDROCK and AWS_REGION.
+# No shell or web; the diff comes in the prompt. What --restricted, --strict-mcp-config and dontAsk confine:
+# ADR 0011. Bedrock needs AWS_BEARER_TOKEN_BEDROCK and AWS_REGION.
 [vendors.anthropic]
 model = "us.anthropic.claude-opus-5-5"
 command = ["claude", "-p", "--model", "{model}", "--permission-mode", "dontAsk", "--tools", "Read,Grep,Glob",

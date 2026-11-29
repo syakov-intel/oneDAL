@@ -48,13 +48,13 @@ read by their check.
 - `--base` is the commit the change starts from: where the branch left its target
   (`git merge-base HEAD <target>`), or the last commit an earlier change's review settled. The
   default, the pin, also covers every earlier change. All rounds of one change use the same base.
-- Rounds have no cap: a review is done when a round returns AGREE and `x review --enforce --base B`
-  exits 0 at the final HEAD. The first round is full, `x review --base B`. Commit a fix for each
-  valid finding and a rebuttal of each wrong one in the message (an empty commit if nothing is
-  fixed); then `x review --base B --fixes-since H` (H: the head the last round reviewed) is a
-  verification round, which gets `git diff H HEAD`, that round's output and dismissal, and the
-  messages, and accepts a rebuttal or insists. `--dismiss REASON` records one; it ends no review.
+- Rounds have no cap and only AGREE ends a review (ADR 0011): `x review --enforce --base B` exits 0
+  at the final HEAD only after a round returned AGREE for its diff. The first round is full,
+  `x review --base B`. Commit a fix for each valid finding and a rebuttal of each wrong one in the
+  message (an empty commit if nothing is fixed); then `x review --base B --fixes-since H` (H: the
+  head the last round reviewed) is a verification round, which gets `git diff H HEAD`, that round's
+  output and the messages, and accepts each rebuttal or insists. Nothing else settles a finding.
 - Every record is kept, so a rerun hides no findings. `--enforce` follows the chain of rounds back to
-  a full record of B and refuses a gap, a changed `git diff`, a round not shown the output and
-  dismissal of the round before, open findings no round was shown, and a round verified for two
-  diffs (enforced mode: base config throughout). A full round at a new HEAD starts a new chain.
+  a full record of B and refuses a gap, a changed `git diff`, a round not shown the record of the
+  round before, open findings no round was shown, and a round verified for two diffs (enforced
+  mode: base config throughout). A full round at a new HEAD starts a new chain.

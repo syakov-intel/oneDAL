@@ -28,12 +28,12 @@ history, is [plan.md](plan.md); this charter is what an agent works from.
 - Budgets and tolerances: `dev/gates/budgets.toml`, frozen at T0 before measuring.
 - Decisions: at most one ADR per tracer or slice ([docs/adr/README.md](../../docs/adr/README.md)).
 - Review: `x review` by the other vendor before a human; `x review --enforce` checks the record.
-  Rounds have no cap and end with AGREE and an accepted record at the final HEAD; `--base` and
+  Rounds have no cap and end only with AGREE and an accepted record at the final HEAD; `--base` and
   verification rounds: [dev/gates/README.md](../gates/README.md).
   In CI both run from a checkout of the trusted base with `--base <base SHA> --head <change SHA>`,
   so no code of the change runs where reviewer credentials are, and the record says
   `config_from = base`; enforced mode accepts only such records. That isolated CI job is deferred
-  until the fork has CI; what a local review confines: [ADR 0010](../../docs/adr/0010-agentic-first-process-and-confined-review.md).
+  until the fork has CI; what a local review confines: [ADR 0011](../../docs/adr/0011-review-ends-only-at-agree.md).
 - Zones: `x zone <paths>`; bring-up mode until T5 switches to enforced after a go at gate G
   ([ADR 0009](../../docs/adr/0009-color-zones.md)).
   Changes to would-be-red files get a reason in `dev/gates/red-zone-changes.toml` (`x zone --report`).

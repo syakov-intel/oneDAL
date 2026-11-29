@@ -120,7 +120,7 @@ the one that wrote it, before a human looks at it.
 - `x review` runs the other vendor's CLI read-only on the diff, with charter, relevant ADRs and spec as context.
 - The review record is **not committed in the reviewed tree**. It is a CI artifact and PR comment bound to base SHA plus diff hash, and is void when the diff changes.
 - Rounds have no cap: a review runs until the other-vendor reviewer returns AGREE and `x review --enforce` accepts the record at the final HEAD. Fixes are re-reviewed by verification rounds of the fix-only diff, chained back to a full round (`dev/gates/README.md`).
-- Each finding is fixed or dismissed with a written reason. The enforcement check runs from the trusted base branch, not from PR code, and rejects a missing, stale or same-vendor record. Its rejection logic is tested with fixed recorded fixtures; a live seeded-defect run is a smoke test only, since model output is not deterministic.
+- Each finding is fixed, or rebutted and the rebuttal accepted by a verification round; a dismissal settles nothing (ADR 0011). The enforcement check runs from the trusted base branch, not from PR code, and rejects a missing, stale or same-vendor record. Its rejection logic is tested with fixed recorded fixtures; a live seeded-defect run is a smoke test only, since model output is not deterministic.
 - Outbound context is limited to the diff and public repository files; reviewer credentials are isolated from PR code.
 - Models are disclosed in the PR description (PR 3938 policy). It does not replace the human step a zone requires.
 
@@ -278,7 +278,7 @@ needed before the tracer it names. Decided on 29 Nov 2026:
   T0, T5, ADR 0004). Not taken: B, counting symbols as the ABI check does (revisit when the DAAL
   public API is retired), and C, stopping covariance at S3.
 - Q2, `csr_table` input to dense covariance: in scope (B2, T4a, T4b, spec P14 and P15).
-- Review rounds: no cap (A3).
+- Review rounds: no cap; a review ends only at AGREE (A3, ADR 0011).
 
 ---
 

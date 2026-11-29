@@ -5,7 +5,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 
 | Plan | Requirement | Kind | Where |
 | --- | --- | --- | --- |
-| A1 | One home per kind of knowledge; docs name verbs | ADR, gate | ADR 0010; `x check router`, `x check links` |
+| A1 | One home per kind of knowledge; docs name verbs | ADR, gate | ADR 0011; `x check router`, `x check links` |
 | A1 | `AGENTS.md` is a router within 150 lines | gate | `x check doc_budgets`, `x check router` |
 | A1 | ADR: one decision per file, 60 lines, stable path, index with status and supersession | gate | `x check adr_index`, `x check doc_budgets` |
 | A1 | One `spec.md` per algorithm | gate | `x check spec_evidence`; `dev/formal/_template/spec.md` |
@@ -14,7 +14,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A2 | `x` verbs build, test, bench, verify, check, zone, review | gate | `python dev/gates/x --help`; `x check router` |
 | A3 | ADR template, when-to-write rule, immutability of accepted ADRs | gate | `docs/adr/README.md`; `x check adr_index` (base comparison) |
 | A3 | At most one ADR per tracer or slice | invariant | charter, slice template; review |
-| A3 | ADRs 0001, 0002, 0004 at E4; 0009 drafted at E6; 0010 supersedes 0001 | ADR | `docs/adr/` |
+| A3 | ADRs 0001, 0002, 0004 at E4; 0009 drafted at E6; 0010 supersedes 0001; 0011 supersedes 0010 | ADR | `docs/adr/` |
 | A3 | ADRs 0003, 0005, 0006, 0007, 0008; 0009 final | deferred | T0, T1, T2, T3, G and T6, T5 |
 | A3 | Reuse versus invent, from an inventory regenerated at the pin | ADR, gate | ADR 0002; `x check inventory`; `dev/gates/tools/reuse_inventory.py` |
 | A3 | IPP use confirmed at the pin | gate | `dev/gates/reuse-inventory.md` (IPP section), `x check inventory` |
@@ -30,10 +30,10 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A3 | Sanitizer and stress tests at the boundary; Miri optional on FFI-free kernels | invariant; deferred | `rust/AGENTS.md`; T3 gate |
 | A3 | Cross-vendor review before a human, with charter, ADRs and spec as context | gate | `x review` runs Codex CLI or Claude CLI read-only; `dev/gates/review.toml` |
 | A3 | Record outside the tree, bound to base SHA and diff hash, void when the diff changes | gate | `x review --enforce`; fixtures stale and missing |
-| A3 | Enforcement rejects missing, stale and same-vendor records; findings fixed or dismissed with a reason | gate | `dev/gates/fixtures/review_record/`; `x review --dismiss` |
+| A3 | Enforcement rejects missing, stale and same-vendor records; each finding fixed or rebutted, and only AGREE settles (no dismissal) | gate | ADR 0011; `dev/gates/fixtures/review_record/` (`*dismiss*` cases) |
 | A3 | Rounds without a cap until AGREE and an accepted record at the final HEAD; fix-only diffs re-reviewed by verification rounds chained back to a full round, a broken chain rejected | invariant, gate | `dev/gates/README.md`; `x review --fixes-since`; `review_record` cases `*verification*`, `*chain*`, `*rebuttal*`, `*rerun*` |
-| A3 | Enforcement in CI from the trusted base; record published as CI artifact and PR comment; reviewer credentials isolated | deferred | isolated CI review job (ADR 0010); needs CI in the fork |
-| A3 | Outbound context limited to the diff and public files | invariant (partial); deferred | local review: prompt, Codex read-only sandbox, Claude `--restricted`, as ADR 0010 lists (reads are not limited to public files); full limit: the isolated CI job (ADR 0010) |
+| A3 | Enforcement in CI from the trusted base; record published as CI artifact and PR comment; reviewer credentials isolated | deferred | isolated CI review job (ADR 0011); needs CI in the fork |
+| A3 | Outbound context limited to the diff and public files | invariant (partial); deferred | local review: prompt, Codex read-only sandbox, Claude `--restricted`, as ADR 0011 lists (reads are not limited to public files); full limit: the isolated CI job (ADR 0011) |
 | A3 | Models disclosed in the PR description | invariant | `AGENTS.md` "Rust backend" |
 | A3 | Zone definitions (PR 3938) and matching | ADR, gate | ADR 0009; `x zone`; `x check zones` |
 | A3 | Zone table for new paths | gate | `.github/CODEOWNERS`; `budgets.toml` `[zones.expect]`; `x check zones` |
@@ -44,7 +44,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A3 | Enforced mode is one setting, after a go | gate; deferred | `budgets.toml` `mode`; `x check budgets`; T5 |
 | A3 | New code yellow; promotion to green per algorithm by ADR and `CODEOWNERS` line | ADR | ADR 0009; slice template |
 | A3 | Checks activate when their inputs exist | invariant | tracer files, "Checks activated" |
-| A3 | Unsafe-count ratchet; zone-promotion automation | deferred | after the first slice (ADR 0010) |
+| A3 | Unsafe-count ratchet; zone-promotion automation | deferred | after the first slice (ADR 0011) |
 | A4 | E1 pin, merge SHAs, ancestry or patch equivalence | gate | `dev/gates/pin.toml`; `x check pin` |
 | A4 | Phase E exit gate: cold agent per vendor | deferred | `dev/rust-migration/phase-e-exit.md`; run after Phase E review |
 | B1 | Verified facts; T2 confirmations | invariant | charter "Facts at the pin"; T2 "Confirm"; `dev/rust-migration/inventory/covariance.md` (doc budget) |
@@ -58,7 +58,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | B3 | Acceptance criteria per stage | gate | charter table; `[stages.*]` in `budgets.toml`; T0 checks |
 | B3 | Public symbols: the full export list, exported kernel classes kept as adapters (C8) | ADR; deferred | ADR 0004; T0 baseline and symbol check; T5 gate |
 | B3 | Budgets frozen per stage before measuring; A/A shows precision only | gate | `x check budgets` (`frozen`); T0 |
-| B3 | Every gate is one `x` invocation, exit 0 or 1, one results JSON | invariant | ADR 0010; charter |
+| B3 | Every gate is one `x` invocation, exit 0 or 1, one results JSON | invariant | ADR 0011; charter |
 | B4 | Tracer ladder with questions, gates and kill criteria | gate | `dev/rust-migration/tracers/` |
 | B4 | T2 and T3 standalone; Make and Bazel share sources and flags from T1 | invariant | T1, T2, T3 |
 | B4 | Each tracer: results JSON, at most one ADR, review, no net growth of `AGENTS.md` | invariant | charter "How to work" |

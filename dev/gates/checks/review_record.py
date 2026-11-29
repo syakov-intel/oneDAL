@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Review record (E7): a fresh, cross-vendor, settled record exists for the diff; run by `x review --enforce`."""
+"""Review record (E7): a fresh, cross-vendor record of the diff ends in AGREE (ADR 0011); run by `x review --enforce`."""
 
 import os
 import re
@@ -45,18 +45,6 @@ def run(ctx):
             review.save_record(ctx.case / "records", rerun["stem"], rerun["output"], rerun["record"])
         if "follow" in meta:
             return _follow(ctx, meta["follow"], author)
-        if "dismiss" in meta:
-            # `x review --dismiss <reason>` on these records, then enforcement on what it wrote.
-            before = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}
-            try:
-                path = review.attach_dismissal(ctx.case / "records", meta["base_sha"], meta["diff_sha256"], author,
-                                               meta["dismiss"], mode, diff_of)
-                if meta.get("dismissed", path.name) != path.name:
-                    return [f"the dismissal went to {path.name}, not {meta['dismissed']}"]
-            except GateError as e:
-                # A refusal that still wrote a record must not show the message the fail case expects.
-                after = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}
-                return [str(e)] if after == before else ["a refused dismissal changed the records"]
         records = review.load_records(ctx.case / "records")
         return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, mode, diff_of)
     base = review.resolve(ctx.base_ref(), ctx.repo)

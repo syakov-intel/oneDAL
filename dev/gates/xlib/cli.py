@@ -118,8 +118,8 @@ def _review(args) -> int:
     head = review.resolve(args.head)
     if not base or not head:
         raise GateError(f"cannot resolve {args.base or 'the pin'} or {args.head} to a commit")
-    if args.fixes_since and (args.enforce or args.dismiss is not None):
-        raise GateError("--fixes-since starts a verification round; --enforce and --dismiss take no round")
+    if args.fixes_since and args.enforce:
+        raise GateError("--fixes-since starts a verification round; --enforce takes no round")
     if args.enforce:
         ctx = Ctx(root=REPO, base=base, opts={"author": args.author, "head": head})
         msgs = [c for c in discover() if c.name == "review_record"][0].run(ctx)
@@ -130,10 +130,6 @@ def _review(args) -> int:
     author, err = review.effective_author(review.author_vendor(base, head), args.author)
     if err:
         raise GateError(err)
-    if args.dismiss is not None:
-        path = review.dismiss(base, head, args.dismiss, author)
-        print(f"dismissal written to {path}")
-        return 0
     if author not in review.VENDORS:
         raise GateError("no Co-Authored-By trailer names a vendor; pass --author anthropic|openai")
     since = review.resolve(args.fixes_since) if args.fixes_since else None
@@ -194,14 +190,12 @@ def main(argv: list[str]) -> int:
     p.add_argument("--author", choices=review.VENDORS, help="vendor that wrote the diff (default: commit trailers)")
     modes = p.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true", help="print the reviewer command and prompt")
-    modes.add_argument("--enforce", action="store_true", help="reject a missing, stale, same-vendor, unanchored or unsettled record")
-    modes.add_argument("--dismiss", metavar="REASON",
-                       help="write a dismissal (a rebuttal) onto the record of the remaining findings; refused unless it "
-                       "settles that record (dev/gates/README.md)")
+    modes.add_argument("--enforce", action="store_true",
+                       help="reject a missing, stale, same-vendor, unanchored or unsettled record; only AGREE settles (ADR 0011)")
     p.add_argument("--trust-tree-config", action="store_true",
                    help="use the work-tree review.toml when the base has none (bootstrap; config_from = tree)")
     p.add_argument("--fixes-since", metavar="COMMIT",
-                   help="verification round: review only COMMIT..head, the fixes after the recorded round "
+                   help="verification round: review only COMMIT..head, the fixes and rebuttals after the recorded round "
                    "(full or verification) whose head is COMMIT; the record covers base..head (dev/gates/README.md)")
     args = ap.parse_args(argv)
     try:
