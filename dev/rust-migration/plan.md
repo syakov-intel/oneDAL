@@ -83,7 +83,7 @@ it at the pinned SHA and commits it as the table agents consult).
 | Summary statistics (VSL SS) | low-order moments, sum and variance, quantiles, sort, outlier detection | Reuse first; replace only as a measured slice |
 | Threading | TBB behind C entry points: parallel for, reduce, deterministic reduce, sort, thread-local storage, arena and thread limits, mutex | Reuse the entry points; no direct TBB, no second runtime |
 | CPU detection and dispatch | `oneapi/dal/detail/cpu*`, `backend/dispatcher_cpu.hpp` | Reuse |
-| Memory | `service_memory`, scalable allocation | Caller-owned buffers; kernels do not allocate (covariance scratch: Open decisions, C4) |
+| Memory | `service_memory`, scalable allocation | Caller-owned buffers; kernels do not allocate: the oneDAL backend allocates the fixed workspace, the T3 reduce shim the per-instance scratch (B2) |
 | Helpers | sort, heap, hash table, finiteness check, pairwise distances (listed in the checkout's `AGENTS-reuse-section.md`) | Reuse when DAAL-free or cheap to free; otherwise port with the slice |
 | Third-party crates | none | None by default; one needs an ADR |
 | IPP | No routine use found; `daaldep.ipp` in the makefile is a leftover variable | Nothing to reuse; confirm at the pinned SHA |
@@ -97,7 +97,7 @@ interfaces, and this migration must make that easier, not harder.
 - New kernels are reached from `oneapi/dal/algo/<algo>/backend/cpu/` directly, not through `interop::call_daal_kernel`. The kernel ABI takes plain buffers taken from `dal::table` and `dal::array`; no `NumericTable`.
 - New kernels depend only on oneDAL-side interfaces (DAAL-free headers): the exported `_onedal_threader_*` entry points (`oneapi/dal/detail/threading.hpp`), oneDAL CPU detection, oneDAL hyperparameters, `dal::array`. A DAAL-free interface is not a DAAL-free implementation: at the pin the threading, CPU-detection and memory bodies call DAAL (B1). Each DAAL-backed body the kernel reaches is listed as debt and inverted by the no-regret C++ track; a `_daal_*` or `daal::` interface is used only where no oneDAL one exists, also as debt.
 - Where a host service exists only on the DAAL side (host BLAS, LAPACK, VML, VSL, RNG wrappers; `backend/primitives` is mostly GPU), the slice that needs it adds a DAAL-free C shim on the oneDAL side, whose body may call the `service_*` layer. This is the no-regret track, pulled in on demand.
-- While the DAAL public API exists, the DAAL class is a thin adapter that forwards to the same kernel. Retiring DAAL later means deleting adapters, not kernels.
+- While the DAAL public API exists, the DAAL class is a thin adapter that forwards to the same kernel, and so is each exported `daal::...::internal` kernel class (`DAAL_EXPORT`; covariance: `CovarianceDense{Batch,Online}Kernel`): at S4 only its legacy body is deleted, so the full export list stays identical. Retiring DAAL later means deleting adapters, not kernels.
 - New code includes no `daal/` header. `x check` counts DAAL includes under `oneapi/dal` (102 files at the local checkout) and the count may only fall.
 
 **Correctness (tiered, after PR 4015).** Per algorithm:
@@ -119,6 +119,7 @@ the one that wrote it, before a human looks at it.
 
 - `x review` runs the other vendor's CLI read-only on the diff, with charter, relevant ADRs and spec as context.
 - The review record is **not committed in the reviewed tree**. It is a CI artifact and PR comment bound to base SHA plus diff hash, and is void when the diff changes.
+- Rounds have no cap: a review runs until the other-vendor reviewer returns AGREE and `x review --enforce` accepts the record at the final HEAD. Fixes are re-reviewed by verification rounds of the fix-only diff, chained back to a full round (`dev/gates/README.md`).
 - Each finding is fixed or dismissed with a written reason. The enforcement check runs from the trusted base branch, not from PR code, and rejects a missing, stale or same-vendor record. Its rejection logic is tested with fixed recorded fixtures; a live seeded-defect run is a smoke test only, since model output is not deterministic.
 - Outbound context is limited to the diff and public repository files; reviewer credentials are isolated from PR code.
 - Models are disclosed in the PR description (PR 3938 policy). It does not replace the human step a zone requires.
@@ -197,6 +198,8 @@ may add a crate, which zone a file is in, how review works; and breaks and repai
 
 - Shipped builds use stable Rust only; no Rayon or other runtime; no new BLAS; C ABI only; no `target-cpu=native`; consumers need no Rust toolchain.
 - Tracer Rust: `no_std`, zero third-party crates, caller-owned buffers, `panic=abort` with a specified panic handler, no unwinding across the ABI.
+- Kernels do not allocate (ADR 0002). The kernel reports the size of its fixed workspace (covariance: the centered n x p copy, the online p x p partial and p sums, the correlation diagonal) and the oneDAL backend allocates it; the T3 reduce shim creates each reducer instance's scratch (covariance: a p x p cross-product, with centering also p sums, p means and a rows x p block) in `create()` with the legacy allocator and passes it to the kernel's update and join callbacks. Peak memory must equal the legacy's (B3); the shim's allocator is a DAAL-backed body (debt).
+- `csr_table` input to dense covariance stays supported (batch, online, host SPMD batch): the new path accepts it as today, where interop expands it into dense row blocks (B1); T4a and T4b add the test the pin lacks.
 - oneDAL interfaces first (A3, ADR 0004): kernels sit behind `oneapi::dal`, take plain buffers, and depend only on oneDAL-side interfaces; DAAL-backed bodies behind them are debt. The DAAL public API stays for now as a thin adapter onto the same kernel.
 - A reduction keeps the legacy partition and join order (same thread count, block and grain give the same rounding) unless the spec records the change.
 - Shims cover every service the kernel uses, not only its hot loop.
@@ -216,14 +219,18 @@ A slice is done only at S4.
 
 | Metric | S1 | S2 and S3 | S4 |
 |---|---|---|---|
-| Public symbols, versions, SONAME, layouts | identical | identical; no unexpected public symbols or dependencies | identical (which symbols count: Open decisions, C8) |
+| Public symbols, versions, SONAME, layouts | identical | identical; no unexpected public symbols or dependencies | identical |
 | Prebuilt consumers (examples, sklearnex subset) link and run | yes | yes | yes |
 | Size (normalized metric) and clean build time | within S1 budget | within S2/S3 budget | within S4 budget |
 | Accuracy | n/a | bitwise only where promised (same operation order, reduction partition and join order, BLAS and ISA); otherwise stated tolerance against the reference oracle, with explicit edge cases | same |
 | Performance | n/a | per cell (shape, threads, ISA, dtype); predeclared margin, repetitions, randomized pair order and confidence rule; an inconclusive cell is not a pass | same, on final release artifacts |
-| Peak memory, allocations, copies | n/a | equal (who owns scratch: Open decisions, C4) | equal or lower |
+| Peak memory, allocations, copies | n/a | equal (the backend and the reduce shim own the scratch, B2) | equal or lower |
 | Existing tests | pass | pass in both modes, Bazel CPU tests plus smoke test of Make-built static and shared packages | pass |
 | Legacy | n/a | no new `daal/` include | retired implementations and call sites counted; DAAL-include count lower |
+
+Public symbols means the full export list of each library, including the exported `daal::...::internal`
+kernel classes that `.github/.abignore` hides from the ABI check; T0 baselines it and every stage
+compares it (A3, ADR 0004).
 
 Budgets are frozen per stage in `budgets.toml` before measuring. The A/A run only shows the harness
 reaches the required precision; it does not set the acceptable slowdown. Every gate is one `x`
@@ -233,15 +240,15 @@ invocation with exit code 0 or 1 and one results JSON.
 
 | Tracer | Question | Automatic gate | Kill or branch |
 |---|---|---|---|
-| T0 Baseline, no Rust | Can we measure? | Pinned SHA builds in Make and Bazel; symbols, ABI, size, build time, peak memory, covariance and PCA tests recorded; harness reaches the predeclared precision; go/no-go thresholds and stage budgets frozen; runner matrix named | Harness cannot reach precision: fix first |
+| T0 Baseline, no Rust | Can we measure? | Pinned SHA builds in Make and Bazel; the full export list, ABI, size, build time, peak memory, covariance and PCA tests recorded; harness reaches the predeclared precision; go/no-go thresholds and stage budgets frozen; runner matrix named | Harness cannot reach precision: fix first |
 | T1 Link | Can a Rust staticlib live inside `libonedal_core`? | S1 equals baseline; flag on: no unexpected public symbols or dependencies, no unwinding across ABI, static and shared link, size within budget; same source list and flags in Make and Bazel | Cannot hide the runtime: stop |
 | T2 ISA probe | Which specialization strategy? | Non-BLAS loops: covariance's column sums and row-block centering, sums of squares, min/max; candidates: per-ISA recompilation, function-level `target_feature` with runtime dispatch, explicit `core::arch` intrinsics; SSE2/AVX2/AVX-512 by f32/f64; intrinsics compile-probed at the pinned Rust; reachable baseline code audited; run on real or VM-limited feature tiers; strict-order and explicit-SIMD variants measured separately against the icx C++ loop | Rust cannot match on stable: SIMD kernels stay C++, including covariance's default-mode passes in T4 |
-| T3 Services | Can Rust reuse threading, BLAS, VML and VSL? | `_onedal_threader_*` entry points and a static deterministic reduction shim (ownership, callback lifetime, exception containment) that reproduces the legacy partition and join order bitwise; DAAL-free shims over the `service_*` layer for every service covariance uses (`xsyrk`, `xscal`, `vSub`, `vAdd`, `vInvSqrtI`, `xmeansOnePass`), MKL and reference variants, both BLAS integer widths; thread limits 1, N and nested; no extra allocations or copies; large-index case | Needs a new runtime: stop |
-| T4a Covariance batch | End to end, batch | Dense batch covariance through the public oneDAL API at S2, called from the oneDAL backend without `interop::call_daal_kernel`; DAAL class forwards to the same kernel; no new `daal/` include; `x verify covariance`; both-mode tests; per-cell benchmark with fixed result options; the five hyperparameters keep their effect, the block-size override checked on a shape that takes the batched branch; peak memory equal | Any cell regresses: fix or revert |
-| T4b Covariance online | End to end, partial results | Online merge at S2; CPU partial states (count, sums, centered cross-product as the spec states them) interchange both ways between legacy and new kernels, through the oneDAL and DAAL public types; Lean and TLA+ tier exercised once | Interchange fails: online stays legacy |
+| T3 Services | Can Rust reuse threading, BLAS, VML and VSL? | `_onedal_threader_*` entry points and a static deterministic reduction shim (ownership, callback lifetime, exception containment) that reproduces the legacy partition and join order bitwise; DAAL-free shims over the `service_*` layer for every service covariance uses (`xsyrk`, `xscal`, `vSub`, `vAdd`, `vInvSqrtI`, `xmeansOnePass`), MKL and reference variants, both BLAS integer widths; thread limits 1, N and nested; the shim allocates per-instance scratch, the kernel nothing; no extra allocations or copies, peak memory equal; large-index case | Needs a new runtime: stop |
+| T4a Covariance batch | End to end, batch | Dense batch covariance through the public oneDAL API at S2, called from the oneDAL backend without `interop::call_daal_kernel`; DAAL class forwards to the same kernel; no new `daal/` include; `x verify covariance`; both-mode tests; per-cell benchmark with fixed result options; the five hyperparameters keep their effect, the block-size override checked on a shape that takes the batched branch; `csr_table` input through the new path, with a both-mode test; peak memory equal | Any cell regresses: fix or revert |
+| T4b Covariance online | End to end, partial results | Online merge at S2; CPU partial states (count, sums, centered cross-product as the spec states them) interchange both ways between legacy and new kernels, through the oneDAL and DAAL public types; `csr_table` input to `partial_compute` through the new path, with a both-mode test; Lean and TLA+ tier exercised once | Interchange fails: online stays legacy |
 | T4c Control arm | Is Rust better than C++? | Same kernel, same C ABI, in modern C++; speed, size, build time, lines, defects found by gates and review. Result is provisional | feeds gate G |
 | **Gate G** | Go or no-go on Linux x86-64 | Evidence against the thresholds frozen at T0. Rust must show the predeclared minimum benefit at no performance or size cost; **a tie favors C++** | No-go: C++ track only |
-| T5 Deletion and zoning, Linux x86-64 | Does legacy shrink? | Callers mapped first (oneDAL PCA, both routes; DAAL PCA batch, online, distributed; EM's public parameter; CSR, distributed and other dense methods sharing the helpers); S4 compiles out only the dense `defaultDense` body, public DAAL classes stay as adapters, the exported kernel classes per Open decision C8; S3 then S4 on Linux x86-64 only, other platforms keep the legacy kernel; ABI and consumer checks; retired implementations counted; every new path colored; zones switch to enforced mode | Cannot delete: stop |
+| T5 Deletion and zoning, Linux x86-64 | Does legacy shrink? | Callers mapped first (oneDAL PCA, both routes; DAAL PCA batch, online, distributed; EM's public parameter; CSR, distributed and other dense methods sharing the helpers); S4 compiles out only the dense `defaultDense` body, public DAAL classes and the exported kernel classes stay as adapters (full export list identical); S3 then S4 on Linux x86-64 only, other platforms keep the legacy kernel; ABI and consumer checks; retired implementations counted; every new path colored; zones switch to enforced mode | Cannot delete: stop |
 | T6 Portability, per platform | Does it hold elsewhere? | For each runner in the matrix (Windows/MSVC, ARM, RISC-V, macOS; conda package; sklearnex subset without Rust installed): S2, S3, the same go rule, then S4 there. Cross-build without a runner is labelled compile-only and is not validation | Platform keeps the legacy fallback |
 
 T2 and T3 run standalone with oneDAL's flags. From T1 on, Make and Bazel share sources and flags.
@@ -260,42 +267,18 @@ Reordered reductions are a numerical-contract choice, recorded in the spec.
 
 ## B6. Open decisions (owner)
 
-From the T0 inventory ([inventory/covariance.md](inventory/covariance.md), section 8); each is
-needed before the tracer named.
+None open. A tracer's inventory (T0) adds new ones here, with options and a recommendation, each
+needed before the tracer it names. Decided on 29 Nov 2026:
 
-**C4. Kernel scratch versus "kernels do not allocate"** (ADR 0002, `rust/AGENTS.md`), before T3.
-The legacy kernel allocates per reducer instance (a p x p cross-product; with centering also p sums,
-p means and a rows x p block), an n x p centered copy on the non-batched branch, and in online
-`compute` always a p x p partial and p sums.
-
-- A. Caller and shim own all memory: the kernel reports a workspace size for its fixed scratch
-  (centered copy, online partial, correlation diagonal) and the oneDAL backend allocates it; the
-  T3 reduce shim creates per-instance scratch in `create()` with the legacy allocator and passes
-  it to the kernel's update and join callbacks. ADR 0002 stands and peak memory can equal
-  the legacy's; the shim's allocator is a DAAL-backed body (debt).
-- B. Allocator callback: the kernel allocates lazily through an allocator the caller passes, as the
-  legacy does. Closest port; needs an ADR superseding ADR 0002's memory row and a `rust/AGENTS.md` change.
-- C. One up-front workspace sized for the worst case of reducer instances: nothing allocates during
-  the run, but TBB does not document the instance count, and the worst case can exceed today's
-  peak memory (`peak_memory_growth_pct = 0`).
-
-Recommendation: A.
-
-**C8. Exported kernel classes versus "public symbols identical"**, before T0 records the baseline.
-The `CovarianceDense{Batch,Online}Kernel<...>` instantiations are `DAAL_EXPORT` (`libonedal` and
-PCA call them across the library boundary) but live in `daal::...::internal`, which
-`.github/.abignore` suppresses in the ABI check.
-
-- A. Keep them as thin adapters: at S4 their bodies forward to the new kernel and only the legacy
-  implementation is compiled out. Symbols identical under any definition, as ADR 0004 already
-  asks of the DAAL classes; the adapters stay until the DAAL API is retired.
-- B. Count public symbols as the ABI check does (internal namespaces excluded), record that in the
-  T0 baseline, and delete the classes at S4 once no caller is left; the sklearnex subset must show
-  nothing outside links to them.
-- C. Defer deletion: covariance stops at S3 (T5 kill branch) until a DAAL major release retires
-  the classes with an entry in `docs/source/deprecation.rst`.
-
-Recommendation: A; revisit B when the DAAL public API is retired.
+- C4 ([inventory](inventory/covariance.md), section 8), kernel scratch: option A, the oneDAL
+  backend and the T3 reduce shim allocate and the kernel never does (B2, B3, T3). Not taken: B, an
+  allocator callback (an ADR superseding ADR 0002's memory row), and C, one worst-case workspace
+  (can exceed today's peak memory).
+- C8, exported kernel classes: option A, thin adapters with the full export list identical (A3, B3,
+  T0, T5, ADR 0004). Not taken: B, counting symbols as the ABI check does (revisit when the DAAL
+  public API is retired), and C, stopping covariance at S3.
+- Q2, `csr_table` input to dense covariance: in scope (B2, T4a, T4b, spec P14 and P15).
+- Review rounds: no cap (A3).
 
 ---
 

@@ -28,7 +28,8 @@ history, is [plan.md](plan.md); this charter is what an agent works from.
 - Budgets and tolerances: `dev/gates/budgets.toml`, frozen at T0 before measuring.
 - Decisions: at most one ADR per tracer or slice ([docs/adr/README.md](../../docs/adr/README.md)).
 - Review: `x review` by the other vendor before a human; `x review --enforce` checks the record.
-  How to pick `--base` and close the last round: [dev/gates/README.md](../gates/README.md).
+  Rounds have no cap and end with AGREE and an accepted record at the final HEAD; `--base` and
+  verification rounds: [dev/gates/README.md](../gates/README.md).
   In CI both run from a checkout of the trusted base with `--base <base SHA> --head <change SHA>`,
   so no code of the change runs where reviewer credentials are, and the record says
   `config_from = base`; enforced mode accepts only such records. That isolated CI job is deferred
@@ -63,7 +64,7 @@ Values live in `budgets.toml` `[stages.S1]` to `[stages.S4]`.
 
 | Metric | S1 | S2 and S3 | S4 |
 | --- | --- | --- | --- |
-| Public symbols, versions, SONAME, layouts | identical | identical; no unexpected public symbols or dependencies | identical |
+| Public symbols (the full export list), versions, SONAME, layouts | identical | identical; no unexpected public symbols or dependencies | identical |
 | Prebuilt consumers (examples, sklearnex subset) link and run | yes | yes | yes |
 | Size (normalized) and clean build time | within budget | within budget | within budget |
 | Accuracy | n/a | bitwise only where promised; otherwise `accuracy_rel_tol` against the oracle, with explicit edge cases | same |

@@ -696,9 +696,8 @@ mode = "bring-up"
 author_override = "anthropic"
 '''
 
-# A verification round (`x review --fixes-since`) reviews only the fixes after a full round; its
-# record (format 2) covers the final diff and counts only next to that full review: the same diff
-# (scope.prior_diff_sha256) and output (scope.prior_output_sha256); `diffs` stands for git diff.
+# A verification record (format 2) counts only next to the round it follows (scope.prior_diff_sha256,
+# scope.prior_output_sha256), and so on back to a full review; `diffs` stands for git diff.
 
 [case.pass_verification]
 [case.pass_verification.files]
@@ -813,7 +812,7 @@ dismiss = "B1: the finding asks for a check this change does not add."
 '''
 
 [case.fail_verification_unanchored]
-expect = ['unanchored: record-0.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded']
+expect = ['unanchored: record-0.json is a verification round, but no review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded']
 [case.fail_verification_unanchored.files]
 'records/record-0.json' = '''
 {
@@ -842,7 +841,7 @@ expect = ['unanchored: record-0.json is a verification round, but no full review
 
 # The full review must carry a verdict; a round that stopped early anchors nothing.
 [case.fail_verification_after_no_verdict]
-expect = ['unanchored: record-1.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded']
+expect = ['unanchored: record-1.json is a verification round, but no review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded']
 [case.fail_verification_after_no_verdict.files]
 'records/review-stopped.txt' = '''
 The reviewer stopped before the end.
@@ -891,7 +890,7 @@ The reviewer stopped before the end.
 
 # A full review run again on the same diff replaces the findings the verification round saw.
 [case.fail_verification_replaced_anchor]
-expect = ['unanchored: record-1.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given']
+expect = ['unanchored: record-1.json is a verification round, but no review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given']
 [case.fail_verification_replaced_anchor.files]
 'records/review-cr2.txt' = '''
 B1 a finding.
@@ -942,7 +941,7 @@ VERDICT: CHANGES REQUIRED
 
 # A dismissal added to the full review after the verification round was not shown to it.
 [case.fail_verification_dismissal_changed]
-expect = ['unanchored: record-1.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given']
+expect = ['unanchored: record-1.json is a verification round, but no review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given']
 [case.fail_verification_dismissal_changed.files]
 'records/review-cr.txt' = '''
 B1 a finding.
@@ -992,7 +991,7 @@ VERDICT: CHANGES REQUIRED
 
 # In enforced mode the full review a verification round follows needs the base config too.
 [case.fail_verification_enforced_tree_anchor]
-expect = ['unanchored: record-1.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given, from the base config (enforced mode)']
+expect = ['unanchored: record-1.json is a verification round, but no review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given, from the base config (enforced mode)']
 [case.fail_verification_enforced_tree_anchor.files]
 'records/review-cr.txt' = '''
 B1 a finding.
@@ -1046,10 +1045,10 @@ mode = "enforced"
 trailer_vendor = "anthropic"
 '''
 
-# A verification round follows a full round, never another verification round.
-[case.fail_verification_of_verification]
-expect = ['unanchored: record-1.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded']
-[case.fail_verification_of_verification.files]
+# A chain of verification rounds must reach a full review.
+[case.fail_chain_no_full_review]
+expect = ['unanchored: record-1.json is a verification round, but record-0.json, the round it follows, does not stand: no review by openai of diff 777777777777 on base aaaaaaaaaaaa is recorded']
+[case.fail_chain_no_full_review.files]
 'records/record-0.json' = '''
 {
   "format": 2,
@@ -1093,15 +1092,16 @@ expect = ['unanchored: record-1.json is a verification round, but no full review
     "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
     "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
     "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-    "prior_output_sha256": "04b7bc89ad244127a27735997fdcaacadc190c66fdd27a2535f48e108d4a2ba3",
+    "prior_output_sha256": "3218cc8789010ff9ffed49716d0e447fb9ac46cf4c707c8e3a348f7c2c1e515c",
     "prior": "record-0.json"
   }
 }
 '''
 
-# One verification round per full round: fixes after it need a full round, not a second one.
+# A round is verified for one final diff: fixes after that verification round are verified from
+# its head, not again from the full round (that would skip its findings).
 [case.fail_verification_twice]
-expect = ['unanchored: record-2.json is a verification round, but the full review of diff cccccccccccc was already verified for diff 999999999999; fixes after a verification round need a full round']
+expect = ['unanchored: record-2.json is a verification round, but the review of diff cccccccccccc was already verified for diff 999999999999; verify the fixes after that round instead, or run a full round']
 [case.fail_verification_twice.files]
 'records/review-cr.txt' = '''
 B1 a finding.
@@ -1173,8 +1173,7 @@ VERDICT: CHANGES REQUIRED
 }
 '''
 
-# Of two verification rounds for one final diff only the latest counts, so an earlier AGREE
-# does not hide the findings of a later one.
+# Of two verification rounds for one final diff, an AGREE does not hide the other's findings.
 [case.fail_verification_later_findings]
 expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded"]
 [case.fail_verification_later_findings.files]
@@ -1371,4 +1370,784 @@ VERDICT: CHANGES REQUIRED
     "prior": "record-0.json"
   }
 }
+'''
+
+# A verification round of the fixes after a verification round: full, then two verification rounds.
+[case.pass_verification_chain]
+[case.pass_verification_chain.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-fix.txt' = '''
+B1 a finding in the fixes.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-fix.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T14:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "2222222222222222222222222222222222222222",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "prior_output_sha256": "71ec44395dcf0afb3c734766536ea508b292d6e822f36425a82664a24750740f",
+    "prior": "record-1.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "3333333333333333333333333333333333333333333333333333333333333333", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "1111111111111111111111111111111111111111111111111111111111111111", "2222222222222222222222222222222222222222..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+'''
+
+# Commits between the head the last round reviewed and the next round's since are reviewed by no round.
+[case.fail_chain_gap]
+expect = ["unanchored: record-2.json is a verification round, but git diff aaaaaaaaaaaa 444444444444 is not the diff of the round it follows"]
+[case.fail_chain_gap.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-fix.txt' = '''
+B1 a finding in the fixes.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-fix.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T14:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "4444444444444444444444444444444444444444",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "prior_output_sha256": "71ec44395dcf0afb3c734766536ea508b292d6e822f36425a82664a24750740f",
+    "prior": "record-1.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "3333333333333333333333333333333333333333333333333333333333333333", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "1111111111111111111111111111111111111111111111111111111111111111", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..4444444444444444444444444444444444444444" = "6666666666666666666666666666666666666666666666666666666666666666", "4444444444444444444444444444444444444444..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+'''
+
+# An earlier round's fix diff must still be the diff it reviewed.
+[case.fail_chain_changed_diff]
+expect = ["unanchored: record-2.json is a verification round, but record-1.json, the round it follows, does not stand: git diff eeeeeeeeeeee 222222222222 is not the fix diff it reviewed"]
+[case.fail_chain_changed_diff.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-fix.txt' = '''
+B1 a finding in the fixes.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-fix.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T14:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "2222222222222222222222222222222222222222",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "prior_output_sha256": "71ec44395dcf0afb3c734766536ea508b292d6e822f36425a82664a24750740f",
+    "prior": "record-1.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "4444444444444444444444444444444444444444444444444444444444444444", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "1111111111111111111111111111111111111111111111111111111111111111", "2222222222222222222222222222222222222222..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+'''
+
+# The second verification round was shown the full round's findings, not those of the round it follows.
+[case.fail_chain_findings_basis]
+expect = ["unanchored: record-2.json is a verification round, but no review by openai of diff 111111111111 on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given"]
+[case.fail_chain_findings_basis.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-fix.txt' = '''
+B1 a finding in the fixes.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-fix.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T14:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "2222222222222222222222222222222222222222",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-1.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "3333333333333333333333333333333333333333333333333333333333333333", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "1111111111111111111111111111111111111111111111111111111111111111", "2222222222222222222222222222222222222222..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+'''
+
+# The full round was also verified for another diff, whose findings the chain skips.
+[case.fail_chain_fork]
+expect = ["unanchored: record-2.json is a verification round, but record-1.json, the round it follows, does not stand: the review of diff cccccccccccc was already verified for diff 555555555555"]
+[case.fail_chain_fork.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-fix.txt' = '''
+B1 a finding in the fixes.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-other.txt' = '''
+B1 another finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-fix.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T14:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "2222222222222222222222222222222222222222",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "prior_output_sha256": "71ec44395dcf0afb3c734766536ea508b292d6e822f36425a82664a24750740f",
+    "prior": "record-1.json"
+  }
+}
+'''
+'records/record-3.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "6666666666666666666666666666666666666666",
+  "diff_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:30:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-other.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "3333333333333333333333333333333333333333333333333333333333333333", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "1111111111111111111111111111111111111111111111111111111111111111", "2222222222222222222222222222222222222222..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+'''
+
+# A full review of the same diff found what the round that follows was not shown.
+[case.fail_chain_hidden_findings]
+expect = ["unanchored: record-2.json is a verification round, but record-3.json also reviewed diff 111111111111, and its findings were not shown to the round"]
+[case.fail_chain_hidden_findings.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-fix.txt' = '''
+B1 a finding in the fixes.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-other.txt' = '''
+B1 another finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-fix.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T14:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "2222222222222222222222222222222222222222",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "prior_output_sha256": "71ec44395dcf0afb3c734766536ea508b292d6e822f36425a82664a24750740f",
+    "prior": "record-1.json"
+  }
+}
+'''
+'records/record-3.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:30:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-other.txt",
+  "dismissal": null
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "3333333333333333333333333333333333333333333333333333333333333333", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "1111111111111111111111111111111111111111111111111111111111111111", "2222222222222222222222222222222222222222..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+'''
+
+# Two verification rounds that name each other reach no full review.
+[case.fail_chain_loop]
+expect = ["unanchored: record-0.json is a verification round, but record-1.json, the round it follows, does not stand: no review by openai of diff bbbbbbbbbbbb on base aaaaaaaaaaaa is recorded"]
+[case.fail_chain_loop.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "2222222222222222222222222222222222222222",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-1.json"
+  }
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "dddddddddddddddddddddddddddddddddddddddd",
+    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "3218cc8789010ff9ffed49716d0e447fb9ac46cf4c707c8e3a348f7c2c1e515c",
+    "prior": "record-0.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+'''
+
+# A full review of the final diff with findings is not settled by the chain's AGREE.
+[case.fail_final_hidden_findings]
+expect = ["unsettled: openai verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded (record-3.json; another record of the diff does not settle it)"]
+[case.fail_final_hidden_findings.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-fix.txt' = '''
+B1 a finding in the fixes.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-other.txt' = '''
+B1 another finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-fix.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T14:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "2222222222222222222222222222222222222222",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "prior_output_sha256": "71ec44395dcf0afb3c734766536ea508b292d6e822f36425a82664a24750740f",
+    "prior": "record-1.json"
+  }
+}
+'''
+'records/record-3.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T15:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-other.txt",
+  "dismissal": null
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+diffs = { "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee..2222222222222222222222222222222222222222" = "3333333333333333333333333333333333333333333333333333333333333333", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..2222222222222222222222222222222222222222" = "1111111111111111111111111111111111111111111111111111111111111111", "2222222222222222222222222222222222222222..HEAD" = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+'''
+
+# A dismissal goes to the record still open, not over the reason of one already dismissed.
+[case.pass_dismiss_second_open]
+[case.pass_dismiss_second_open.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-other.txt' = '''
+B1 another finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-other.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": "B1: the finding asks for a check this change does not add."
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+dismiss = "B1: out of scope for this change."
 '''

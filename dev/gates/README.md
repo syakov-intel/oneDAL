@@ -47,13 +47,14 @@ red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`
 - `--base` is the commit the change starts from: where the branch left its target
   (`git merge-base HEAD <target>`), or the last commit an earlier change's review settled. The
   default, the pin, also covers every earlier change. All rounds of one change use the same base.
-- A round: `x review --base B`; fix each valid finding and commit, saying in the commit message how
-  each finding was handled. A finding left unfixed on the final diff is settled with
-  `x review --base B --dismiss REASON`.
-- Fixing the findings of the last full round makes its record stale. Then run one verification
-  round, `x review --base B --fixes-since H` (H: the head that round reviewed): the reviewer gets
-  only `git diff H HEAD`, the round's findings and dismissal, and the fix commit messages. Its
-  record (format 2) covers B and the final diff; `x review --enforce` accepts it only next to the
-  full record of B..H with the findings and dismissal it was shown (enforced mode: base config),
-  while `git diff H HEAD` is still the diff it reviewed. Verifying the same full round for another
-  final diff is refused: fixes after a verification round need a full round.
+- Rounds have no cap: a review is done when a round returns AGREE and `x review --enforce --base B`
+  exits 0 at the final HEAD. The first round is full, `x review --base B`. Fix each valid finding
+  and commit, saying in the message how each was handled; rebut a wrong one there, and the next
+  round accepts or insists. `--dismiss REASON` puts a rebuttal on the record; it ends no review.
+- After fixes, `x review --base B --fixes-since H` (H: the head the last round reviewed) is a
+  verification round: the reviewer gets `git diff H HEAD`, that round's output and dismissal, and
+  the fix commit messages; its record (format 2) covers B and the final diff. Rounds chain:
+  `--enforce` follows them back to a full record of B and refuses a gap, a changed `git diff`, a
+  round not shown the output and dismissal of the round before or the findings of another review
+  of that diff, and a round verified for two diffs (enforced mode: base config throughout). A full
+  round at a new HEAD starts a new chain.

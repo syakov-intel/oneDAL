@@ -12,7 +12,8 @@ batch `compute` (T4a) and online `partial_compute` plus `finalize_compute` (T4b)
 `vAdd` and `vInvSqrtI`, VSL `xmeansOnePass`, SIMD loops and two `static_threader_reduce` passes,
 steered by five hyperparameters ([inventory](../../rust-migration/inventory/covariance.md), sections 1 and 3).
 Options: `bias`, `assume_centered`, result options `cov_matrix`, `cor_matrix`, `means`.
-Out of scope: CSR input, GPU, SPMD (callers are mapped at T5).
+Input: a dense table, or a `csr_table`, which interop today expands into dense row blocks for the
+same kernel (P14, P15). Out of scope: the DAAL CSR method, GPU, SPMD (callers are mapped at T5).
 
 Notation: data X has n rows and p columns, row x_i. Partial result (oneDAL `partial_n_rows`,
 `partial_sum`, `partial_crossproduct`; DAAL `nObservations`, `sum`, `crossProduct`): n, the sums
@@ -118,4 +119,16 @@ Tier: slow
 Statement: for a fixed thread count, `cpu_macro_block` and `cpu_grain_size`, the reduce the new kernel uses partitions the row blocks and joins the partial results exactly as `_daal_static_threader_reduce` does, so the same per-block updates give bitwise-equal sums and cross-products.
 Assumptions: batched branch, default and `assume_centered` modes; thread counts 1, N and nested, as in the T3 gate.
 Evidence: pending T3: reduce-shim test against `_daal_static_threader_reduce`
+Tier: fast
+
+### P14. CSR input, batch
+Statement: compute on a `csr_table` gives the P1 and P2 results of the same data as a dense table.
+Assumptions: as P1; float and double; legacy and new kernel (both modes); no test exists at the pin.
+Evidence: pending T4a: both-mode batch test with `csr_table` input
+Tier: fast
+
+### P15. CSR input, online
+Statement: partial_compute on `csr_table` blocks, then finalize_compute, gives the P3 result of the same data as dense tables.
+Assumptions: as P3; float and double; legacy and new kernel (both modes); no test exists at the pin.
+Evidence: pending T4b: both-mode online test with `csr_table` input
 Tier: fast

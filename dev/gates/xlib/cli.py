@@ -200,8 +200,8 @@ def main(argv: list[str]) -> int:
     p.add_argument("--trust-tree-config", action="store_true",
                    help="use the work-tree review.toml when the base has none (bootstrap; config_from = tree)")
     p.add_argument("--fixes-since", metavar="COMMIT",
-                   help="verification round: review only COMMIT..head, the fixes after the recorded full round "
-                   "whose head is COMMIT; the record covers base..head (dev/gates/README.md)")
+                   help="verification round: review only COMMIT..head, the fixes after the recorded round "
+                   "(full or verification) whose head is COMMIT; the record covers base..head (dev/gates/README.md)")
     args = ap.parse_args(argv)
     try:
         if args.verb in NOT_YET:

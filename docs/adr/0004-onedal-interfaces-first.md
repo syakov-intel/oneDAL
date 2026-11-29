@@ -27,18 +27,24 @@ DAAL, and there is no host BLAS, VML or VSL wrapper on the oneDAL side
   DAAL-free C shim header on the oneDAL side, added by the first slice that needs it; its body may
   call the `service_*` layer (ADR 0002).
 - While the DAAL public API exists, the DAAL class is a thin adapter that forwards to the same kernel.
+  So is each exported `daal::...::internal` kernel class (`DAAL_EXPORT`; `libonedal` and PCA call
+  them across the library boundary): S4 deletes only its legacy body. Public symbols are the full
+  export list, baselined at T0 and compared at every stage, not the list the ABI check leaves after
+  `.github/.abignore` suppresses `daal::...::internal`.
 - New code includes no `daal/` header. The count of files under `cpp/oneapi/dal` that include
   DAAL headers may only fall (check active from T0).
 
 ## Evidence
 - Call path, services and their debt: [inventory/covariance.md](../../dev/rust-migration/inventory/covariance.md)
-  (T0, Windows part), sections 1 to 3.
+  (T0, Windows part), sections 1 to 3; the exported kernel classes, section 4 and C8.
 - DAAL-include count at the pin: 102 files (reuse inventory, DAAL coupling; reconciled in the
   inventory, section 7).
-- To confirm at T0 on Linux: the include-count check; this ADR becomes Accepted then.
+- To confirm at T0 on Linux: the include-count check and the export-list baseline; this ADR
+  becomes Accepted then.
 
 ## Consequences
-- Retiring DAAL later means deleting adapters, not kernels.
+- Retiring DAAL later means deleting adapters, not kernels; the exported kernel classes stay until
+  then (owner decision C8, plan.md B6).
 - The no-regret C++ track (DAAL-free bodies behind oneDAL-side headers, host services behind
   DAAL-free headers) is pulled in on demand and lands separately with a rebaseline.
 - Covariance debt at the pin: shims for `xsyrk`, `xscal`, `vSub`, `vAdd`, `vInvSqrtI`,

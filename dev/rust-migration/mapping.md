@@ -31,7 +31,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A3 | Cross-vendor review before a human, with charter, ADRs and spec as context | gate | `x review` runs Codex CLI or Claude CLI read-only; `dev/gates/review.toml` |
 | A3 | Record outside the tree, bound to base SHA and diff hash, void when the diff changes | gate | `x review --enforce`; fixtures stale and missing |
 | A3 | Enforcement rejects missing, stale and same-vendor records; findings fixed or dismissed with a reason | gate | `dev/gates/fixtures/review_record/`; `x review --dismiss` |
-| A3 | Last full round: findings fixed, then one verification round of the fix-only diff, bound to the base and the final diff | gate | `x review --fixes-since`; `review_record` cases `*verification*`; `dev/gates/README.md` |
+| A3 | Rounds without a cap until AGREE and an accepted record at the final HEAD; fix-only diffs re-reviewed by verification rounds chained back to a full round, a broken chain rejected | invariant, gate | `dev/gates/README.md`; `x review --fixes-since`; `review_record` cases `*verification*`, `*chain*` |
 | A3 | Enforcement in CI from the trusted base; record published as CI artifact and PR comment; reviewer credentials isolated | deferred | isolated CI review job (ADR 0010); needs CI in the fork |
 | A3 | Outbound context limited to the diff and public files | invariant (partial); deferred | local review: prompt, Codex read-only sandbox, Claude `--restricted`, as ADR 0010 lists (reads are not limited to public files); full limit: the isolated CI job (ADR 0010) |
 | A3 | Models disclosed in the PR description | invariant | `AGENTS.md` "Rust backend" |
@@ -48,12 +48,15 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A4 | E1 pin, merge SHAs, ancestry or patch equivalence | gate | `dev/gates/pin.toml`; `x check pin` |
 | A4 | Phase E exit gate: cold agent per vendor | deferred | `dev/rust-migration/phase-e-exit.md`; run after Phase E review |
 | B1 | Verified facts; T2 confirmations | invariant | charter "Facts at the pin"; T2 "Confirm"; `dev/rust-migration/inventory/covariance.md` (doc budget) |
-| B1 | Inventory contradictions C1 to C9 reflected; owner decisions C4, C8 open | invariant; deferred | plan.md B1, B2, B4, B6; tracers T0 to T5; spec |
+| B1 | Inventory contradictions C1 to C9 reflected; owner decisions C4, C8 and Q2 recorded | invariant; deferred | plan.md B1 to B4, B6; tracers T0 to T5; spec |
 | B2 | Stable Rust, no runtime, no new BLAS, C ABI, no `target-cpu=native`, no Rust needed by consumers | invariant, gate | `rust/AGENTS.md`; T1 and T6 gates |
 | B2 | Tracer Rust: `no_std`, no crates, caller-owned buffers, `panic=abort`, no unwinding | invariant, gate | `rust/AGENTS.md`; T1 gate and checks |
 | B2 | oneDAL interfaces first; legacy definition | ADR, invariant | ADR 0004; charter "Scope" |
+| B2 | Kernels do not allocate: the backend allocates the fixed workspace, the reduce shim the per-instance scratch; peak memory equal (C4) | ADR, invariant; deferred | ADR 0002; plan.md B2; `rust/AGENTS.md`; T3 gate; ADR 0007 (T3) |
+| B2 | `csr_table` input to dense covariance through the new path, with a test | deferred | spec P14, P15; T4a, T4b gates |
 | B2 | Stages S1 to S4 with rollback; done only at S4; deletion per platform | invariant, gate | charter "Stages"; slice template; T5, T6 |
 | B3 | Acceptance criteria per stage | gate | charter table; `[stages.*]` in `budgets.toml`; T0 checks |
+| B3 | Public symbols: the full export list, exported kernel classes kept as adapters (C8) | ADR; deferred | ADR 0004; T0 baseline and symbol check; T5 gate |
 | B3 | Budgets frozen per stage before measuring; A/A shows precision only | gate | `x check budgets` (`frozen`); T0 |
 | B3 | Every gate is one `x` invocation, exit 0 or 1, one results JSON | invariant | ADR 0010; charter |
 | B4 | Tracer ladder with questions, gates and kill criteria | gate | `dev/rust-migration/tracers/` |
