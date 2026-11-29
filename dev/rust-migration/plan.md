@@ -176,7 +176,7 @@ may add a crate, which zone a file is in, how review works; and breaks and repai
 ## B1. Verified facts
 
 - Covariance CPU path, with path:line in [inventory/covariance.md](inventory/covariance.md) (T0, Windows part): `cpp/oneapi/dal/algo/covariance/backend/cpu/compute_kernel_dense.cpp` calls `daal::algorithms::covariance` through `interop::call_daal_kernel`. In `covariance_impl.i`, `xsyrk` is the only O(n p^2) step. By default (neither `assume_centered` nor normalized input) the batched branch adds a deterministic reduce for column sums and centers each row block before its `xsyrk`; the non-batched branch takes VSL `xmeansOnePass`, centers a full n x p copy with VML `vSub` and turns the means back into sums with BLAS `xscal`; online merge uses VML `vAdd`, correlation VML `vInvSqrtI`; SIMD loops and `threader_for` throughout. `assume_centered` skips the centering.
-- Five hyperparameters (`cpu_macro_block`, `cpu_grain_size`, `cpu_max_cols_batched`, `cpu_small_rows_threshold`, `cpu_small_rows_max_cols_batched`): the last three select the branch (`impl.i:738`), block and grain act on the batched branch only, and user values reach only single-rank batch; online and host SPMD use the defaults.
+- Five hyperparameters (`cpu_macro_block`, `cpu_grain_size`, `cpu_max_cols_batched`, `cpu_small_rows_threshold`, `cpu_small_rows_max_cols_batched`): the last three select the branch (`covariance_impl.i:738`), block and grain act on the batched branch only, and user values reach only single-rank batch; online and host SPMD use the defaults.
 - Threading has C entry points on both sides: `_daal_threader_*` and exported `_onedal_threader_*`. Covariance reduces with `_daal_static_threader_reduce` (`tbb::parallel_deterministic_reduce`, static partitioner) over a C++ `daal::Reducer&`; the oneDAL side has no such reduce, so a shim must keep its partition and join order, which set the rounding.
 - The oneDAL-side threading, CPU detection and memory headers are DAAL-free, their bodies call DAAL (`interop/threading.cpp`, `detail/cpu.cpp`, `detail/memory_impl_host.cpp`); `backend/dispatcher_cpu.hpp` includes `daal_defines.h`. There is no host BLAS, VML or VSL wrapper on the oneDAL side.
 - Covariance debt (inventory section 3): shims for BLAS `xsyrk`, `xscal`, VML `vSub`, `vAdd`, `vInvSqrtI`, VSL `xmeansOnePass` and the static reduce; DAAL-backed bodies of threading, CPU detection, memory and the block-size heuristic inputs; the `dispatcher_cpu.hpp` include.
@@ -270,8 +270,8 @@ p means and a rows x p block), an n x p centered copy on the non-batched branch,
 - A. Caller and shim own all memory: the kernel reports a workspace size for its fixed scratch
   (centered copy, online partial, correlation diagonal) and the oneDAL backend allocates it; the
   T3 reduce shim creates per-instance scratch in `create()` with the legacy allocator and passes
-  it to the kernel's update and join callbacks. ADR 0002 stands, peak memory matches by
-  construction; the shim's allocator is a DAAL-backed body (debt).
+  it to the kernel's update and join callbacks. ADR 0002 stands and peak memory can equal
+  the legacy's; the shim's allocator is a DAAL-backed body (debt).
 - B. Allocator callback: the kernel allocates lazily through an allocator the caller passes, as the
   legacy does. Closest port; needs an ADR superseding ADR 0002's memory row and a `rust/AGENTS.md` change.
 - C. One up-front workspace sized for the worst case of reducer instances: nothing allocates during
