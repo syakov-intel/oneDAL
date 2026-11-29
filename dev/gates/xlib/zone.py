@@ -32,7 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from .core import CODEOWNERS, RED_LEDGER, Ctx, GateError, glob_match, run, scratch_git_env, sha256_text
+from .core import CODEOWNERS, RED_LEDGER, Ctx, GateError, git, glob_match, normalize, run, scratch_git_env, sha256_text
 
 COLORS = ("blue", "green", "yellow", "red")
 RANK = {c: i for i, c in enumerate(COLORS, 1)}
@@ -131,7 +131,8 @@ def mode(ctx: Ctx) -> str:
     return ctx.budgets().get("mode", "bring-up")
 
 
-# Red-zone change report: a ledger reason is bound to one old -> new transition of a file.
+# Red-zone change report: a ledger reason is bound to one old -> new transition of a file, or with
+# `since` to its latest part, since -> new, whose earlier reasons are in the ledger's git history.
 
 ABSENT = "(absent)"
 
@@ -146,6 +147,7 @@ class RedChange:
     new: str
     reason: str | None
     problem: str | None
+    since: str | None = None
 
 
 def _flatten(prefix: str, value, out: dict):
@@ -189,6 +191,26 @@ def values_changed(path: str, old: str | None, new: str | None) -> list[str]:
     return ["no change after LF normalization (line endings or file mode only)"]
 
 
+def _earlier_news(ctx: Ctx, path: str) -> set[str]:
+    """Every `new` the ledger gave path in a commit after the base (fixture: ledger-history/*.toml)."""
+    if "ledger_texts" not in ctx._cache:
+        if ctx.fixture:
+            texts = [p.read_text(encoding="utf-8") for p in sorted((ctx.case / "ledger-history").glob("*.toml"))]
+        else:
+            shas = git("log", "--format=%H", f"{ctx.base_ref()}..HEAD", "--", RED_LEDGER, cwd=ctx.root).split()
+            procs = [run(["git", "show", f"{s}:{RED_LEDGER}"], cwd=ctx.root, check=False) for s in shas]
+            texts = [p.stdout.decode("utf-8", "replace") for p in procs if p.returncode == 0]
+        ctx._cache["ledger_texts"] = [normalize(x) for x in texts]
+    news = set()
+    for text in ctx._cache["ledger_texts"]:
+        try:
+            entries = tomllib.loads(text).get("change", [])
+        except tomllib.TOMLDecodeError:
+            continue
+        news |= {e["new"] for e in entries if isinstance(e, dict) and e.get("path") == path and isinstance(e.get("new"), str)}
+    return news
+
+
 def red_changes(ctx: Ctx) -> list[RedChange]:
     changes = ctx.changes()
     paths = [p for _, p in changes]
@@ -229,10 +251,16 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
             problem = f"stale new sha256 in {RED_LEDGER}: {entry.get('new')} != {new}"
         elif reason is None:
             problem = f"empty reason in {RED_LEDGER}"
+        elif "since" in entry and entry["since"] == new:
+            problem = f"since equals new in {RED_LEDGER}: the reason covers no change"
+        elif "since" in entry and (not isinstance(entry["since"], str) or entry["since"] not in _earlier_news(ctx, path)):
+            problem = (f"since {entry['since']} in {RED_LEDGER} is not a new sha256 of this path in a ledger "
+                       f"committed after the base; omit since when the reason covers old -> new")
         values = values_changed(path, old_text, new_text)
         if old_mode and new_mode and old_mode != new_mode:
             values = [f"mode: {old_mode} -> {new_mode}"] + [v for v in values if not v.startswith("no change after")]
-        out.append(RedChange(path, status, "; ".join(why), values, old, new, reason, problem))
+        since = entry.get("since") if entry and isinstance(entry.get("since"), str) else None
+        out.append(RedChange(path, status, "; ".join(why), values, old, new, reason, problem, since))
     listed = {c.path for c in out}
     for path in sorted(set(ledger) - listed):
         out.append(RedChange(path, "-", "ledger only", [], "", "", None, f"{RED_LEDGER} lists a path that is not a changed red file"))
@@ -248,7 +276,10 @@ def render_report(ctx: Ctx, items: list[RedChange]) -> str:
         lines.append(f"{c.path} [{c.status}] red by: {c.why_red}")
         if c.status != "-":
             lines.append(f"  sha256: {c.old} -> {c.new}")
-        lines.append(f"  reason: {c.reason or '(none)'}")
+        if c.since:
+            lines.append(f"  reason for {c.since} -> {c.new} (earlier: git log -p -- {RED_LEDGER}): {c.reason or '(none)'}")
+        else:
+            lines.append(f"  reason: {c.reason or '(none)'}")
         if c.problem:
             lines.append(f"  PROBLEM: {c.problem}")
         lines += [f"  {v}" for v in c.values]

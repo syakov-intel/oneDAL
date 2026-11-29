@@ -118,6 +118,8 @@ def _review(args) -> int:
     head = review.resolve(args.head)
     if not base or not head:
         raise GateError(f"cannot resolve {args.base or 'the pin'} or {args.head} to a commit")
+    if args.fixes_since and (args.enforce or args.dismiss is not None):
+        raise GateError("--fixes-since starts a verification round; --enforce and --dismiss take no round")
     if args.enforce:
         ctx = Ctx(root=REPO, base=base, opts={"author": args.author, "head": head})
         msgs = [c for c in discover() if c.name == "review_record"][0].run(ctx)
@@ -134,7 +136,8 @@ def _review(args) -> int:
         return 0
     if author not in review.VENDORS:
         raise GateError("no Co-Authored-By trailer names a vendor; pass --author anthropic|openai")
-    path = review.run_review(base, head, author, dry_run=args.dry_run, trust_tree=args.trust_tree_config)
+    since = review.resolve(args.fixes_since) if args.fixes_since else None
+    path = review.run_review(base, head, author, dry_run=args.dry_run, trust_tree=args.trust_tree_config, since=since)
     if path:
         rec = path.read_text(encoding="utf-8")
         print(f"record: {path}\n{rec}")
@@ -191,11 +194,14 @@ def main(argv: list[str]) -> int:
     p.add_argument("--author", choices=review.VENDORS, help="vendor that wrote the diff (default: commit trailers)")
     modes = p.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true", help="print the reviewer command and prompt")
-    modes.add_argument("--enforce", action="store_true", help="reject a missing, stale, same-vendor or unsettled record")
+    modes.add_argument("--enforce", action="store_true", help="reject a missing, stale, same-vendor, unanchored or unsettled record")
     modes.add_argument("--dismiss", metavar="REASON",
                        help="record a written dismissal of the remaining findings; refused unless --enforce then accepts")
     p.add_argument("--trust-tree-config", action="store_true",
                    help="use the work-tree review.toml when the base has none (bootstrap; config_from = tree)")
+    p.add_argument("--fixes-since", metavar="COMMIT",
+                   help="verification round: review only COMMIT..head, the fixes after the recorded full round "
+                   "whose head is COMMIT; the record covers base..head (dev/gates/README.md)")
     args = ap.parse_args(argv)
     try:
         if args.verb in NOT_YET:

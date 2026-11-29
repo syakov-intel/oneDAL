@@ -47,6 +47,7 @@ links = [
 "dev/rust-migration/slice-template.md" = 60
 "dev/rust-migration/phase-e-exit.md" = 40
 "dev/rust-migration/tracers/*.md" = 60
+"dev/rust-migration/inventory/*.md" = 160
 "dev/formal/*/spec.md" = 160
 "dev/formal/_template/*.md" = 60
 
