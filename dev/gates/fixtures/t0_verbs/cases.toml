@@ -30,7 +30,12 @@ symbols = ["bar_table D", "foo T", "foo W"]
 [sources.registered]
 untracked = ["evidence.json", "logs/build-1/make-1.log", "cpp/oneapi/dal/new.cpp", "logsx/a.txt"]
 outputs = ["evidence.json", "logs"]
-counted = ["cpp/oneapi/dal/new.cpp", "logsx/a.txt"]'''
+counted = ["cpp/oneapi/dal/new.cpp", "logsx/a.txt"]
+# Each entry is a different state: a mode change, or an edit behind a symlink, changes the stamp.
+[file_state.distinct]
+entries = [{ kind = "file", sha = "s1", executable = true }, { kind = "file", sha = "s1", executable = false },
+           { kind = "link", target = "../real/makefile", resolved = "s2 644" },
+           { kind = "link", target = "../real/makefile", resolved = "s3 644" }, { kind = "none" }]'''
 
 [case.pass]
 

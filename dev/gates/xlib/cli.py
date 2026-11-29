@@ -21,6 +21,7 @@ import argparse
 import os
 import platform
 import sys
+import tempfile
 from pathlib import Path
 
 from . import results, review, spec, t0, zone
@@ -45,15 +46,19 @@ def _check(args) -> int:
                         "(x check gate_g --results dev/gates/results/G.json)")
     ctx = Ctx(root=REPO, base=args.base)
     record = next((c for c in checks if c.name == args.names[0]), None) if args.results else None
-    # Fingerprint the inputs before anything reads them, so the check cannot see other content unnoticed.
-    inputs = tuple(dict.fromkeys(((record.requires,) if record.requires else ()) + record.inputs)) if record else ()
-    snapshot = _fingerprints(ctx, inputs)
-    if record and record.requires and snapshot.get(record.requires, None) is None:
-        raise GateError(f"{record.name} decides nothing without {record.requires}; nothing recorded")
+    frozen = tempfile.TemporaryDirectory(prefix="x-check-inputs-") if record else None
+    if record:
+        # The recorded check reads a copy of its inputs taken once, so it uses exactly what is fingerprinted.
+        inputs = tuple(dict.fromkeys(((record.requires,) if record.requires else ()) + record.inputs))
+        snapshot = _freeze(ctx, inputs, Path(frozen.name))
+        if record.requires and snapshot.get(record.requires) is None:
+            frozen.cleanup()
+            raise GateError(f"{record.name} decides nothing without {record.requires}; nothing recorded")
+        ctx = Ctx(root=Path(frozen.name), base=ctx.base_ref())
     try:
         mode = zone.mode(ctx)
-    except GateError as e:
-        mode = f"unreadable ({e})"
+    except Exception as e:  # noqa: BLE001
+        mode = f"unreadable ({type(e).__name__})"
     print(f"x check (base {ctx.base_ref()[:12]}, mode {mode})")
     failed, msgs = 0, []
     for c in checks:
@@ -70,31 +75,31 @@ def _check(args) -> int:
         for m in msgs:
             print(f"       {m}")
         failed += bool(msgs)
-    if record:
-        after = _fingerprints(ctx, inputs)
-        if after != snapshot or after.get(record.requires, "") is None:
-            changed = ", ".join(f for f in after if after[f] != snapshot.get(f)) or record.requires
-            msgs = msgs + [f"inputs changed or went missing while the check ran: {changed}"]
-            print(f"FAIL {msgs[-1]}")
-            failed = 1
     print(f"{failed} check(s) failed" if failed else "all checks passed")
     if record:
+        frozen.cleanup()
         path = Path(args.results)
         rec = results.record(path.stem, f"check {record.name}", 1 if failed else 0,
                              {"python": platform.python_version()},
-                             {"messages": msgs, "base": ctx.base_ref(), "inputs_sha256": snapshot}, path.resolve())
+                             {"messages": msgs, "base": ctx.base_ref(), "inputs_sha256": snapshot},
+                             path.resolve())
         print(f"results: {rec}")
     return 1 if failed else 0
 
 
-def _fingerprints(ctx: Ctx, files: tuple) -> dict:
-    """sha256 of each input file of a check (LF-normalized text), None if missing or unreadable."""
+def _freeze(ctx: Ctx, files: tuple, dest: Path) -> dict:
+    """Copy each input file of a check that exists and reads as text into dest; sha256 of each copy
+    (LF-normalized), None for one that is missing or unreadable."""
     out = {}
     for f in files:
         try:
-            out[f] = sha256_text(ctx.text(f)) if ctx.exists(f) else None
+            text = ctx.text(f) if ctx.exists(f) else None
         except (OSError, UnicodeDecodeError):
-            out[f] = None
+            text = None
+        if text is not None:
+            (dest / f).parent.mkdir(parents=True, exist_ok=True)
+            (dest / f).write_text(text, encoding="utf-8", newline="\n")
+        out[f] = sha256_text(text) if text is not None else None
     return out
 
 

@@ -219,12 +219,19 @@ def _tree_state() -> dict:
 
 
 def _file_state(path: Path) -> str:
-    """sha256 and executable bit of a file; for a symlink its target and what that resolves to; - for none."""
     if path.is_symlink():
-        return f"-> {os.readlink(path)} {_file_state(path.resolve()) if path.exists() else '-'}"
+        return file_state("link", target=os.readlink(path), resolved=_file_state(path.resolve()) if path.exists() else "-")
     if path.is_file():
-        return f"{artifacts.sha256_file(path)} {'755' if os.access(path, os.X_OK) else '644'}"
-    return "-"
+        return file_state("file", sha=artifacts.sha256_file(path), executable=os.access(path, os.X_OK))
+    return file_state("none")
+
+
+def file_state(kind: str, sha: str = "", executable: bool = False, target: str = "", resolved: str = "-") -> str:
+    """The stamp's entry for one path: sha256 and executable bit of a file; for a symlink its target
+    and the entry of what it resolves to; - for no file."""
+    if kind == "link":
+        return f"-> {target} {resolved}"
+    return f"{sha} {'755' if executable else '644'}" if kind == "file" else "-"
 
 
 def untracked_sources(untracked: list[str], outputs: list[str]) -> list[str]:

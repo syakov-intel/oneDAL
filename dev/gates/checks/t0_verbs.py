@@ -50,6 +50,10 @@ def run(ctx):
         got = t0.untracked_sources(u["untracked"], u["outputs"])
         if got != u["counted"]:
             out.append(f"sources {name}: counts {got}, recorded {u['counted']}")
+    for name, f in sorted(inputs.get("file_state", {}).items()):
+        got = [t0.file_state(**e) for e in f["entries"]]
+        if len(set(got)) != len(got):
+            out.append(f"file_state {name}: entries that differ collect alike: {got}")
     for name, n in sorted(inputs.get("nm", {}).items()):
         got = artifacts.parse_nm_archive(n["text"])
         if got != n["symbols"]:
