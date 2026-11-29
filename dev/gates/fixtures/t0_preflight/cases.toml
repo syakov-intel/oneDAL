@@ -174,7 +174,7 @@ output = "git version 2.55.0.windows.1\n"
 # A Bazel other than .bazelversion (bazelisk installed as bazel would report the pinned one), and a
 # release candidate of it, which does not meet the exact pin either.
 [case.fail_bazel_version]
-expect = ["missing: bazel == .bazelversion (bazel 7.4.1, want 9.3.3)"]
+expect = ["missing: bazel == .bazelversion (/usr/bin/bazel 7.4.1, want 9.3.3)"]
 [case.fail_bazel_version.files]
 'patch.toml' = '''
 [tools.bazel]
@@ -184,7 +184,7 @@ output = "bazel 7.4.1\n"
 '''
 
 [case.fail_bazel_rc]
-expect = ["missing: bazel == .bazelversion (bazel 9.3.3rc1, want 9.3.3)"]
+expect = ["missing: bazel == .bazelversion (/usr/bin/bazel 9.3.3rc1, want 9.3.3)"]
 [case.fail_bazel_rc.files]
 'patch.toml' = '''
 [tools.bazel]
@@ -196,9 +196,9 @@ output = "bazel 9.3.3rc1\n"
 # A tool on PATH counts only if its version command exits 0 (no status: it did not start).
 [case.fail_tools_cannot_run]
 expect = [
-    "missing: icx (icx cannot run: error: [Errno 8] Exec format error",
-    "missing: icpx (icpx exits 1: icpx: error: no license)",
-    "missing: nm (nm exits 1: nm: unrecognized option '--version')",
+    "missing: icx (/opt/intel/oneapi/compiler/2026.2/bin/icx cannot run: error: [Errno 8] Exec format error",
+    "missing: icpx (/opt/intel/oneapi/compiler/2026.2/bin/icpx exits 1: icpx: error: no license)",
+    "missing: nm (/usr/bin/nm exits 1: nm: unrecognized option '--version')",
 ]
 [case.fail_tools_cannot_run.files]
 'patch.toml' = '''
@@ -218,7 +218,7 @@ output = "nm: unrecognized option '--version'\n"
 # A time without GNU's -v; a Python older than 3.11; a CPU without AVX2.
 [case.fail_time_python_cpu]
 expect = [
-    "missing: GNU time (time not GNU time)",
+    "missing: GNU time (/usr/bin/time not GNU time)",
     "missing: python >= 3.11 (3.10.12 < 3.11)",
     "missing: avx2 (not in cpu flags)",
 ]
@@ -272,16 +272,12 @@ environ = { MKLROOT = "", TBBROOT = "/opt/tbb", PATH = "/usr/bin" }
 want_env = { TBBROOT = "/opt/tbb" }
 want_dirs = ["__deps/open_blas"]
 which = { icx = "/opt/icx", "g++" = "/usr/bin/g++", clang = "/usr/bin/clang", unzip = "/usr/bin/unzip" }
+want_tools = { icx = "/opt/icx --version", "g++" = "/usr/bin/g++ --version", clang = "/usr/bin/clang --version", unzip = "/usr/bin/unzip -v" }
 [runs]
-"/opt/icx --version" = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)\n"
-"/usr/bin/g++ --version" = "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0\n"
-"/usr/bin/clang --version" = "clang version 18.1.8\n"
-"/usr/bin/unzip -v" = "UnZip 6.00 of 20 April 2009, by Debian. Original by Info-ZIP.\n"
-[want_tools]
-icx = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)\n"
-"g++" = "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0\n"
-clang = "clang version 18.1.8\n"
-unzip = "UnZip 6.00 of 20 April 2009, by Debian. Original by Info-ZIP.\n"
+"/opt/icx --version" = { status = 0, output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)\n" }
+"/usr/bin/g++ --version" = { status = 1, output = "g++: fatal error: cannot execute 'cc1plus'\n" }
+"/usr/bin/clang --version" = { status = 0, output = "clang version 18.1.8\n" }
+"/usr/bin/unzip -v" = { status = 0, output = "UnZip 6.00 of 20 April 2009, by Debian. Original by Info-ZIP.\n" }
 '''
 'tree/__deps/tbb/lnx/.gitkeep' = ""
 'tree/__deps/open_blas/README' = "OpenBLAS goes here.\n"

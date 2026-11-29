@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""T0 host preflight: probe a host (probe), judge it against what tracer T0 needs (evaluate, report).
+"""T0 host preflight: probe a host (probe), judge it against the T0 requirements it checks (evaluate, report).
 
 The probe records raw facts (platform, CPU, memory, disk, environment, library files, the exit
 status and output of each tool's version command), so a fixture can replay them; evaluate turns them
@@ -22,7 +22,8 @@ reference backend; reported only) or "info". Every requirement names its source 
 lists the commands it serves. A tool counts only if its version command exits 0.
 
 Compilers are listed as found, with the first line of their --version output. The preflight does not
-judge which C++ compiler Bazel takes or whether it builds: the Bazel steps of T0 (`x build`, `x test`) do.
+judge which C++ compiler Bazel takes or whether it builds, so its exit 0 does not cover it: that is
+left to T0's Bazel steps (`x build`, `x test`; stubs until T0 implements them).
 """
 
 from __future__ import annotations
@@ -205,7 +206,7 @@ def _tool_row(host: dict, item: str, need: str, alternatives: list, source: str)
         ok, version, reason = judge(tools[exe], constraint.format(**pins))
         if ok:
             return Row(need, item, True, version or "?", tools[exe].get("path", exe), source, exe)
-        why.append(f"{exe} {reason}")
+        why.append(f"{tools[exe].get('path', exe)} {reason}")
     return Row(need, item, False, "-", "; ".join(why), source)
 
 
@@ -213,10 +214,11 @@ def _compiler_row(host: dict, exe: str, need: str, source: str) -> Row:
     """A compiler as found: its path and, unparsed, the first line of its --version output. A T0 one
     must run; the others are only reported (ok None)."""
     tool = host.get("tools", {}).get(exe)
+    path = tool.get("path", exe) if tool else exe
     runs, _, why = judge(tool, "") if tool else (False, "", "not on PATH")
     line = next((s.strip() for s in tool.get("output", "").splitlines() if s.strip()), "?") if runs else "-"
-    return Row(need, exe, runs if need == "T0" else None, line, tool.get("path", exe) if runs else f"{exe} {why}",
-               source, exe if runs else "")
+    return Row(need, exe, runs if need == "T0" else None, line, path if runs else f"{path} {why}", source,
+               exe if runs else "")
 
 
 def _library_row(host: dict, lib: tuple) -> Row:
@@ -261,7 +263,7 @@ def evaluate(host: dict) -> list[Row]:
                     "python"))
     rows += [_tool_row(host, *t) for t in TOOLS] + [_compiler_row(host, *c) for c in COMPILERS]
     rows.append(Row("info", "Bazel C++ compiler", None, "-",
-                    "not checked here: Bazel selects it; x build and x test check it", BAZEL_CC))
+                    "not checked: Bazel selects it; left to x build and x test (stubs until T0)", BAZEL_CC))
     rows += [_library_row(host, lib) for lib in LIBRARIES]
     jar = host.get("env", {}).get("TLA2TOOLS", "")
     rows.append(Row("later", "TLA2TOOLS (tla2tools.jar)", bool(jar) and jar in host.get("files", {}), "-",
@@ -276,7 +278,7 @@ def exit_code(rows: list[Row]) -> int:
 def report(host: dict, out) -> tuple[int, list[Row]]:
     """Print the table and one `missing: <item> (<why>)` line per T0 requirement not met; (exit code, rows)."""
     rows = evaluate(host)
-    print(f"T0 preflight ({T0}): nothing is built or run; T0 needs the rows marked T0", file=out)
+    print(f"T0 preflight ({T0}): nothing is built; exit 0 needs the rows marked T0, not Bazel's compiler", file=out)
     print(f"{'need':6} {'item':36} {'status':8} {'version':12} {'found':40} source", file=out)
     for r in rows:
         status = "info" if r.ok is None else "ok" if r.ok else "MISSING" if r.need == "T0" else "absent"

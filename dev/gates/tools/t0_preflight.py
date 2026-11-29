@@ -15,8 +15,9 @@
 # limitations under the License.
 #===============================================================================
 """Check a host for tracer T0: print what it has and lacks, write the T0 results entry, exit 0 only if
-every T0 requirement is met. Runs on any OS; builds nothing and runs only each tool's version command.
-It lists the compilers it finds; the Bazel steps of T0 (`x build`, `x test`) check the one Bazel takes.
+every requirement it checks is met. Runs on any OS; builds nothing and runs only each tool's version command.
+It lists the compilers it finds but does not validate the one Bazel takes: that is left to T0's Bazel
+build and test steps (`x build`, `x test`; stubs until T0 implements them), so exit 0 does not cover it.
 
     python dev/gates/tools/t0_preflight.py                    # table; entry in dev/gates/results/T0.json
     python dev/gates/tools/t0_preflight.py --results FILE     # the entry goes to FILE instead
