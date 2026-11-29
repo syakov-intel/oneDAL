@@ -63,6 +63,8 @@ a = "/r/a"
 b = "/r/b"
 files_a = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 files_b = ["/r/b/daal/latest/lib/intel64/libonedal_core.so.4.0"]
+ids_a = ["1:10"]
+ids_b = ["1:20"]
 [[arms]]
 a = "/r/a"
 b = "/r/a"
@@ -932,4 +934,23 @@ max_iters = 20000
 name = "w"
 code = 0
 out = "{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"maxrss_kib\": 1, \"loaded\": [1], \"times_s\": [0.1]}\n"
+'''
+
+[case.fail_b_hard_links_a]
+expect = ["/r/b and /r/a share library files (1:10); an A/B run needs two releases"]
+[case.fail_b_hard_links_a.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[arms]]
+a = "/r/a"
+b = "/r/b"
+files_a = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
+files_b = ["/r/b/daal/latest/lib/intel64/libonedal_core.so.4.0"]
+ids_a = ["1:10"]
+ids_b = ["1:10"]
 '''

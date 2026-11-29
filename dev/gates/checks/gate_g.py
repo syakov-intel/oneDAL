@@ -31,11 +31,12 @@ from xlib.core import BUDGETS, sha256_text
 from xlib.stats import number
 
 INPUT = "dev/gates/results/T4c.json"
-# x check gate_g --results refuses to record a decision without this input.
+# x check gate_g --results refuses to record a decision without this input, and records each file's sha256.
 REQUIRES = INPUT
 AA = "dev/gates/results/T0.json"
 ARMS = ("rust", "cpp")
 LIBS = ("libonedal_core.so", "libonedal_core.a")
+INPUTS = (INPUT, AA, BUDGETS, CONFIG)
 
 
 def _benefit(metric: str, counts: dict, pct: float) -> tuple[bool, bool]:
@@ -85,14 +86,14 @@ def run(ctx):
     precision = aa.get("data", {}).get("protocol", {}).get("precision_pct")
     if aa.get("exit_code") != 0 or aa.get("data", {}).get("config_sha256") != config_sha:
         out.append(f"no-go: no passing A/A run of this grid in {AA} (gate `bench`)")
-    elif not (number(precision) and 2 * precision <= g["max_perf_cost_pct"]):
+    elif not (number(precision) and 0 < precision and 2 * precision <= g["max_perf_cost_pct"]):
         out.append(f"no-go: the A/A precision +-{precision}% cannot resolve a margin of {g['max_perf_cost_pct']}% "
                    "(it must be at most half of it)")
     out += [f"no-go: the {arm} arm does not pass [stages.S2] against the legacy kernel" for arm in ARMS
             if s2.get(arm) is not True]
     for lib in LIBS:
         r, c = size.get("rust", {}).get(lib), size.get("cpp", {}).get(lib)
-        if not (number(r) and number(c) and r > 0 and c > 0):
+        if not all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in (r, c)):
             out.append(f"no-go: no size of {lib} for both arms")
         elif r > c * (1 + g["max_size_cost_pct"] / 100):
             out.append(f"no-go: size cost in {lib}: {r} bytes against {c}, above +{g['max_size_cost_pct']}%")

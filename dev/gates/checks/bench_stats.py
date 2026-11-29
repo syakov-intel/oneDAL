@@ -61,6 +61,7 @@ def run(ctx):
         except GateError as e:
             out.append(str(e))
     for c in inputs.get("arms", []):
-        m = bench.arms_problem(Path(c["a"]), Path(c["b"]), c["files_a"], c["files_b"])
+        m = bench.arms_problem(Path(c["a"]), Path(c["b"]), c["files_a"], c["files_b"], c.get("ids_a", []),
+                               c.get("ids_b", []))
         out += [m] if m else []
     return out

@@ -134,9 +134,16 @@ def library_files(libdir: Path) -> list[str]:
     return sorted({os.path.realpath(p) for p in libdir.glob("libonedal*.so*")})
 
 
-def arms_problem(a: Path, b: Path, files_a: list[str], files_b: list[str]) -> str | None:
-    """Distinct trees asked for as A and B that share a library file: B would measure A's libraries."""
-    shared = sorted(set(files_a) & set(files_b))
+def inodes(files: list[str]) -> list[str]:
+    """`device:inode` of each file, so hard links to one file are one."""
+    return sorted({f"{os.stat(f).st_dev}:{os.stat(f).st_ino}" for f in files})
+
+
+def arms_problem(a: Path, b: Path, files_a: list[str], files_b: list[str], ids_a: list[str],
+                 ids_b: list[str]) -> str | None:
+    """Distinct trees asked for as A and B that share a library file, by path or by inode (a hard
+    link): B would measure A's libraries."""
+    shared = sorted(set(files_a) & set(files_b)) or sorted(set(ids_a) & set(ids_b))
     if a != b and shared:
         return (f"{b.as_posix()} and {a.as_posix()} share library files ({', '.join(shared[:2])}); an A/B run "
                 "needs two releases")

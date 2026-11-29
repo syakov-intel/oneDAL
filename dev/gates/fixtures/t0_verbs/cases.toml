@@ -20,8 +20,8 @@ exit_code = 2
 wall_s = 34.42
 max_rss_kib = 12288
 [release.ok]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = { "evidence.json" = "e0" }, libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = { "evidence.json" = "e1" } }
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "evidence.json" = "e0" }, libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "evidence.json" = "e1" } }
 digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" }
 outputs = ["evidence.json"]
 [nm.archive]
@@ -217,32 +217,33 @@ max_rss_kib = 12288
 '''
 
 [case.fail_release_other_commit]
-expect = ["release old: the release was built at bccd11492fd974f9ae0463027f44ed678a2f0107 (tracked changes t0), the tree is at 640281107da07b130babd9d949aa1a70ae84608c (tracked changes t0); run x build"]
+expect = ["release old: the release was built at bccd11492fd974f9ae0463027f44ed678a2f0107, the tree is at 640281107da07b130babd9d949aa1a70ae84608c; run x build"]
 [case.fail_release_other_commit.files]
 'inputs.toml' = '''
 [release.old]
-stamp = { sha = "bccd11492fd974f9ae0463027f44ed678a2f0107", tracked_sha256 = "t0", untracked = {}, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = {} }
+stamp = { sha = "bccd11492fd974f9ae0463027f44ed678a2f0107", files = {}, libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {} }
 digests = { "libonedal_core.so.4.0" = "aa" }
 '''
 
 [case.fail_release_tracked_edit]
-expect = ["release edited: the release was built at 640281107da07b130babd9d949aa1a70ae84608c (tracked changes t0), the tree is at 640281107da07b130babd9d949aa1a70ae84608c (tracked changes t1); run x build"]
+expect = ["release edited: files changed since x build: cpp/oneapi/dal/kernel.cpp, makefile.lst; run x build"]
 [case.fail_release_tracked_edit.files]
 'inputs.toml' = '''
 [release.edited]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = {}, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t1", untracked = {} }
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "makefile.lst" = "m0" }, libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "makefile.lst" = "m1", "cpp/oneapi/dal/kernel.cpp" = "k1" } }
 digests = { "libonedal_core.so.4.0" = "aa" }
+outputs = ["evidence.json"]
 '''
 
 [case.fail_release_untracked_source]
-expect = ["release added: untracked files changed since x build: cpp/oneapi/dal/new.cpp, logs/a.txt; run x build"]
+expect = ["release added: files changed since x build: cpp/oneapi/dal/new.cpp, logs/a.txt; run x build"]
 [case.fail_release_untracked_source.files]
 'inputs.toml' = '''
 [release.added]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = { "logs/a.txt" = "a0" }, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = { "logs/a.txt" = "a1", "cpp/oneapi/dal/new.cpp" = "n0" } }
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "logs/a.txt" = "a0" }, libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "logs/a.txt" = "a1", "cpp/oneapi/dal/new.cpp" = "n0" } }
 digests = { "libonedal_core.so.4.0" = "aa" }
 outputs = ["logs/build-20261129T000000Z"]
 '''
@@ -252,8 +253,8 @@ expect = ["release swapped: libraries changed since x build: libonedal_core.so.4
 [case.fail_release_library_changed.files]
 'inputs.toml' = '''
 [release.swapped]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = {}, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = {} }
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {}, libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {} }
 digests = { "libonedal_core.so.4.0" = "cc", "libonedal_thread.so.4.0" = "dd" }
 '''
 
@@ -262,8 +263,8 @@ expect = ["release relinked: libraries changed since x build: libonedal_core.so.
 [case.fail_release_symlink_retargeted.files]
 'inputs.toml' = '''
 [release.relinked]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = {}, libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = {} }
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {}, libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {} }
 digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> /elsewhere/libonedal_core.so.4.0" }
 '''
 
@@ -272,6 +273,6 @@ expect = ["release none: no __work_t0/release.json: the release was not built by
 [case.fail_release_no_stamp.files]
 'inputs.toml' = '''
 [release.none]
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", tracked_sha256 = "t0", untracked = {} }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {} }
 digests = { "libonedal_core.so.4.0" = "aa" }
 '''

@@ -39,6 +39,13 @@ expect = ["no-go: no passing A/A run of this grid in dev/gates/results/T0.json"]
 [case.fail_no_aa.files]
 'tree/dev/gates/results/T0.json' = false
 
+[case.fail_negative_precision]
+expect = ["no-go: the A/A precision +--1.0% cannot resolve a margin of 2%"]
+[case.fail_negative_precision.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "protocol": {"precision_pct": -1.0}}}]}
+'''
+
 [case.fail_coarse_aa]
 expect = ["no-go: the A/A precision +-5.0% cannot resolve a margin of 2%"]
 [case.fail_coarse_aa.files]
@@ -139,6 +146,13 @@ expect = ["no-go: no size of libonedal_core.so for both arms"]
 [case.fail_negative_size.files]
 'tree/dev/gates/results/T4c.json' = '''
 {"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": -1, "libonedal_core.a": 60000}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_fraction_size]
+expect = ["no-go: no size of libonedal_core.so for both arms"]
+[case.fail_fraction_size.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 0.5, "libonedal_core.a": 60000}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_negative_defects]

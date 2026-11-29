@@ -35,13 +35,13 @@ expect = ["dev/gates/budgets.toml: stale"]
 "base/dev/gates/budgets.toml" = false      # drops it
 ```
 
-Files under `git/` are committed to a throwaway repository (`ctx.repo`, used by `pin`, `inventory` and
-`daal_includes`); `work/` files then change its work tree, uncommitted. `modes.txt` lines
-`base|tree|work <git mode> <path>` set file modes (default 100644; `tree` is the index, `work` the work
-tree, default `tree`), and `config core.fileMode false` turns mode tracking off. `history.txt` lines
-`<git mode> <blob> <path>` are a path's entries in commits after the pin (`pin`). `ledger-history/<n>/`
-is the tree of a commit after the base that changed the red-zone ledger (`red_zone_report`). Other files
-(`records/`, `*.toml`, `*.txt`, `*.json`, `commits/`) are read by their check.
+Files under `git/` are committed to a throwaway repository (`ctx.repo`); `merge/side/` and `merge/main/`
+add a side-branch and a main-line commit merged with `-s ours`, then `work/` files change the work tree.
+`modes.txt` lines `base|tree|work <git mode> <path>` set file modes (default 100644; `tree` is the index,
+`work` the work tree, default `tree`), and `config core.fileMode false` turns mode tracking off.
+`history.txt` lines `<git mode> <blob> <path>` are a path's entries in commits after the pin (`pin`).
+`ledger-history/<n>/` is the tree of a commit after the base that changed the red-zone ledger
+(`red_zone_report`). Other files (`records/`, `commits/`, `*.toml`, `*.txt`, `*.json`) are read by their check.
 
 ## Review
 

@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from . import results, review, spec, t0, zone
-from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures
+from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures, sha256_text
 
 def _check(args) -> int:
     checks = discover()
@@ -66,9 +66,11 @@ def _check(args) -> int:
     print(f"{failed} check(s) failed" if failed else "all checks passed")
     if args.results:
         path = Path(args.results)
+        chk = next(c for c in checks if c.name == args.names[0])
+        inputs = {f: sha256_text(ctx.text(f)) if ctx.exists(f) else None for f in chk.inputs}
         rec = results.record(path.stem, f"check {args.names[0]}", 1 if failed else 0,
-                             {"python": platform.python_version()}, {"messages": msgs, "base": ctx.base_ref()},
-                             path.resolve())
+                             {"python": platform.python_version()},
+                             {"messages": msgs, "base": ctx.base_ref(), "inputs_sha256": inputs}, path.resolve())
         print(f"results: {rec}")
     return 1 if failed else 0
 

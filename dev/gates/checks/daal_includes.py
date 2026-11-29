@@ -33,22 +33,24 @@ KEY = "daal_include_files"
 def _history(ctx) -> list[tuple[str, int]]:
     """(commit, budget) of each commit after the base that changed budgets.toml, side branches a merge
     dropped included (--full-history), lowest budget first; a fixture lists `<label> <budget>` lines in
-    budget-history.txt."""
+    budget-history.txt or commits them under merge/ (dev/gates/README.md)."""
     out = []
-    if ctx.fixture:
-        f = ctx.case / "budget-history.txt"
-        for line in f.read_text(encoding="utf-8").splitlines() if f.exists() else []:
+    f = ctx.case / "budget-history.txt" if ctx.fixture else None
+    if f and f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
             label, value = line.split()
             out.append((label, int(value)))
-    else:
-        log = git("log", "--full-history", "--format=%H", f"{ctx.base_ref()}..HEAD", "--", BUDGETS, cwd=ctx.root)
-        for sha in log.split():
-            try:
-                value = tomllib.loads(git("show", f"{sha}:{BUDGETS}", cwd=ctx.root)).get("legacy", {}).get(KEY)
-            except tomllib.TOMLDecodeError:
-                continue
-            if isinstance(value, int) and not isinstance(value, bool):
-                out.append((sha[:12], value))
+        return sorted(out, key=lambda x: x[1])
+    repo, base = (ctx.repo, ctx.opts["root_commit"]) if ctx.fixture else (ctx.root, ctx.base_ref())
+    if ctx.fixture and base == ctx.repo_head:
+        return out
+    for sha in git("log", "--full-history", "--format=%H", f"{base}..HEAD", "--", BUDGETS, cwd=repo).split():
+        try:
+            value = tomllib.loads(git("show", f"{sha}:{BUDGETS}", cwd=repo)).get("legacy", {}).get(KEY)
+        except tomllib.TOMLDecodeError:
+            continue
+        if isinstance(value, int) and not isinstance(value, bool):
+            out.append((sha[:12], value))
     return sorted(out, key=lambda x: x[1])
 
 

@@ -75,3 +75,19 @@ c1 2
 c2 1
 c3 2
 '''
+
+
+# A side branch lowered the budget and a merge kept the main line's: --full-history still sees it.
+[case.fail_budget_lowered_on_merged_side_branch]
+expect = ["legacy.daal_include_files is 2, above the 1 it held at"]
+[case.fail_budget_lowered_on_merged_side_branch.files]
+'base/dev/gates/budgets.toml' = false
+'git/dev/gates/budgets.toml' = '''
+[legacy]
+daal_include_files = 2
+'''
+'merge/side/dev/gates/budgets.toml' = '''
+[legacy]
+daal_include_files = 1
+'''
+'merge/main/NEWS.txt' = "main line\n"
