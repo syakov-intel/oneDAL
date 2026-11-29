@@ -25,12 +25,14 @@ from pathlib import Path
 from .core import REPO, GateError, git
 
 RESULTS = "dev/gates/results"
+BASELINES = "dev/gates/baselines"
 
 
 def record(name: str, gate: str, exit_code: int, toolchain: dict, data: dict | None = None,
            path: Path | None = None, repo: Path = REPO) -> Path:
     """Write the entry of gate into the results file of name (default dev/gates/results/<name>.json),
-    replacing that gate's earlier entry; the SHA is HEAD, `dirty` whether tracked files differ from it."""
+    replacing that gate's earlier entry; the SHA is HEAD, `dirty` whether tracked files other than the
+    gates' own outputs (results, baselines) differ from it."""
     path = path or repo / RESULTS / f"{name}.json"
     doc = {"name": name, "entries": []}
     if path.is_file():
@@ -40,7 +42,8 @@ def record(name: str, gate: str, exit_code: int, toolchain: dict, data: dict | N
             raise GateError(f"{path}: not JSON ({e}); fix or remove it") from e
         if not isinstance(doc, dict) or not isinstance(doc.get("entries"), list):
             raise GateError(f"{path}: not a results file (an object with an entries list)")
-    dirty = bool(git("status", "--porcelain", "--untracked-files=no", "--", ".", f":(exclude){RESULTS}", cwd=repo).strip())
+    dirty = bool(git("status", "--porcelain", "--untracked-files=no", "--", ".", f":(exclude){RESULTS}",
+                     f":(exclude){BASELINES}", cwd=repo).strip())
     entry = {"gate": gate, "sha": git("rev-parse", "HEAD", cwd=repo).strip(), "dirty": dirty,
              "toolchain": toolchain, "exit_code": exit_code,
              "created_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

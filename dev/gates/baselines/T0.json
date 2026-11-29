@@ -1,14 +1,14 @@
 {
  "build_wall_s": {
   "bazel": [
-   33.26,
-   31.94,
-   32.46
+   30.89,
+   32.53,
+   33.9
   ],
   "make": [
-   27.22,
-   27.73,
-   27.78
+   27.03,
+   27.92,
+   27.99
   ]
  },
  "commands": {
@@ -23,23 +23,23 @@
    "powersave"
   ],
   "kernel": "6.8.0-151-generic",
-  "loadavg": "3.68 7.45 10.64 1/6696 851082",
+  "loadavg": "5.12 2.76 9.60 1/6657 1140349",
   "no_turbo": "0",
   "services_last_cpu": {
    "calico-node": [
     65,
     140,
-    245,
+    209,
     261,
-    305,
-    339
+    339,
+    360
    ],
    "containerd": [
     46
    ],
    "containerd-shim": [
     38,
-    64,
+    80,
     125,
     173,
     229,
@@ -54,7 +54,7 @@
     319,
     327,
     344,
-    354,
+    358,
     375,
     382
    ],
@@ -65,22 +65,22 @@
     235
    ],
    "kube-controller": [
-    94,
-    169
+    130,
+    224
    ],
    "kube-proxy": [
-    367
+    134
    ],
    "kube-scheduler": [
-    128
+    315
    ],
    "kubelet": [
-    179
+    13
    ]
   },
   "smt_active": "1",
-  "uptime_s": 15179.39,
-  "utc": "2026-11-29T16:58:30Z"
+  "uptime_s": 17440.31,
+  "utc": "2026-11-29T17:36:11Z"
  },
  "host": {
   "arch": "x86_64",
@@ -93,8 +93,8 @@
   "bazel": "bazel-bin/release/daal/latest/lib/intel64",
   "make": "__release_lnx/daal/latest/lib/intel64"
  },
- "recorded_utc": "2026-11-29T17:01:57Z",
- "sha": "133990d76999d3ae1d5cec96a54f3a1434094306",
+ "recorded_utc": "2026-11-29T17:39:45Z",
+ "sha": "f7583f333ba49fa545191521c4542981bf383f62",
  "toolchain": {
   "MKL": "2026.2.0",
   "TBB": "2023.2.0",
@@ -328,6 +328,8 @@
      "data": 384012,
      "file_bytes": 40752098,
      "file_sha256": "c7560faa27610aab37451604f51e523f02bb216bc26b84cfd6fec95387aa229b",
+     "global_symbols": 13429,
+     "global_symbols_sha256": "a3ea049680fdb6b3356a8c6e864c49aa068a8e91a5966e2b8273314d9595e1fb",
      "members": 258,
      "normalized_bytes": 9609689,
      "text": 9203924
@@ -337,6 +339,8 @@
      "data": 2115312,
      "file_bytes": 220860042,
      "file_sha256": "2bf962d6078cce133beed1a60f7a562ca33082ab144b2c13233bf7a645c49fd9",
+     "global_symbols": 57526,
+     "global_symbols_sha256": "5e8d69a6aa0c32b99d28e1a4fdc7c9b931f47c0fc3fb42444fc229096b7807ec",
      "members": 1950,
      "normalized_bytes": 57011707,
      "text": 54821736
@@ -346,6 +350,8 @@
      "data": 1536,
      "file_bytes": 351190,
      "file_sha256": "943182b79ffcd9ff36d3acf743a11a5b55ced81ada9ce276834166e359118edc",
+     "global_symbols": 213,
+     "global_symbols_sha256": "190d4140bcea87c714507f4d700ee3b580ddc15de39d8b56a4e99ffc0b98bb57",
      "members": 9,
      "normalized_bytes": 81394,
      "text": 79098
@@ -355,6 +361,8 @@
      "data": 10128,
      "file_bytes": 1328694,
      "file_sha256": "e6c40e9d8468a43284548b69a9c60346a6a0fbacf385fdb9c5587477f56bf96e",
+     "global_symbols": 957,
+     "global_symbols_sha256": "08d9465e20eb45c8aebc76a7d064c8d04f3af52695f33a84f71a95bbb63b24ba",
      "members": 2,
      "normalized_bytes": 485738,
      "text": 475335
@@ -524,6 +532,8 @@
      "data": 384012,
      "file_bytes": 40764202,
      "file_sha256": "1bbb4e5c86e4e4462b7a9acb8a15f6ef094b8aba2727527c9a565decdefad333",
+     "global_symbols": 13429,
+     "global_symbols_sha256": "a3ea049680fdb6b3356a8c6e864c49aa068a8e91a5966e2b8273314d9595e1fb",
      "members": 258,
      "normalized_bytes": 9609674,
      "text": 9203909
@@ -533,6 +543,8 @@
      "data": 2115312,
      "file_bytes": 220928968,
      "file_sha256": "457f0b182c5dd06a1144d7c93c288e628985bf15119ca8db569941e9bb1ab854",
+     "global_symbols": 57526,
+     "global_symbols_sha256": "5e8d69a6aa0c32b99d28e1a4fdc7c9b931f47c0fc3fb42444fc229096b7807ec",
      "members": 1950,
      "normalized_bytes": 57013011,
      "text": 54823040
@@ -542,6 +554,8 @@
      "data": 1536,
      "file_bytes": 351634,
      "file_sha256": "bd72e338663f15101b3fae39eb9f031e3356d08c552fa962e47c27b320ccacb5",
+     "global_symbols": 213,
+     "global_symbols_sha256": "190d4140bcea87c714507f4d700ee3b580ddc15de39d8b56a4e99ffc0b98bb57",
      "members": 9,
      "normalized_bytes": 81394,
      "text": 79098
@@ -551,6 +565,8 @@
      "data": 10128,
      "file_bytes": 1328694,
      "file_sha256": "a24644dffcc96d1c5619c9bbcf29b6acd93bb3dd94818a80f5a795c15f42ae40",
+     "global_symbols": 957,
+     "global_symbols_sha256": "08d9465e20eb45c8aebc76a7d064c8d04f3af52695f33a84f71a95bbb63b24ba",
      "members": 2,
      "normalized_bytes": 485738,
      "text": 475335

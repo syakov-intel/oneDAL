@@ -32,8 +32,9 @@ reason = "T0 proposes the stage budgets and gate G thresholds from its baseline 
 [[change]]
 path = "dev/gates/baselines/T0.json"
 old = "(absent)"
-new = "5bdbb055888360c1f1fc1a6154569b4ec80c01df78af68d2168d195d491c9efd"
-reason = "T0 baseline manifest, written by `x build --repeat 3 --record-baseline` at 133990d76 on the Linux x86-64 runner: per library of the Make and Bazel releases SONAME, DT_NEEDED, RUNPATH, version needs, export count and sha256, normalized size, file sha256; the three clean build times; host and toolchain."
+new = "ed9caf50bfd41dce6d6204d136b8f2f859d138790145a6e77d2cc035b1cdff9f"
+since = "5bdbb055888360c1f1fc1a6154569b4ec80c01df78af68d2168d195d491c9efd"
+reason = "Re-recorded by `x build --repeat 3 --record-baseline` at f7583f333: each static archive now records the count and sha256 of its defined global symbols (review round 1, B10); the three builds were again bit-identical, so the export lists and abidw corpora are unchanged and only the manifest's sha, times and host conditions moved."
 
 [[change]]
 path = "dev/gates/baselines/T0/abi/libonedal.so.4.0.abi"

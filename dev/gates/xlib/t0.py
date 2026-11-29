@@ -175,7 +175,7 @@ def _stat(xs: list[float]) -> dict:
 
 
 STAMP = "__work_t0/release.json"
-GATE_OUTPUTS = (results.RESULTS, "dev/gates/baselines")
+GATE_OUTPUTS = (results.RESULTS, results.BASELINES)
 
 
 def _tree_state() -> dict:
@@ -188,7 +188,7 @@ def _tree_state() -> dict:
                         stdout_only=True)[1].splitlines()
     for f in untracked:
         h.update(f.encode("utf-8") + b"\0" + (artifacts.sha256_file(REPO / f).encode() if (REPO / f).is_file() else b"-"))
-    status = capture(["git", "status", "--porcelain", "--untracked-files=no", "--", ".", f":(exclude){results.RESULTS}"],
+    status = capture(["git", "status", "--porcelain", "--untracked-files=no", "--", ".", *excl],
                      cwd=REPO, stdout_only=True)[1]
     return {"sha": capture(["git", "rev-parse", "HEAD"], cwd=REPO, stdout_only=True)[1].strip(),
             "dirty": bool(status.strip()), "source_sha256": h.hexdigest()}
