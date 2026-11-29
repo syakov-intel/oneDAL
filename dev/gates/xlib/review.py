@@ -154,25 +154,29 @@ def output_sha256(text: str) -> str:
 
 
 def full_reviews(records: list[dict], base: str, prior_sha: str, author: str | None, reviewer: str | None,
-                 output_sha: str | None = None) -> list[dict]:
-    """Full-diff records of base and diff prior_sha by these vendors that carry a verdict (and, if
-    given, the output a verification round was shown)."""
+                 shown: tuple[str, str | None] | None = None, mode: str = "bring-up") -> list[dict]:
+    """Full-diff records of base and diff prior_sha by these vendors that carry a verdict; with shown,
+    only the one whose output sha256 and dismissal a verification round was given; in enforced mode,
+    only one whose reviewer config came from the base."""
     return [r for r in records if is_full(r)
             and r.get("base_sha") == base and r.get("diff_sha256") == prior_sha
             and r.get("author_vendor") == author and r.get("reviewer_vendor") == reviewer
             and r.get("verdict") in ("AGREE", "CHANGES REQUIRED") and r.get("_output") is not None
             and parse_verdict(r["_output"]) == r.get("verdict")
-            and (output_sha is None or output_sha256(r["_output"]) == output_sha)]
+            and (shown is None or (output_sha256(r["_output"]), r.get("dismissal")) == shown)
+            and (mode != "enforced" or r.get("config_from") == "base")]
 
 
 def verification_problem(records: list[dict], base: str, prior_sha: str, final_sha: str, author: str | None,
-                         reviewer: str | None, output_sha: str | None = None) -> str | None:
+                         reviewer: str | None, shown: tuple[str, str | None] | None = None,
+                         mode: str = "bring-up") -> str | None:
     """Why a verification round of the fixes after the full review of diff prior_sha cannot stand for
-    the final diff: that review (with the findings shown) is not recorded, or a verification of it
-    covers another diff."""
-    if not full_reviews(records, base, prior_sha, author, reviewer, output_sha):
-        shown = "" if output_sha is None else " with the findings the round was given"
-        return f"no full review by {reviewer} of diff {prior_sha[:12]} on base {base[:12]} is recorded{shown}"
+    the final diff: that review (with what the round was shown) is not recorded, or a verification of
+    it covers another diff."""
+    if not full_reviews(records, base, prior_sha, author, reviewer, shown, mode):
+        quals = ([" with the findings and dismissal the round was given"] if shown else []) + (
+            [" from the base config (enforced mode)"] if mode == "enforced" else [])
+        return f"no full review by {reviewer} of diff {prior_sha[:12]} on base {base[:12]} is recorded{','.join(quals)}"
     other = sorted({str(r.get("diff_sha256")) for r in records if is_verification(r)
                     and r.get("base_sha") == base and r.get("author_vendor") == author
                     and r.get("reviewer_vendor") == reviewer and r["scope"].get("prior_diff_sha256") == prior_sha
@@ -183,7 +187,7 @@ def verification_problem(records: list[dict], base: str, prior_sha: str, final_s
     return None
 
 
-def _scope_problem(rec: dict, records: list[dict], diff_of=None) -> str | None:
+def _scope_problem(rec: dict, records: list[dict], diff_of=None, mode: str = "bring-up") -> str | None:
     """None for a full-diff record or a verification record that stands; otherwise why it does not.
     diff_of(a, b), when given, recomputes the diff sha256 of commits a..b ("HEAD": the enforced head)."""
     if is_full(rec):
@@ -195,8 +199,11 @@ def _scope_problem(rec: dict, records: list[dict], diff_of=None) -> str | None:
         return f"git diff {rec['base_sha'][:12]} {scope['since'][:12]} is not the diff of the full review it names"
     if diff_of is not None and diff_of(scope["since"], "HEAD") != scope["diff_sha256"]:
         return f"git diff {scope['since'][:12]} HEAD is not the fix diff it reviewed"
+    if scope.get("prior_dismissal") is not None and not isinstance(scope.get("prior_dismissal"), str):
+        return "its scope.prior_dismissal is not a string or null"
+    shown = (scope["prior_output_sha256"], scope.get("prior_dismissal"))
     return verification_problem(records, rec["base_sha"], scope["prior_diff_sha256"], rec["diff_sha256"],
-                                rec.get("author_vendor"), rec.get("reviewer_vendor"), scope["prior_output_sha256"])
+                                rec.get("author_vendor"), rec.get("reviewer_vendor"), shown, mode)
 
 
 def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, mode: str = "bring-up",
@@ -223,7 +230,7 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     if not other:
         return [f"same-vendor: author is {author}; no record from {OTHER[author]} for this diff"]
     # A verification round counts only next to the full review whose fixes it checked.
-    why = {r["_file"]: _scope_problem(r, records, diff_of) for r in other}
+    why = {r["_file"]: _scope_problem(r, records, diff_of, mode) for r in other}
     if all(why.values()):
         return [f"unanchored: {other[-1]['_file']} is a verification round, but {why[other[-1]['_file']]}"]
     other = [r for r in other if not why[r["_file"]]]
@@ -317,7 +324,7 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
             base=base, since=since, findings=full["_output"].strip(), dismissal=full.get("dismissal") or "(none)",
             commits=commits)
         scope = {"since": since, "prior_diff_sha256": prior, "prior_output_sha256": output_sha256(full["_output"]),
-                 "prior": full["_file"]}
+                 "prior_dismissal": full.get("dismissal"), "prior": full["_file"]}
     diff = diff_bytes(shown, head, repo)
     dsha = hashlib.sha256(diff).hexdigest()
     read = string.Template(vcfg.get("read", "")).substitute(base=shown, head=head)
@@ -346,7 +353,8 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
         raise GateError(f"{cmd[0]} exited {proc.returncode}: {proc.stderr.decode('utf-8', 'replace')[-2000:]}")
     directory = store(repo)
     directory.mkdir(parents=True, exist_ok=True)
-    stem = f"{base[:12]}-{final[:12]}-{reviewer}" + ("-fix" if scope else "")
+    # A verification record names its full review too, so verifying another one never overwrites it.
+    stem = f"{base[:12]}-{final[:12]}-{reviewer}" + (f"-fix-{scope['prior_diff_sha256'][:12]}" if scope else "")
     (directory / f"{stem}.txt").write_text(output, encoding="utf-8")
     record = {
         "format": VERIFY_FORMAT if scope else FORMAT,

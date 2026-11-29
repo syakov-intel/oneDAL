@@ -54,6 +54,6 @@ red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`
   round, `x review --base B --fixes-since H` (H: the head that round reviewed): the reviewer gets
   only `git diff H HEAD`, the round's findings and dismissal, and the fix commit messages. Its
   record (format 2) covers B and the final diff; `x review --enforce` accepts it only next to the
-  full record of B..H with the same findings, and while `git diff H HEAD` is still the diff it
-  reviewed. Verifying the same full round for another final diff is refused: fixes after a
-  verification round need a full round.
+  full record of B..H with the findings and dismissal it was shown (enforced mode: base config),
+  while `git diff H HEAD` is still the diff it reviewed. Verifying the same full round for another
+  final diff is refused: fixes after a verification round need a full round.

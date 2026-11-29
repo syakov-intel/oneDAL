@@ -20,8 +20,8 @@ s, and the cross-product P. By default s = sum_i x_i and P = sum_i (x_i - s/n)(x
 (centered). With `assume_centered` the sums are not accumulated (s = 0) and P = sum_i x_i x_i^T.
 On CPU, n is a 1 x 1 table (`Float` in oneDAL, `size_t` in DAAL, read and written by the kernel as
 the float type, so exact up to 2^24 rows in float), s is 1 x p, and P is p x p with both triangles
-written. The GPU backend stores a raw X^T X in P in both modes, so CPU and GPU partial results do
-not interchange; GPU stays out of scope.
+written. The GPU backend stores a raw X^T X in P in both modes, so without `assume_centered` CPU
+and GPU partial results differ; GPU, and interchange with it, stay out of scope.
 
 ## Numerical contract
 

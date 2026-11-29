@@ -891,7 +891,7 @@ The reviewer stopped before the end.
 
 # A full review run again on the same diff replaces the findings the verification round saw.
 [case.fail_verification_replaced_anchor]
-expect = ['unanchored: record-1.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings the round was given']
+expect = ['unanchored: record-1.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given']
 [case.fail_verification_replaced_anchor.files]
 'records/review-cr2.txt' = '''
 B1 a finding.
@@ -938,6 +938,112 @@ VERDICT: CHANGES REQUIRED
     "prior": "record-0.json"
   }
 }
+'''
+
+# A dismissal added to the full review after the verification round was not shown to it.
+[case.fail_verification_dismissal_changed]
+expect = ['unanchored: record-1.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given']
+[case.fail_verification_dismissal_changed.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": "B1: written later, after the verification round."
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+
+# In enforced mode the full review a verification round follows needs the base config too.
+[case.fail_verification_enforced_tree_anchor]
+expect = ['unanchored: record-1.json is a verification round, but no full review by openai of diff cccccccccccc on base aaaaaaaaaaaa is recorded with the findings and dismissal the round was given, from the base config (enforced mode)']
+[case.fail_verification_enforced_tree_anchor.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "tree",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "AGREE",
+  "output": "review.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "prior_diff_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "enforced"
+trailer_vendor = "anthropic"
 '''
 
 # A verification round follows a full round, never another verification round.

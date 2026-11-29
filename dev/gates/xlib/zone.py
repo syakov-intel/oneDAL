@@ -210,8 +210,9 @@ def _ledger_history(ctx: Ctx) -> list:
                     return (normalize(f.read_text(encoding="utf-8")), "100644") if f.is_file() else (None, None)
                 out.append((at(RED_LEDGER)[0] or "", at))
         else:
-            for sha in git("log", "--reverse", "--format=%H", f"{ctx.base_ref()}..HEAD", "--", RED_LEDGER,
-                           cwd=ctx.root).split():
+            # --full-history keeps side branches a merge resolved to the other parent's ledger.
+            for sha in git("log", "--full-history", "--topo-order", "--reverse", "--format=%H",
+                           f"{ctx.base_ref()}..HEAD", "--", RED_LEDGER, cwd=ctx.root).split():
                 def at(rel, sha=sha):
                     proc = run(["git", "show", f"{sha}:{rel}"], cwd=ctx.root, check=False)
                     if proc.returncode != 0:
@@ -225,15 +226,16 @@ def _ledger_history(ctx: Ctx) -> list:
 
 def _held_news(ctx: Ctx, path: str, old: str) -> set[str]:
     """The new of each entry for path that held in a ledger committed after the base: the same old, a
-    reason, the file's state in that commit as new, and no since or one an earlier such entry gave."""
+    reason, the file's state in that commit as new, no since or one an earlier such entry gave, and the
+    only entry for path in that ledger."""
     held: set[str] = set()
     for text, at in _ledger_history(ctx):
         try:
-            entries = tomllib.loads(text).get("change", [])
+            entries = [e for e in tomllib.loads(text).get("change", []) if isinstance(e, dict) and e.get("path") == path]
         except tomllib.TOMLDecodeError:
             continue
-        for e in entries:
-            if not isinstance(e, dict) or e.get("path") != path or e.get("old") != old:
+        for e in entries if len(entries) == 1 else []:
+            if e.get("old") != old:
                 continue
             if not (isinstance(e.get("reason"), str) and e["reason"].strip()) or e.get("new") != _digest(*at(path)):
                 continue

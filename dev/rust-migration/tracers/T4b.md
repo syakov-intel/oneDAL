@@ -9,7 +9,7 @@ Question: do partial results work end to end? Adds one risk: state that crosses 
   oneDAL `partial_compute_result` and the DAAL `PartialResult`, in both modes: count 1 x 1
   (`Float` in oneDAL, `size_t` in DAAL, read as the float type), sums 1 x p (zero with
   `assume_centered`), cross-product p x p, both triangles, centered, or raw X^T X with
-  `assume_centered` (spec Notation). GPU partials (raw X^T X) are out of scope (inventory Q3).
+  `assume_centered` (spec Notation). GPU partials (raw X^T X in both modes) are out of scope (inventory Q3).
 - Exercise the slow tier once: the Lean merge theorem (extend
   `dev/formal/lean/OnedalStats/Moments.lean` to cross-products) and a TLA+ model of the merge
   protocol with TLC bounds and the model-to-code mapping; numeric harness with large offsets, as

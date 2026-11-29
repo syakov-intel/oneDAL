@@ -17,6 +17,10 @@ and VSL shims (T3); `assume_centered` skips the centering. So this is not plumbi
   override on a single-rank batch shape that takes the batched branch (p below `cpu_max_cols_batched`, and p
   below `cpu_small_rows_max_cols_batched` or n above `cpu_small_rows_threshold`); online and host
   SPMD use the defaults.
+- `csr_table` input keeps working: today interop wraps it as a `CSRNumericTable` that the dense
+  kernel reads in dense row blocks ([inventory](../inventory/covariance.md), section 1). The backend
+  converts it to dense rows for the new kernel or routes it to the legacy one; a both-mode test is
+  added, since none exists (inventory Q2).
 - Known behaviour kept: cov plus cor runs the kernel twice, cov plus means finalizes twice
   (plan.md, B1); a fix is a separate change with its own measured gate. Benchmark cells fix the
   result options.
