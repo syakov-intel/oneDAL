@@ -146,7 +146,7 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     # A record counts only with its reviewer output, whose last line gives the recorded verdict.
     consistent = [r for r in other if r.get("_output") is not None and parse_verdict(r["_output"]) == r.get("verdict")]
     settled = [r for r in consistent if r.get("verdict") == "AGREE"
-               or (r.get("verdict") == "CHANGES REQUIRED" and str(r.get("dismissal") or "").strip())]
+               or (r.get("verdict") == "CHANGES REQUIRED" and written_reason(r.get("dismissal")))]
     if not settled and len(consistent) < len(other):
         r = [r for r in other if r not in consistent][-1]
         got = "is missing" if r.get("_output") is None else f"ends with verdict {parse_verdict(r['_output'])}"
@@ -154,10 +154,18 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     if not settled and other[-1].get("verdict") != "CHANGES REQUIRED":
         return [f"unsettled: {OTHER[author]} gave no verdict ({other[-1].get('verdict')!r}); run the review again"]
     if not settled:
-        return [f"unsettled: {OTHER[author]} verdict is {other[-1].get('verdict')!r} and no dismissal reason is recorded"]
+        odd = [r["_file"] for r in other if r.get("dismissal") is not None and not isinstance(r.get("dismissal"), str)]
+        note = f" ({', '.join(odd)}: the dismissal is not a string)" if odd else ""
+        verdict = other[-1].get("verdict")
+        return [f"unsettled: {OTHER[author]} verdict is {verdict!r} and no dismissal reason is recorded{note}"]
     if mode == "enforced" and not any(r.get("config_from") == "base" for r in settled):
         return ["untrusted: in enforced mode the reviewer config must come from the base commit (config_from = base)"]
     return []
+
+
+def written_reason(dismissal) -> bool:
+    """A dismissal counts only as non-blank text."""
+    return isinstance(dismissal, str) and bool(dismissal.strip())
 
 
 def parse_verdict(output: str) -> str:
@@ -255,15 +263,31 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
     return path
 
 
-def dismiss(base: str, head: str, reason: str, repo: Path = REPO) -> Path:
+def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | None, reason: str,
+                     mode: str = "bring-up") -> Path:
+    """Write a dismissal onto the CHANGES REQUIRED record it settles; refuse one enforce() would not honor."""
+    if not written_reason(reason):
+        raise GateError("dismissal not written: the reason is empty")
+    records = load_records(directory)
+    targets = [r for r in records if author in VENDORS and r.get("base_sha") == base
+               and r.get("diff_sha256") == diff_sha and r.get("format") == FORMAT
+               and r.get("author_vendor") == author and r.get("reviewer_vendor") == OTHER[author]]
+    if not targets:
+        raise GateError("dismissal not written: " + "; ".join(enforce(records, base, diff_sha, author, mode)))
+    target = targets[-1]
+    if target.get("verdict") != "CHANGES REQUIRED":
+        raise GateError(f"dismissal not written: {target['_file']} records verdict {target.get('verdict')!r}; "
+                        "only a CHANGES REQUIRED verdict can be dismissed")
+    target["dismissal"] = reason
+    problems = enforce(records, base, diff_sha, author, mode)
+    if problems:
+        raise GateError("dismissal not written: `x review --enforce` would still reject: " + "; ".join(problems))
+    path = directory / target.pop("_file")
+    target.pop("_output", None)
+    path.write_text(json.dumps(target, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def dismiss(base: str, head: str, reason: str, author: str | None, mode: str = "bring-up", repo: Path = REPO) -> Path:
     """Attach a written dismissal of the remaining findings to the current diff's record."""
-    dsha = diff_sha256(base, head, repo)
-    directory = store(repo)
-    for rec in reversed(load_records(directory)):
-        if rec.get("base_sha") == base and rec.get("diff_sha256") == dsha:
-            path = directory / rec.pop("_file")
-            rec.pop("_output", None)
-            rec["dismissal"] = reason
-            path.write_text(json.dumps(rec, indent=2) + "\n", encoding="utf-8")
-            return path
-    raise GateError(f"no record for base {base[:12]} and diff {dsha[:12]} to attach a dismissal to")
+    return attach_dismissal(store(repo), base, diff_sha256(base, head, repo), author, reason, mode)

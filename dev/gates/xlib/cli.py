@@ -125,12 +125,13 @@ def _review(args) -> int:
             print(f"FAIL {m}")
         print("review record: ok" if not msgs else "review record: rejected")
         return 1 if msgs else 0
-    if args.dismiss:
-        print(f"dismissal written to {review.dismiss(base, head, args.dismiss)}")
-        return 0
     author, err = review.effective_author(review.author_vendor(base, head), args.author)
     if err:
         raise GateError(err)
+    if args.dismiss is not None:
+        path = review.dismiss(base, head, args.dismiss, author, zone.mode(Ctx(root=REPO, base=base)))
+        print(f"dismissal written to {path}")
+        return 0
     if author not in review.VENDORS:
         raise GateError("no Co-Authored-By trailer names a vendor; pass --author anthropic|openai")
     path = review.run_review(base, head, author, dry_run=args.dry_run, trust_tree=args.trust_tree_config)
@@ -191,7 +192,8 @@ def main(argv: list[str]) -> int:
     modes = p.add_mutually_exclusive_group()
     modes.add_argument("--dry-run", action="store_true", help="print the reviewer command and prompt")
     modes.add_argument("--enforce", action="store_true", help="reject a missing, stale, same-vendor or unsettled record")
-    modes.add_argument("--dismiss", metavar="REASON", help="record a written dismissal of the remaining findings")
+    modes.add_argument("--dismiss", metavar="REASON",
+                       help="record a written dismissal of the remaining findings; refused unless --enforce then accepts")
     p.add_argument("--trust-tree-config", action="store_true",
                    help="use the work-tree review.toml when the base has none (bootstrap; config_from = tree)")
     args = ap.parse_args(argv)

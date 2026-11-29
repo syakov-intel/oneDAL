@@ -18,6 +18,7 @@
 import tomllib
 
 from xlib import review
+from xlib.core import GateError
 
 # Records live outside the tree, so `x check` leaves this to `x review --enforce` on the trusted base.
 TREE_CHECK = False
@@ -29,8 +30,16 @@ def run(ctx):
         author, err = review.effective_author(meta.get("trailer_vendor"), meta.get("author_override"))
         if err:
             return [err]
+        mode = meta.get("mode", "bring-up")
+        if "dismiss" in meta:
+            # `x review --dismiss <reason>` on these records, then enforcement on what it wrote.
+            try:
+                review.attach_dismissal(ctx.case / "records", meta["base_sha"], meta["diff_sha256"], author,
+                                        meta["dismiss"], mode)
+            except GateError as e:
+                return [str(e)]
         records = review.load_records(ctx.case / "records")
-        return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, meta.get("mode", "bring-up"))
+        return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, mode)
     base = review.resolve(ctx.base_ref(), ctx.repo)
     head = review.resolve(ctx.opts.get("head", "HEAD"), ctx.repo)
     author, err = review.effective_author(review.author_vendor(base, head, ctx.repo), ctx.opts.get("author"))

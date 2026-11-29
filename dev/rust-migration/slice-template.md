@@ -19,7 +19,7 @@ throughout.
 
 | Step | Gate (exit 0) |
 | --- | --- |
-| S1: kernel behind the flag, flag off | `x build`, `x test`; symbols and ABI equal the baseline |
+| S1: kernel behind the flag, flag off | `x build`, `x test`; symbols and ABI equal the baseline; prebuilt consumers link and run |
 | Oracle and differential tests | `x verify <algo>`; also `--slow` when the spec, a model or the merge code changes |
 | S2: both kernels linked, legacy default | ABI identical, no unexpected public symbols or dependencies; `x test` in both modes; `x bench` per cell within `[stages.S2]`; prebuilt consumers link and run |
 | S3: new kernel default | as S2, within `[stages.S3]` |
