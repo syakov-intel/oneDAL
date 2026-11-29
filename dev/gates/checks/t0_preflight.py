@@ -16,6 +16,7 @@
 """T0 preflight (T0): the host has every tool and library T0 needs; run by `python dev/gates/tools/t0_preflight.py`."""
 
 import io
+import subprocess
 import tomllib
 
 from xlib import preflight
@@ -43,7 +44,18 @@ def _collected(ctx) -> list[str]:
     it records as having an entry, must be `want_env` and `want_dirs`; every lookup of a tool (sysctl
     on macOS included) finds nothing, so none runs."""
     meta = tomllib.loads((ctx.case / "probe.toml").read_text(encoding="utf-8"))
-    host = preflight.probe(environ=meta.get("environ", {}), repo=ctx.root, which=lambda exe: None)
+    started, popen = [], subprocess.Popen
+
+    def refuse(args, *a, **k):
+        started.append(args)
+        raise OSError("no process may start in this fixture")
+    subprocess.Popen = refuse
+    try:
+        host = preflight.probe(environ=meta.get("environ", {}), repo=ctx.root, which=lambda exe: None)
+    finally:
+        subprocess.Popen = popen
+    if started:
+        return [f"probe() started {started}"]
     env, root = host["env"], ctx.root.as_posix()
     dirs = sorted(d[len(root) + 1:] for d in host["dirs"])
     return ([] if env == meta.get("want_env", {}) else [f"the probe keeps env {env}, not {meta.get('want_env', {})}"]) + (

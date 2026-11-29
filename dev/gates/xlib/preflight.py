@@ -236,19 +236,21 @@ def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
     return Row("T0", item, ok, f"{actual} {version}" if ok else "-", found, source, "bazel_cc" if ok else "")
 
 
-# Version banners of the compilers Bazel supports; gcc's is `<program> (<package version>) <version>`.
-_BANNERS = (("icx", r"Intel\(R\) oneAPI DPC\+\+/C\+\+ Compiler (\d+(?:\.\d+)+\S*)"),
-            ("clang", r"clang version (\d+(?:\.\d+)+\S*)"),
-            ("gcc", r"^\S*(?:gcc|cc|g\+\+)\S* \(.*\) (\d+(?:\.\d+)+\S*)\s*$"))
+# Version banner lines of the compilers Bazel supports, each from the start of its line: icx's, clang's
+# after vendor words (Ubuntu, Apple), gcc's `<program> (<package version>) <version> [<suffix>]`.
+_BANNERS = (("icx", re.compile(r"Intel\(R\) oneAPI DPC\+\+/C\+\+ Compiler (\d+(?:\.\d+)+\S*)")),
+            ("clang", re.compile(r"(?:[A-Za-z][\w.-]* )*clang version (\d+(?:\.\d+)+\S*)")),
+            ("gcc", re.compile(r"\S*(?:gcc|cc|g\+\+|c\+\+)\S* \(.*?\) (\d+(?:\.\d+)+)(?:\s|$)")))
 
 
 def compiler_of(output: str) -> tuple[str, str] | None:
-    """(icx, clang or gcc; its version) from the first banner of a compiler's --version output, on
-    whichever line it is; None if the output has none."""
-    for family, pattern in _BANNERS:
-        m = re.search(pattern, output, re.M)
-        if m:
-            return family, m.group(1)
+    """(icx, clang or gcc; its version) from the first line of a compiler's --version output that is a
+    banner; lines before it (a wrapper's own) and after it (metadata) do not count. None if none is."""
+    for line in output.splitlines():
+        for family, pattern in _BANNERS:
+            m = pattern.match(line.strip())
+            if m:
+                return family, m.group(1)
     return None
 
 
@@ -341,7 +343,7 @@ def _read(path: str) -> str:
 
 def _cpu(which) -> tuple[str, list[str]]:
     """(model, ISA flags of ISA) of this host's CPU."""
-    model, flags = platform.processor(), set()
+    model, flags = "", set()
     if Path("/proc/cpuinfo").is_file():
         info = _read("/proc/cpuinfo")
         m = re.search(r"^model name\s*:\s*(.+)$", info, re.M)
