@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import datetime
 import fnmatch
+import functools
 import hashlib
 import itertools
 import json
@@ -233,7 +234,8 @@ def _link_problem(records: list[dict], base: str, prior_sha: str, final_sha: str
 
 
 def passed_on(chains: dict[str, tuple[list[dict], str | None]]) -> set[str]:
-    """Records whose output a standing round was shown: their findings are that round's to settle."""
+    """Records whose output a standing round was shown: their findings are that round's to settle.
+    Only chains of trusted rounds with a verdict may be given (_round_of)."""
     return {r["_file"] for links, why in chains.values() if not why for r in links}
 
 
@@ -300,9 +302,9 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
         return [f"unsettled: {OTHER[author]} verdict is {verdict!r} and no dismissal reason is recorded{note}"]
     # No record of the diff, standing or not, hides another's findings unless a standing round of this
     # diff was shown them (a rebuttal); enforced mode trusts only the base config.
-    shown = passed_on(chains)
-    left = [r for r in every if _round_of(r, base, diff_sha, author, OTHER[author], mode) and open_findings(r)
-            and r["_file"] not in shown]
+    rounds = [r for r in every if _round_of(r, base, diff_sha, author, OTHER[author], mode)]
+    shown = passed_on({r["_file"]: chains[r["_file"]] for r in rounds})
+    left = [r for r in rounds if open_findings(r) and r["_file"] not in shown]
     if left:
         return [f"unsettled: {OTHER[author]} verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded "
                 f"({left[-1]['_file']}; another record of the diff does not settle it)"]
@@ -449,8 +451,8 @@ def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | No
                      mode: str = "bring-up", diff_of=None) -> Path:
     """Write a dismissal onto the last CHANGES REQUIRED record it settles on its own (with only the
     rounds it follows), one without a dismissal first, whatever the other records of the diff say; never
-    onto a record a later round was shown, whose link that would break. Refuse when enforce() would
-    honor it on none."""
+    onto a record a verification record names as scope.prior, whose link that would break. Refuse when
+    enforce() would honor it on none."""
     if not written_reason(reason):
         raise GateError("dismissal not written: the reason is empty")
     records = load_records(directory)
@@ -466,8 +468,10 @@ def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | No
                         "only a CHANGES REQUIRED verdict can be dismissed")
     others = [r for r in records if r.get("diff_sha256") != diff_sha]
     chains = {r["_file"]: chain(r, records, diff_of, mode) for r in targets}
-    shown = passed_on(chains)
-    problems = {r["_file"]: ["a later round of this diff was shown it; that round's record takes the dismissal"]
+    # A dismissal would change what a later round was shown, whether or not that round's chain stands now.
+    shown = {r["scope"]["prior"] for r in records if is_verification(r) and r.get("base_sha") == base
+             and isinstance(r["scope"].get("prior"), str)}
+    problems = {r["_file"]: ["a later round was shown it; that round's record takes the dismissal"]
                 if r["_file"] in shown else
                 enforce([dict(r, dismissal=reason)] + [x for x in chains[r["_file"]][0] if x not in others] + others,
                         base, diff_sha, author, mode, diff_of)
@@ -484,7 +488,9 @@ def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | No
 
 
 def diff_checker(head: str, repo: Path = REPO):
-    """diff_of(a, b) for enforce(): the diff sha256 of a..b in the repository, "HEAD" being head."""
+    """diff_of(a, b) for enforce(): the diff sha256 of a..b in the repository, "HEAD" being head; each
+    pair runs git once, however many chains ask for it."""
+    @functools.cache
     def diff_of(a: str, b: str) -> str | None:
         try:
             return diff_sha256(a, head if b == "HEAD" else b, repo)

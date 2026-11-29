@@ -19,9 +19,9 @@ T4b also tests host SPMD batch on `csr_table` input, which reuses `partial_compu
 Notation: data X has n rows and p columns, row x_i. Partial result (oneDAL `partial_n_rows`,
 `partial_sum`, `partial_crossproduct`; DAAL `nObservations`, `sum`, `crossProduct`): n, the sums
 s, and the cross-product P. By default s = sum_i x_i and P = sum_i (x_i - s/n)(x_i - s/n)^T
-(centered). With `assume_centered`, or a DAAL input table flagged `standardScoreNormalized` (DAAL API
-only: `covariance_dense_{batch,online}_impl.i` read the flag; oneDAL tables never set it), the sums
-are not accumulated (s = 0) and P = sum_i x_i x_i^T.
+(centered). With `assume_centered`, or, for the DAAL `defaultDense` method, an input table flagged
+`standardScoreNormalized` (DAAL API only: `covariance_dense_{batch,online}_impl.i` read the flag;
+oneDAL tables never set it), the sums are not accumulated (s = 0) and P = sum_i x_i x_i^T.
 On CPU, n is a 1 x 1 table (`Float` in oneDAL, `size_t` in DAAL, read and written by the kernel as
 the float type, so exact up to 2^24 rows in float), s is 1 x p, and P is p x p with both triangles
 written. The GPU backend stores a raw X^T X in P in both modes, so without `assume_centered` CPU
@@ -137,7 +137,7 @@ Evidence: pending T4b: both-mode online test with `csr_table` input
 Tier: fast
 
 ### P16. Normalized DAAL input
-Statement: through the DAAL API with `assumeCentered` false, an input table flagged `standardScoreNormalized` gives the `assume_centered` result (Notation), batch and online.
-Assumptions: as P1; float and double; legacy and new kernel (both modes); no test exists at the pin.
+Statement: through the DAAL API, method `defaultDense`, with `assumeCentered` false, an input table flagged `standardScoreNormalized` gives the `assume_centered` result (Notation), batch and online.
+Assumptions: as P1; data with nonzero column means, so a kernel that ignores the flag gives another result; float and double; legacy and new kernel (both modes); no test exists at the pin. Other DAAL methods (`singlePassDense` takes another branch with the flag) are not migrated.
 Evidence: pending T4a: both-mode DAAL batch test with a flagged input (online: T4b interchange test)
 Tier: fast
