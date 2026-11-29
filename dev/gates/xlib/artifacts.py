@@ -18,7 +18,8 @@
 Per shared library: the full export list (every defined dynamic symbol with GLOBAL, WEAK or UNIQUE
 binding and DEFAULT or PROTECTED visibility, `daal::...::internal` included; plan B3, ADR 0004),
 SONAME, DT_NEEDED, RUNPATH and RPATH, version definitions and needs, whether DWARF is present and
-the .comment strings (the compilers that built it). Per library, shared or static: file bytes and
+the .comment strings (the compilers that built it). Per static library: the count and sha256 of its
+defined global symbols (`nm`), all of which a static link can bind. Per library: file bytes and
 sha256, and the normalized size, `size -B -t` text + data + bss: the bytes of the allocated
 sections, without symbol tables, debug info, .comment or ELF and archive headers.
 """
@@ -33,6 +34,7 @@ from pathlib import Path
 
 from .core import GateError
 from .measure import capture
+from .stats import number
 
 MAKE_LIBDIR = "__release_lnx/daal/latest/lib/intel64"
 BAZEL_LIBDIR = "bazel-bin/release/daal/latest/lib/intel64"
@@ -58,6 +60,18 @@ def parse_dyn_syms(text: str) -> list[str]:
         if typ in ("OBJECT", "TLS"):
             extra = f" {int(size, 16) if size.lower().startswith('0x') else int(size)}"
         out.add(f"{name} {typ} {bind} {vis}{extra}")
+    return sorted(out)
+
+
+def parse_nm_archive(text: str) -> list[str]:
+    """Defined global symbols of an archive from `nm -g --defined-only --format=posix`: sorted unique
+    `name type` lines; member headers (`lib.a[member.o]:`) are skipped. Static linking resolves hidden
+    symbols too, so visibility does not matter here."""
+    out = set()
+    for line in text.splitlines():
+        f = line.split()
+        if len(f) >= 2 and not line.rstrip().endswith(":"):
+            out.add(f"{f[0]} {f[1]}")
     return sorted(out)
 
 
@@ -153,7 +167,9 @@ def describe(libdir: Path) -> tuple[dict, dict[str, list[str]]]:
             }
         elif p.name.endswith(".a"):
             members = [m for m in _tool(["ar", "t", str(p)]).splitlines() if m.strip()]
-            tree["static"][p.name] = {**common, **size, "members": len(members)}
+            syms = parse_nm_archive(_tool(["nm", "-g", "--defined-only", "--format=posix", str(p)]))
+            tree["static"][p.name] = {**common, **size, "members": len(members), "global_symbols": len(syms),
+                                      "global_symbols_sha256": sha256_lines(syms)}
     return tree, exports
 
 
@@ -170,7 +186,8 @@ def _diff_lines(label: str, old: list[str], new: list[str]) -> list[str]:
 def compare(name: str, base: dict, cand: dict, base_exports: dict, cand_exports: dict,
             size_pct) -> tuple[list[str], list[str]]:
     """(problems, notes) of candidate tree facts against baseline ones. Problems: a different library
-    set, symlink, SONAME, DT_NEEDED, RUNPATH, RPATH, version definitions or needs, export list, or a
+    set, symlink, SONAME, DT_NEEDED, RUNPATH, RPATH, version definitions or needs, export list, defined
+    global symbols of an archive, or a
     normalized size above baseline * (1 + size_pct / 100); size_pct not a number is itself a problem.
     Notes: file bytes or sha256 that differ (a build is not bit-reproducible)."""
     problems, notes = [], []
@@ -179,9 +196,9 @@ def compare(name: str, base: dict, cand: dict, base_exports: dict, cand_exports:
             problems.append(f"{name}: {kind} libraries {sorted(base[kind])} -> {sorted(cand[kind])}")
     if base["links"] != cand["links"]:
         problems.append(f"{name}: symlinks {base['links']} -> {cand['links']}")
-    numeric = isinstance(size_pct, (int, float)) and not isinstance(size_pct, bool)
+    numeric = number(size_pct)
     if not numeric:
-        problems.append(f"{name}: size budget is {size_pct!r}, not a number")
+        problems.append(f"{name}: size budget is {size_pct!r}, not a finite number")
     for kind in ("shared", "static"):
         for lib in sorted(set(base[kind]) & set(cand[kind])):
             b, c = base[kind][lib], cand[kind][lib]
@@ -195,6 +212,11 @@ def compare(name: str, base: dict, cand: dict, base_exports: dict, cand_exports:
                         f"{name}/{lib}: export list order or duplicates differ"]
                 elif b["exports_sha256"] != c["exports_sha256"]:
                     problems.append(f"{name}/{lib}: export list sha256 {b['exports_sha256']} -> {c['exports_sha256']}")
+            if kind == "static" and (b.get("global_symbols"), b.get("global_symbols_sha256")) != (
+                    c.get("global_symbols"), c.get("global_symbols_sha256")):
+                problems.append(f"{name}/{lib}: defined global symbols changed ({b.get('global_symbols')} -> "
+                                f"{c.get('global_symbols')}, sha256 {b.get('global_symbols_sha256')} -> "
+                                f"{c.get('global_symbols_sha256')})")
             if numeric and c["normalized_bytes"] > b["normalized_bytes"] * (1 + size_pct / 100):
                 problems.append(f"{name}/{lib}: normalized size {b['normalized_bytes']} -> {c['normalized_bytes']}, "
                                 f"above +{size_pct}%")
@@ -207,8 +229,8 @@ def compare(name: str, base: dict, cand: dict, base_exports: dict, cand_exports:
 
 def build_time_problem(name: str, base_walls: list[float], walls: list[float], pct) -> str | None:
     """A problem if the mean clean-build wall time exceeds the baseline mean * (1 + pct / 100)."""
-    if not isinstance(pct, (int, float)) or isinstance(pct, bool):
-        return f"{name}: build time budget is {pct!r}, not a number"
+    if not number(pct):
+        return f"{name}: build time budget is {pct!r}, not a finite number"
     if not base_walls or not walls:
         return f"{name}: no build times to compare"
     b, c = sum(base_walls) / len(base_walls), sum(walls) / len(walls)

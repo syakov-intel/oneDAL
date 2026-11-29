@@ -1,7 +1,7 @@
 # Fixtures of `x check budgets`, run by `x check --fixtures` (format: dev/gates/README.md).
 
 [case.fail_bad_value]
-expect = ['stages.S2.perf_margin_pct must be a number, "unset" or "n/a"']
+expect = ['stages.S2.perf_margin_pct must be a finite number, "unset" or "n/a"']
 [case.fail_bad_value.files]
 'tree/dev/gates/budgets.toml' = '''
 mode = "bring-up"
@@ -345,6 +345,45 @@ perf_margin_pct = "n/a"
 
 [gate_g]
 status = "proposed"
+frozen = false
+min_benefit_pct = "unset"
+'''
+
+[case.fail_nan]
+expect = ['stages.S2.perf_margin_pct must be a finite number, "unset" or "n/a", not nan']
+[case.fail_nan.files]
+'tree/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S2]
+status = "proposed"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = nan
+
+[stages.S3]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[stages.S4]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_margin_pct = "n/a"
+
+[gate_g]
+status = "unset"
 frozen = false
 min_benefit_pct = "unset"
 '''

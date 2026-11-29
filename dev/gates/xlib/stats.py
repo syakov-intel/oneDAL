@@ -58,12 +58,11 @@ def calibrate_iters(t_iter: float, measure_s: float, min_iters: int, max_iters: 
 
 
 def aa_problems(name: str, d: list[float], confidence: float, precision_pct: float) -> list[str]:
-    """A/A: the interval must lie within +-precision_pct."""
+    """A/A: the interval, as percentages, must lie within [-precision_pct, +precision_pct]."""
     ci = median_interval(d, confidence)
     if ci is None:
         return [f"{name}: {len(d)} pairs give no interval at confidence {confidence}"]
-    bound = math.log1p(precision_pct / 100)
-    if -bound <= ci[0] and ci[1] <= bound:
+    if math.log1p(-precision_pct / 100) <= ci[0] and ci[1] <= math.log1p(precision_pct / 100):
         return []
     return [f"{name}: A/A interval [{pct(ci[0]):+.2f}%, {pct(ci[1]):+.2f}%] exceeds +-{precision_pct}%"]
 
@@ -80,10 +79,15 @@ def ab_verdict(d: list[float], confidence: float, margin_pct: float) -> str:
     return "fail" if ci[0] > bound else "inconclusive"
 
 
+def number(x) -> bool:
+    """A finite int or float, not a bool: what a budget, margin or tolerance must be."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
 def ab_problems(name: str, d: list[float], confidence: float, margin_pct) -> list[str]:
     """An A/B cell that is not a pass; an inconclusive cell is not a pass (plan B3)."""
-    if not isinstance(margin_pct, (int, float)) or isinstance(margin_pct, bool):
-        return [f"{name}: perf margin is {margin_pct!r}, not a number"]
+    if not number(margin_pct):
+        return [f"{name}: perf margin is {margin_pct!r}, not a finite number"]
     verdict = ab_verdict(d, confidence, margin_pct)
     if verdict == "pass":
         return []
@@ -92,11 +96,16 @@ def ab_problems(name: str, d: list[float], confidence: float, margin_pct) -> lis
     return [f"{name}: {verdict}{where} against a margin of +{margin_pct}%"]
 
 
-def run_problems(name: str, run: dict, threads: int) -> list[str]:
-    """A run whose driver did not report the requested threads, a full affinity mask or its times."""
+def run_problems(name: str, run: dict, threads: int, libdir: str) -> list[str]:
+    """A run whose driver did not report the requested threads, a full affinity mask, its times, or that
+    mapped no oneDAL library or one outside libdir (the arm's release)."""
     out = []
     if run.get("threads") != threads or run.get("affinity") != threads:
         out.append(f"{name}: ran with {run.get('threads')} threads on {run.get('affinity')} CPUs, not {threads}")
     if not run.get("times_s"):
         out.append(f"{name}: no timed calls")
+    loaded = run.get("loaded") or []
+    stray = [f for f in loaded if not f.startswith(libdir.rstrip("/") + "/")]
+    if not loaded or stray:
+        out.append(f"{name}: loaded {', '.join(stray) or 'no oneDAL library'}, not the libraries of {libdir}")
     return out

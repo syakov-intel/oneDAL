@@ -18,7 +18,8 @@
 A build equals the baseline when the library set, symlinks, SONAME, DT_NEEDED, RUNPATH, RPATH,
 version definitions and needs and the full export list are the same, the normalized size is within
 `[stages.S1].size_growth_pct`, the mean clean build time within `build_time_growth_pct`, and abidiff
-of the baseline corpus against the library exits 0 (xlib/artifacts.py, xlib/t0.py).
+of the baseline corpus against the library exits 0 (xlib/artifacts.py, xlib/t0.py). Two clean builds
+of one tree (rebuild.json) must also agree, with no normalized size changed either way.
 """
 
 import json
@@ -46,6 +47,11 @@ def run(ctx):
         bt = artifacts.build_time_problem(t, base["build_wall_s"][t], cand["build_wall_s"][t],
                                           budget.get("build_time_growth_pct"))
         problems += [bt] if bt else []
+    if (case / "rebuild.json").exists():
+        again = json.loads((case / "rebuild.json").read_text(encoding="utf-8"))
+        for t in sorted(cand["trees"]):
+            problems += t0.reproducibility_problems(f"{t} 1 vs 2", (cand["trees"][t], cand["exports"][t]),
+                                                    (again["trees"][t], again["exports"][t]))[0]
     for lib, status in sorted(cand.get("abidiff", {}).items()):
         p = t0.abi_problem(f"baseline {lib}", status, "Functions changes summary: 0 Removed, 1 Added")
         problems += [p] if p else []

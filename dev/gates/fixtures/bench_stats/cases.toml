@@ -20,7 +20,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -77,7 +78,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -132,7 +134,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -187,7 +190,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -242,7 +246,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -297,7 +302,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -352,7 +358,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -387,7 +394,7 @@ options = ["cov"]
 "f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_ab_margin_unset]
-expect = ["tall.f64.avx512.t32.cov: perf margin is 'unset', not a number"]
+expect = ["tall.f64.avx512.t32.cov: perf margin is 'unset', not a finite number"]
 [case.fail_ab_margin_unset.files]
 'inputs.toml' = '''
 [protocol]
@@ -407,7 +414,8 @@ margin_pct = "unset"
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -462,7 +470,8 @@ margin_pct = 2
 [[run]]
 name = "tall.f64.avx512.t96.cov"
 threads = 96
-run = { threads = 48, affinity = 96, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 48, affinity = 96, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -517,7 +526,8 @@ margin_pct = 2
 [[run]]
 name = "tall.f64.avx512.t1.cov"
 threads = 1
-run = { threads = 1, affinity = 1, times_s = [] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 1, affinity = 1, times_s = [], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -572,7 +582,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -627,7 +638,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -682,7 +694,8 @@ margin_pct = 2
 [[run]]
 name = "small.f64.avx512.t8.cov"
 threads = 8
-run = { threads = 8, affinity = 8, times_s = [0.1] }
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
 [[calibrate]]
 t_iter = 2e-05
 iters = 15000
@@ -729,4 +742,97 @@ max_iters = 20000
 [dispatch]
 "f64.sse2" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
 "f32.avx2" = ["no probe line"]
+'''
+
+[case.fail_ab_margin_nan]
+expect = ["tall.f64.avx512.t32.cov: perf margin is nan, not a finite number"]
+[case.fail_ab_margin_nan.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+
+[[aa]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+[[ab]]
+name = "tall.f64.avx512.t32.cov"
+d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+margin_pct = nan
+[[run]]
+name = "small.f64.avx512.t8.cov"
+threads = 8
+libdir = "/r/a/daal/latest/lib/intel64"
+run = { threads = 8, affinity = 8, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"] }
+[[calibrate]]
+t_iter = 2e-05
+iters = 15000
+[[calibrate]]
+t_iter = 0.001
+iters = 300
+[[calibrate]]
+t_iter = 1.2
+iters = 3
+[[calibrate]]
+t_iter = 1e-07
+iters = 20000
+[[calibrate]]
+t_iter = 0.0
+iters = 20000
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
+
+# An interval at -0.995 % lies within -1 %: the A/A bounds are -1 % and +1 % as percentages.
+[case.pass_aa_lower_edge]
+[case.pass_aa_lower_edge.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[aa]]
+name = "edge"
+d = [-0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01, -0.01]
+'''
+
+[case.fail_wrong_libraries]
+expect = ["t.f64.avx512.t1.cov: loaded /r/a/daal/latest/lib/intel64/libonedal_core.so.4.0, not the libraries of /r/b/daal/latest/lib/intel64", "u.f64.avx512.t1.cov: loaded no oneDAL library, not the libraries of /r/b/daal/latest/lib/intel64"]
+[case.fail_wrong_libraries.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[run]]
+name = "t.f64.avx512.t1.cov"
+threads = 1
+libdir = "/r/b/daal/latest/lib/intel64"
+run = { threads = 1, affinity = 1, times_s = [0.1], loaded = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0", "/r/b/daal/latest/lib/intel64/libonedal.so.4.0"] }
+[[run]]
+name = "u.f64.avx512.t1.cov"
+threads = 1
+libdir = "/r/b/daal/latest/lib/intel64"
+run = { threads = 1, affinity = 1, times_s = [0.1] }
 '''

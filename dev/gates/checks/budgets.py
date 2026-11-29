@@ -20,6 +20,7 @@ approval; gates use and report them as proposed) or "frozen" (frozen = true, no 
 """
 
 from xlib.core import BUDGETS
+from xlib.stats import number
 
 MODES = ("bring-up", "enforced")
 STAGES = ("S1", "S2", "S3", "S4")
@@ -71,8 +72,8 @@ def run(ctx):
             if v == UNSET:
                 if frozen:
                     errors.append(f"{BUDGETS}: {name}.{k} is unset in a frozen table")
-            elif v != NA and (isinstance(v, bool) or not isinstance(v, (int, float))):
-                errors.append(f"{BUDGETS}: {name}.{k} must be a number, \"{UNSET}\" or \"{NA}\", not {v!r}")
+            elif v != NA and not number(v):
+                errors.append(f"{BUDGETS}: {name}.{k} must be a finite number, \"{UNSET}\" or \"{NA}\", not {v!r}")
     if b.get("mode") == "enforced" and not all(isinstance(st, dict) and st.get("frozen") for _, st in tables):
         errors.append(f"{BUDGETS}: enforced mode needs every stage budget and gate G threshold frozen")
     return errors

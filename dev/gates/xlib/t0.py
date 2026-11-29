@@ -25,8 +25,8 @@ counts, the comparison with the baseline, the benchmark statistics) are function
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
-import math
 import os
 import re
 import shlex
@@ -38,6 +38,7 @@ from pathlib import Path
 from . import artifacts, bench, preflight, results
 from .core import REPO, Ctx, GateError
 from .measure import capture, host_conditions, timed
+from .stats import number
 
 MAKE = ["make", "-f", "makefile", "daal", "oneapi_c", "PLAT=lnx32e"]
 BAZEL_RELEASE = ["bazel", "build", "//:release", "--release_dpc=false"]
@@ -174,28 +175,40 @@ def _stat(xs: list[float]) -> dict:
 
 
 STAMP = "__work_t0/release.json"
+GATE_OUTPUTS = (results.RESULTS, "dev/gates/baselines")
 
 
 def _tree_state() -> dict:
-    """HEAD and whether tracked files differ from it, as the results JSON records them."""
+    """HEAD, whether tracked files differ from it (as the results JSON records it), and the sha256 of the
+    tracked changes and untracked files; the gates' own outputs (results, baselines) are left out."""
+    excl = [f":(exclude){d}" for d in GATE_OUTPUTS]
+    diff = capture(["git", "diff", "--binary", "HEAD", "--", ".", *excl], cwd=REPO, stdout_only=True)[1]
+    h = hashlib.sha256(diff.encode("utf-8"))
+    untracked = capture(["git", "ls-files", "-o", "--exclude-standard", "--", ".", *excl], cwd=REPO,
+                        stdout_only=True)[1].splitlines()
+    for f in untracked:
+        h.update(f.encode("utf-8") + b"\0" + (artifacts.sha256_file(REPO / f).encode() if (REPO / f).is_file() else b"-"))
+    status = capture(["git", "status", "--porcelain", "--untracked-files=no", "--", ".", f":(exclude){results.RESULTS}"],
+                     cwd=REPO, stdout_only=True)[1]
     return {"sha": capture(["git", "rev-parse", "HEAD"], cwd=REPO, stdout_only=True)[1].strip(),
-            "dirty": bool(capture(["git", "status", "--porcelain", "--untracked-files=no", "--", ".",
-                                   f":(exclude){results.RESULTS}"], cwd=REPO, stdout_only=True)[1].strip())}
+            "dirty": bool(status.strip()), "source_sha256": h.hexdigest()}
 
 
 def _lib_digests(libdir: Path) -> dict:
-    return {p.name: artifacts.sha256_file(p) for p in sorted(libdir.glob("lib*")) if not p.is_symlink()}
+    """sha256 of each library file, and `-> target` of each symlink, in libdir."""
+    return {p.name: f"-> {os.readlink(p)}" if p.is_symlink() else artifacts.sha256_file(p)
+            for p in sorted(libdir.glob("lib*"))}
 
 
 def release_problems(stamp: dict | None, state: dict, digests: dict) -> list[str]:
     """Why the Make release in the tree is not the one x build made from this tree: no stamp, another
-    commit or dirty state, or libraries that changed since."""
+    commit or source state, or libraries or symlinks that changed since."""
     if not stamp:
         return [f"no {STAMP}: the release was not built by x build; run x build"]
     out = []
-    if (stamp.get("sha"), stamp.get("dirty")) != (state["sha"], state["dirty"]):
-        out.append(f"the release was built at {stamp.get('sha')} (dirty {stamp.get('dirty')}), the tree is at "
-                   f"{state['sha']} (dirty {state['dirty']}); run x build")
+    if (stamp.get("sha"), stamp.get("source_sha256")) != (state["sha"], state["source_sha256"]):
+        out.append(f"the release was built at {stamp.get('sha')} (source {stamp.get('source_sha256')}), the tree "
+                   f"is at {state['sha']} (source {state['source_sha256']}); run x build")
     changed = sorted(k for k in set(stamp.get("libraries", {})) | set(digests)
                      if stamp.get("libraries", {}).get(k) != digests.get(k))
     if changed:
@@ -212,84 +225,114 @@ def _release(verb: str) -> dict:
     return stamp
 
 
+def reproducibility_problems(name: str, first: tuple, later: tuple) -> tuple[list[str], list[str]]:
+    """Two clean builds of one tree: artifacts.compare with no size growth allowed, plus any normalized
+    size that shrank; files that differ are notes (the builds are not bit-identical)."""
+    problems, notes = artifacts.compare(name, first[0], later[0], first[1], later[1], 0)
+    for kind in ("shared", "static"):
+        for lib in sorted(set(first[0][kind]) & set(later[0][kind])):
+            a, b = first[0][kind][lib]["normalized_bytes"], later[0][kind][lib]["normalized_bytes"]
+            if b < a:
+                problems.append(f"{name}/{lib}: normalized size {a} -> {b}")
+    return problems, notes
+
+
 def build(args) -> int:
     host = _host()
     logs = _logs(args, "build")
-    budgets = Ctx(root=REPO).budgets()
-    s1 = _stage(budgets, "S1")
+    s1 = _stage(Ctx(root=REPO).budgets(), "S1")
     if not args.record_baseline and not (REPO / artifacts.BASELINE).is_file():
         raise GateError(f"no {artifacts.BASELINE}; record it with x build --record-baseline")
+    gate = "baseline" if args.record_baseline else "build"
     jobs = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1  # $(nproc)
     steps, reps, abi = [], [], {"self": {}, "reproducible": {}, "baseline": {}}
     problems: list[str] = []
-    before = host_conditions()
-    for i in range(1, args.repeat + 1):
-        for d in ("__work", "__release_lnx"):
-            shutil.rmtree(REPO / d, ignore_errors=True)
-        steps.append(timed(f"make-{i}", MAKE + [f"-j{jobs}"], REPO, logs / f"make-{i}.log"))
-        if steps[-1].exit_code != 0:
-            break
-        mk = artifacts.describe(REPO / artifacts.MAKE_LIBDIR)
-        (REPO / STAMP).parent.mkdir(parents=True, exist_ok=True)
-        stamp = {**_tree_state(), "libraries": _lib_digests(REPO / artifacts.MAKE_LIBDIR)}
-        (REPO / STAMP).write_text(json.dumps(stamp, indent=1) + "\n", encoding="utf-8")
-        for lib in mk[0]["shared"]:
-            path = REPO / artifacts.MAKE_LIBDIR / lib
-            _abidw(path, logs / f"abi-{i}" / f"{lib}.abi")
-            code, out = capture(["abidiff", "--no-show-locs", str(logs / f"abi-{i}" / f"{lib}.abi"), str(path)])
-            abi["self"][f"{i}/{lib}"] = code
-            problems += [p for p in [abi_problem(f"self-check {i}/{lib}", code, out)] if p]
-            if i > 1:
-                code, out = capture(["abidiff", "--no-show-locs", str(logs / "abi-1" / f"{lib}.abi"),
-                                     str(logs / f"abi-{i}" / f"{lib}.abi")])
-                abi["reproducible"][f"1-{i}/{lib}"] = code
-                problems += [p for p in [abi_problem(f"build 1 vs {i} {lib}", code, out)] if p]
-        # A clean Bazel build: no outputs and a new server; the downloaded repositories stay.
-        steps.append(timed(f"bazel-clean-{i}", ["bazel", "clean"], REPO, logs / f"bazel-{i}.log"))
-        steps.append(timed(f"bazel-shutdown-{i}", ["bazel", "shutdown"], REPO, logs / f"bazel-{i}.log"))
-        code, out = capture(["bazel", "info", "server_pid"], cwd=REPO, stdout_only=True)
-        pid = int(out.strip()) if code == 0 and out.strip().isdigit() else None
-        steps.append(timed(f"bazel-{i}", BAZEL_RELEASE, REPO, logs / f"bazel-{i}.log", roots=(pid,) if pid else ()))
-        if steps[-1].exit_code != 0:
-            break
-        reps.append({"make": mk, "bazel": artifacts.describe(REPO / artifacts.BAZEL_LIBDIR)})
+    data: dict = {"jobs": jobs, "repeat": args.repeat, "budgets_S1": s1, "host_before": host_conditions()}
+    baseline = None if args.record_baseline else artifacts.read_baseline(REPO)
+    try:
+        for i in range(1, args.repeat + 1):
+            for d in ("__work", "__release_lnx"):
+                shutil.rmtree(REPO / d, ignore_errors=True)
+            steps.append(timed(f"make-{i}", MAKE + [f"-j{jobs}"], REPO, logs / f"make-{i}.log"))
+            if steps[-1].exit_code != 0:
+                break
+            mk = artifacts.describe(REPO / artifacts.MAKE_LIBDIR)
+            (REPO / STAMP).parent.mkdir(parents=True, exist_ok=True)
+            stamp = {**_tree_state(), "libraries": _lib_digests(REPO / artifacts.MAKE_LIBDIR)}
+            (REPO / STAMP).write_text(json.dumps(stamp, indent=1) + "\n", encoding="utf-8")
+            problems += _abi_checks(i, mk[0], logs, abi, baseline is not None)
+            # A clean Bazel build: no outputs and a new server; the downloaded repositories stay.
+            steps.append(timed(f"bazel-clean-{i}", ["bazel", "clean"], REPO, logs / f"bazel-{i}.log"))
+            steps.append(timed(f"bazel-shutdown-{i}", ["bazel", "shutdown"], REPO, logs / f"bazel-{i}.log"))
+            code, out = capture(["bazel", "info", "server_pid"], cwd=REPO, stdout_only=True)
+            pid = int(out.strip()) if code == 0 and out.strip().isdigit() else None
+            steps.append(timed(f"bazel-{i}", BAZEL_RELEASE, REPO, logs / f"bazel-{i}.log", roots=(pid,) if pid else ()))
+            if steps[-1].exit_code != 0:
+                break
+            reps.append({"make": mk, "bazel": artifacts.describe(REPO / artifacts.BAZEL_LIBDIR)})
+    except GateError as e:
+        data.update(error=str(e), commands=[s.as_dict() for s in steps], host_after=host_conditions())
+        _record(args, gate, 1, host, data)
+        raise
     problems = step_problems(steps) + problems
-    after = host_conditions()
-    walls = {t: [s.wall_s for s in steps if re.fullmatch(f"{t}-\\d+", s.name) and s.exit_code == 0]
+    walls = {t: [s.wall_s for s in steps if re.fullmatch(t + r"-\d+", s.name) and s.exit_code == 0]
              for t in ("make", "bazel")}
-    data: dict = {"jobs": jobs, "repeat": args.repeat, "commands": [s.as_dict() for s in steps],
-                  "wall_s": {t: _stat(w) for t, w in walls.items()}, "host_before": before, "host_after": after,
-                  "abidiff_status": abi, "budgets_S1": s1}
+    data.update(commands=[s.as_dict() for s in steps], wall_s={t: _stat(w) for t, w in walls.items()},
+                host_after=host_conditions(), abidiff_status=abi)
     if len(reps) == args.repeat:
         last = reps[-1]
         repro = {"problems": [], "notes": []}
         for k, rep in enumerate(reps[1:], 2):
             for t in ("make", "bazel"):
-                p, n = artifacts.compare(f"{t} 1 vs {k}", reps[0][t][0], rep[t][0], reps[0][t][1], rep[t][1], math.inf)
+                p, n = reproducibility_problems(f"{t} 1 vs {k}", reps[0][t], rep[t])
                 repro["problems"] += p
                 repro["notes"] += n
         problems += repro["problems"]
         data["reproducible"] = repro
         data["make_vs_bazel"] = artifacts.compare("make vs bazel", last["make"][0], last["bazel"][0],
-                                                  last["make"][1], last["bazel"][1], math.inf)
+                                                  last["make"][1], last["bazel"][1], 0)
         data["libraries"] = {t: {lib: {k: v[k] for k in ("export_count", "soname", "needed", "normalized_bytes",
-                                                         "file_bytes", "comment") if k in v}
+                                                         "file_bytes", "global_symbols", "comment") if k in v}
                                      for kind in ("shared", "static") for lib, v in last[t][0][kind].items()}
                              for t in ("make", "bazel")}
-        if args.record_baseline:
-            _write_baseline(last, walls, host, before, logs / f"abi-{args.repeat}")
+        if args.record_baseline and problems:
+            data["baseline"] = {"mode": "not written", "path": artifacts.BASELINE}
+            print(f"x build: {artifacts.BASELINE} not written: the builds have problems")
+        elif args.record_baseline:
+            _write_baseline(last, walls, host, data["host_before"], logs / f"abi-{args.repeat}")
             data["baseline"] = {"mode": "recorded", "path": artifacts.BASELINE}
         else:
-            data["baseline"] = _compare_baseline(last, walls, s1)
+            data["baseline"] = _compare_baseline(baseline, reps, walls, s1)
             problems += data["baseline"]["problems"]
-            print(f"x build: compared with {artifacts.BASELINE} under [stages.S1], status {s1['status']}"
+            print(f"x build: every build compared with {artifacts.BASELINE} under [stages.S1], status {s1['status']}"
                   + ("" if s1["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
+    elif args.record_baseline:
+        data["baseline"] = {"mode": "not written", "path": artifacts.BASELINE}
     data["problems"] = problems
     for p in problems:
         print(f"FAIL {p}")
     code = 1 if problems else 0
-    _record(args, "baseline" if args.record_baseline else "build", code, host, data)
+    _record(args, gate, code, host, data)
     return code
+
+
+def _abi_checks(i: int, tree: dict, logs: Path, abi: dict, against_baseline: bool) -> list[str]:
+    """abidw corpus of each Make shared library of build i; abidiff of the corpus against the library
+    (self-check), against build 1's corpus, and against the baseline's corpus when comparing."""
+    problems = []
+    for lib in tree["shared"]:
+        path, corpus = REPO / artifacts.MAKE_LIBDIR / lib, logs / f"abi-{i}" / f"{lib}.abi"
+        _abidw(path, corpus)
+        pairs = [("self", f"{i}/{lib}", corpus, path)]
+        if i > 1:
+            pairs.append(("reproducible", f"1-{i}/{lib}", logs / "abi-1" / f"{lib}.abi", corpus))
+        if against_baseline:
+            pairs.append(("baseline", f"{i}/{lib}", REPO / artifacts.BASELINE_DIR / "abi" / f"{lib}.abi", corpus))
+        for kind, key, old, new in pairs:
+            code, out = capture(["abidiff", "--no-show-locs", str(old), str(new)])
+            abi[kind][key] = code
+            problems += [p for p in [abi_problem(f"{kind} {key}", code, out)] if p]
+    return problems
 
 
 def _write_baseline(last: dict, walls: dict, host: dict, conditions: dict, abi_dir: Path) -> None:
@@ -311,23 +354,22 @@ def _write_baseline(last: dict, walls: dict, host: dict, conditions: dict, abi_d
                                            newline="\n")
 
 
-def _compare_baseline(last: dict, walls: dict, s1: dict) -> dict:
-    manifest, exports = artifacts.read_baseline(REPO)
+def _compare_baseline(baseline: tuple, reps: list[dict], walls: dict, s1: dict) -> dict:
+    """Every build of this run against the baseline (S1 budgets), and the mean clean build time against
+    the baseline's; abidiff against the baseline's corpora ran with each build (_abi_checks)."""
+    manifest, exports = baseline
     problems, notes = [], []
+    for k, rep in enumerate(reps, 1):
+        for t in ("make", "bazel"):
+            p, n = artifacts.compare(f"{t} {k}", manifest["trees"][t], rep[t][0], exports[t], rep[t][1],
+                                     s1.get("size_growth_pct"))
+            problems += p
+            notes += n
     for t in ("make", "bazel"):
-        p, n = artifacts.compare(t, manifest["trees"][t], last[t][0], exports[t], last[t][1], s1.get("size_growth_pct"))
-        problems += p
-        notes += n
         bt = artifacts.build_time_problem(t, manifest["build_wall_s"][t], walls[t], s1.get("build_time_growth_pct"))
         problems += [bt] if bt else []
-    status = {}
-    for lib in sorted(manifest["trees"]["make"]["shared"]):
-        ref, cur = REPO / artifacts.BASELINE_DIR / "abi" / f"{lib}.abi", REPO / artifacts.MAKE_LIBDIR / lib
-        code, out = capture(["abidiff", "--no-show-locs", str(ref), str(cur)]) if cur.is_file() else (None, "missing")
-        status[lib] = code
-        problems += [p for p in [abi_problem(f"baseline {lib}", code, out)] if p]
     return {"mode": "compared", "sha": manifest.get("sha"), "problems": problems, "notes": notes,
-            "abidiff_status": status, "budget_status": s1["status"]}
+            "budget_status": s1["status"]}
 
 
 def test(args) -> int:
@@ -382,49 +424,54 @@ def bench_cmd(args) -> int:
     for tree in {a, b}:
         if not (tree / "daal/latest/lib/intel64/libonedal_core.so").exists():
             raise GateError(f"no release in {tree}; run x build first")
-    stamp = _release("bench") if a == REPO / "__release_lnx" else None
-    trees = {k: {"path": _shown(t), "libraries": _lib_digests(t / "daal/latest/lib/intel64")} for k, t in (("a", a), ("b", b))}
     aa = a == b
-    todo = [c for c in bench.cells(cfg) if not args.cells or fnmatch.fnmatch(c["name"], args.cells)]
-    if not todo:
-        raise GateError(f"no cell matches {args.cells}")
-    logs = _logs(args, "bench")
-    start = time.monotonic()
-    driver_a, steps = bench.build_driver(a, REPO / "__work_t0" / "bench" / "a", logs, "a")
-    driver_b = driver_a
-    if not aa:
-        driver_b, more = bench.build_driver(b, REPO / "__work_t0" / "bench" / "b", logs, "b")
-        steps += more
     stage = _stage(ctx.budgets(), args.stage)
     protocol = dict(cfg["protocol"])
     if not aa:
         # An A/B run takes repetitions, confidence and margin from the stage; the A/A run checks the harness.
-        bad = [k for k in ("perf_repetitions", "perf_confidence", "perf_margin_pct")
-               if not isinstance(stage.get(k), (int, float)) or isinstance(stage.get(k), bool)]
+        bad = [k for k in ("perf_repetitions", "perf_confidence", "perf_margin_pct") if not number(stage.get(k))]
         if bad:
-            raise GateError(f"[stages.{args.stage}] {', '.join(bad)} must be numbers for an A/B run")
+            raise GateError(f"[stages.{args.stage}] {', '.join(bad)} must be finite numbers for an A/B run")
         protocol.update(pairs=int(stage["perf_repetitions"]), confidence=stage["perf_confidence"])
         print(f"x bench: A/B under [stages.{args.stage}], status {stage['status']}"
               + ("" if stage["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
-    pairs = protocol["pairs"]
-    print(f"x bench: {'A/A' if aa else 'A/B'}, {len(todo)} cells x {pairs} pairs; runs in {logs / 'runs.jsonl'}")
-    before = host_conditions()
-    mkl = bench.mkl_isa_lines(driver_a, cfg)
-    dispatch = bench.dispatch_lines(driver_a, cfg)
-    for m in bench.dispatch_mismatches(dispatch):
-        print(f"NOTE ISA request not honored by the oneDAL dispatch: {m}")
-    rec = bench.run_pairs(driver_a, driver_b, cfg, todo, logs / "runs.jsonl", pairs)
-    summary, problems = bench.summarize(rec, protocol, aa, stage.get("perf_margin_pct"))
+    todo = [c for c in bench.cells(cfg) if not args.cells or fnmatch.fnmatch(c["name"], args.cells)]
+    if not todo:
+        raise GateError(f"no cell matches {args.cells}")
+    gate = "bench" if aa else f"bench-ab-{args.stage}"
+    logs = _logs(args, "bench")
+    start = time.monotonic()
+    data: dict = {"mode": "A/A" if aa else "A/B", "config": bench.CONFIG,
+                  "config_sha256": bench.sha256_file(REPO / bench.CONFIG), "protocol": protocol,
+                  "stage": {"name": args.stage, **stage} if not aa else None, "host_before": host_conditions()}
+    rec: dict = {}
+    try:
+        data["release"] = _release("bench") if a == REPO / "__release_lnx" else None
+        data["trees"] = {k: {"path": _shown(t), "libraries": _lib_digests(t / "daal/latest/lib/intel64")}
+                         for k, t in (("a", a), ("b", b))}
+        arm_a, data["driver_build"] = bench.build_driver(a, REPO / "__work_t0" / "bench" / "a", logs, "a")
+        arm_b = arm_a
+        if not aa:
+            arm_b, more = bench.build_driver(b, REPO / "__work_t0" / "bench" / "b", logs, "b")
+            data["driver_build"] += more
+        print(f"x bench: {data['mode']}, {len(todo)} cells x {protocol['pairs']} pairs; runs in {logs / 'runs.jsonl'}")
+        data["mkl_isa"] = bench.mkl_isa_lines(arm_a, cfg)
+        data["kernel_dispatch"] = {arm["tag"]: bench.dispatch_lines(arm, cfg) for arm in ([arm_a] if aa else [arm_a, arm_b])}
+        problems = [f"ISA not measured ({tag}): {m}" for tag, lines in data["kernel_dispatch"].items()
+                    for m in bench.dispatch_mismatches(lines)]
+        bench.run_pairs(arm_a, arm_b, cfg, todo, logs / "runs.jsonl", protocol["pairs"], rec)
+    except GateError as e:
+        data.update(error=str(e), cells_started=len(rec), host_after=host_conditions(),
+                    wall_s=round(time.monotonic() - start, 1))
+        _record(args, gate, 1, host, data)
+        raise
+    summary, cell_problems = bench.summarize(rec, protocol, aa, stage.get("perf_margin_pct"))
+    problems += cell_problems
     if args.cells:
         problems.append(f"--cells {args.cells}: {len(todo)} of {len(bench.cells(cfg))} cells, not the gate")
     for p in problems:
         print(f"FAIL {p}")
     code = 1 if problems else 0
-    data = {"mode": "A/A" if aa else "A/B", "trees": trees, "release": stamp, "config": bench.CONFIG,
-            "config_sha256": bench.sha256_file(REPO / bench.CONFIG), "protocol": protocol,
-            "stage": {"name": args.stage, **stage} if not aa else None, "driver_build": steps,
-            "mkl_isa": mkl, "kernel_dispatch": dispatch, "dispatch_mismatches": bench.dispatch_mismatches(dispatch),
-            "host_before": before, "host_after": host_conditions(),
-            "wall_s": round(time.monotonic() - start, 1), "cells": summary, "problems": problems}
-    _record(args, "bench", code, host, data)
+    data.update(host_after=host_conditions(), wall_s=round(time.monotonic() - start, 1), cells=summary, problems=problems)
+    _record(args, gate, code, host, data)
     return code

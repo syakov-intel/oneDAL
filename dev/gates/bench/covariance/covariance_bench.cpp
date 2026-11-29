@@ -26,6 +26,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <exception>
+#include <fstream>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -98,6 +100,23 @@ void checksum(const dal::table& t, std::uint64_t& fnv, double& sum) {
     }
 }
 
+// The oneDAL libraries this process mapped, so the harness can tell which release a run measured.
+std::string loaded_libraries() {
+    std::ifstream maps("/proc/self/maps");
+    std::set<std::string> found;
+    for (std::string line; std::getline(maps, line);) {
+        const auto slash = line.find('/');
+        if (slash != std::string::npos && line.find("libonedal", slash) != std::string::npos) {
+            found.insert(line.substr(slash));
+        }
+    }
+    std::string out;
+    for (const auto& f : found) {
+        out += (out.empty() ? "\"" : ", \"") + f + "\"";
+    }
+    return out;
+}
+
 template <typename Float>
 int run(const args_t& a) {
     const auto data = make_data<Float>(a.rows, a.cols, a.seed);
@@ -141,7 +160,7 @@ int run(const args_t& a) {
     std::printf("{\"rows\": %lld, \"cols\": %lld, \"dtype\": \"%s\", \"isa\": \"%s\", \"options\": \"%s\", "
                 "\"seed\": %llu, \"enabled_cpu\": %llu, \"top_cpu\": %llu, \"threads\": %zu, "
                 "\"affinity\": %d, \"checksum\": \"%016llx\", \"sum\": %.17g, \"maxrss_kib\": %ld, "
-                "\"times_s\": [",
+                "\"loaded\": [%s], \"times_s\": [",
                 static_cast<long long>(a.rows),
                 static_cast<long long>(a.cols),
                 a.dtype.c_str(),
@@ -154,7 +173,8 @@ int run(const args_t& a) {
                 affinity,
                 static_cast<unsigned long long>(fnv),
                 sum,
-                usage.ru_maxrss);
+                usage.ru_maxrss,
+                loaded_libraries().c_str());
     for (std::size_t i = 0; i < times.size(); ++i) {
         std::printf("%s%.9g", i ? ", " : "", times[i]);
     }

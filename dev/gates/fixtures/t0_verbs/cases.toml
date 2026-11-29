@@ -20,9 +20,12 @@ exit_code = 2
 wall_s = 34.42
 max_rss_kib = 12288
 [release.ok]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", dirty = false, libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.a" = "bb" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", dirty = false }
-digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.a" = "bb" }'''
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0", libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0" }
+digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" }
+[nm.archive]
+text = "libx.a[a.o]:\nfoo T 0000000000000000 0000000000000010\nbar_table D 0000000000000000 0000000000000040\n\nlibx.a[b.o]:\nfoo W 0000000000000000 0000000000000010\nfoo T 0000000000000020 0000000000000010\n"
+symbols = ["bar_table D", "foo T", "foo W"]'''
 
 [case.pass]
 
@@ -209,22 +212,22 @@ max_rss_kib = 12288
 '''
 
 [case.fail_release_other_commit]
-expect = ["release old: the release was built at bccd11492fd974f9ae0463027f44ed678a2f0107 (dirty False), the tree is at 640281107da07b130babd9d949aa1a70ae84608c (dirty False); run x build"]
+expect = ["release old: the release was built at bccd11492fd974f9ae0463027f44ed678a2f0107 (source s0), the tree is at 640281107da07b130babd9d949aa1a70ae84608c (source s0); run x build"]
 [case.fail_release_other_commit.files]
 'inputs.toml' = '''
 [release.old]
-stamp = { sha = "bccd11492fd974f9ae0463027f44ed678a2f0107", dirty = false, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", dirty = false }
+stamp = { sha = "bccd11492fd974f9ae0463027f44ed678a2f0107", source_sha256 = "s0", libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0" }
 digests = { "libonedal_core.so.4.0" = "aa" }
 '''
 
-[case.fail_release_dirty_build]
-expect = ["release dirty: the release was built at 640281107da07b130babd9d949aa1a70ae84608c (dirty True), the tree is at 640281107da07b130babd9d949aa1a70ae84608c (dirty False)"]
-[case.fail_release_dirty_build.files]
+[case.fail_release_source_edited]
+expect = ["release edited: the release was built at 640281107da07b130babd9d949aa1a70ae84608c (source s0), the tree is at 640281107da07b130babd9d949aa1a70ae84608c (source s1); run x build"]
+[case.fail_release_source_edited.files]
 'inputs.toml' = '''
-[release.dirty]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", dirty = true, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", dirty = false }
+[release.edited]
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0", libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s1" }
 digests = { "libonedal_core.so.4.0" = "aa" }
 '''
 
@@ -233,9 +236,19 @@ expect = ["release swapped: libraries changed since x build: libonedal_core.so.4
 [case.fail_release_library_changed.files]
 'inputs.toml' = '''
 [release.swapped]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", dirty = false, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", dirty = false }
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0", libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0" }
 digests = { "libonedal_core.so.4.0" = "cc", "libonedal_thread.so.4.0" = "dd" }
+'''
+
+[case.fail_release_symlink_retargeted]
+expect = ["release relinked: libraries changed since x build: libonedal_core.so.4"]
+[case.fail_release_symlink_retargeted.files]
+'inputs.toml' = '''
+[release.relinked]
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0", libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0" }
+digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> /elsewhere/libonedal_core.so.4.0" }
 '''
 
 [case.fail_release_no_stamp]
@@ -243,6 +256,6 @@ expect = ["release none: no __work_t0/release.json: the release was not built by
 [case.fail_release_no_stamp.files]
 'inputs.toml' = '''
 [release.none]
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", dirty = false }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0" }
 digests = { "libonedal_core.so.4.0" = "aa" }
 '''

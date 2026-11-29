@@ -18,7 +18,8 @@
 A/A: the median interval of d = ln(t_B / t_A) at the confidence lies within +-precision_pct. A/B: the
 cell passes if the interval's high end is at most +margin, fails if its low end is above it, and is
 inconclusive otherwise, which is not a pass. Too few pairs for the confidence, a run on the wrong
-number of threads, or a margin that is not a number fail (xlib/stats.py). The grid in
+number of threads or with oneDAL libraries from outside its arm's release, or a margin that is not a
+finite number fail (xlib/stats.py). The grid in
 dev/gates/bench/covariance.toml names pinning and an MKL ISA for every cell, and a request for an ISA
 is honored only if the probe saw that kernel instantiation run (xlib/bench.py).
 """
@@ -43,7 +44,7 @@ def run(ctx):
     for c in inputs.get("ab", []):
         out += stats.ab_problems(c["name"], c["d"], p["confidence"], c["margin_pct"])
     for c in inputs.get("run", []):
-        out += stats.run_problems(c["name"], c["run"], c["threads"])
+        out += stats.run_problems(c["name"], c["run"], c["threads"], c["libdir"])
     for c in inputs.get("calibrate", []):
         got = stats.calibrate_iters(c["t_iter"], p["measure_s"], p["min_iters"], p["max_iters"])
         if got != c["iters"]:

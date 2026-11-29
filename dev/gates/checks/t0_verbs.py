@@ -20,12 +20,12 @@ or a test not PASSED (from --build_event_json_file); a package smoke test fails 
 missing static or dynamic run, no passed example, a FAILED example or a failed CMake step
 (.ci/scripts/test.sh output); x test and x bench refuse a release x build did not make from this
 commit and tree state, or whose libraries changed since; the GNU time record gives wall time and peak RSS
-(xlib/t0.py, measure.py).
+and `nm` the defined global symbols of an archive (xlib/t0.py, measure.py, artifacts.py).
 """
 
 import tomllib
 
-from xlib import measure, t0
+from xlib import artifacts, measure, t0
 
 # Inputs are a host and tool output, which only the verbs see; a fixture case records them in inputs.toml.
 TREE_CHECK = False
@@ -45,6 +45,10 @@ def run(ctx):
         out += t0.smoke_problems(name, s["exit_code"], t0.smoke_summary(s["log"]))
     for name, r in sorted(inputs.get("release", {}).items()):
         out += [f"release {name}: {m}" for m in t0.release_problems(r.get("stamp"), r["state"], r["digests"])]
+    for name, n in sorted(inputs.get("nm", {}).items()):
+        got = artifacts.parse_nm_archive(n["text"])
+        if got != n["symbols"]:
+            out.append(f"nm {name}: parsed {got}, recorded {n['symbols']}")
     for name, g in sorted(inputs.get("gnu_time", {}).items()):
         got = measure.parse_gnu_time(g["text"])
         want = {k: g.get(k) for k in ("exit_code", "wall_s", "max_rss_kib")}

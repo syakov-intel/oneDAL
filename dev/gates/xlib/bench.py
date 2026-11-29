@@ -74,8 +74,9 @@ def config_problems(cfg: dict) -> list[str]:
     return sorted(set(errors))
 
 
-def build_driver(release: Path, build: Path, logs: Path, tag: str) -> tuple[Path, list[dict]]:
-    """Configure and build the driver against release (CXX=icpx, as .ci/scripts/test.sh --compiler icx)."""
+def build_driver(release: Path, build: Path, logs: Path, tag: str) -> tuple[dict, list[dict]]:
+    """Configure and build the driver against release (CXX=icpx, as .ci/scripts/test.sh --compiler icx);
+    the arm is the driver and the library directory its runs must load."""
     env = {**os.environ, "CXX": "icpx"}
     cfg = release / "daal/latest/lib/cmake/oneDAL"
     steps = [timed(f"bench-cmake-{tag}", ["cmake", "-B", str(build), "-S", str(REPO / DRIVER_SRC),
@@ -88,16 +89,20 @@ def build_driver(release: Path, build: Path, logs: Path, tag: str) -> tuple[Path
     bad = [s for s in steps if s.exit_code != 0]
     if bad or not driver.is_file():
         raise GateError(f"building the benchmark driver failed; see {logs / f'bench-build-{tag}.log'}")
-    return driver, [s.as_dict() for s in steps]
+    libdir = (release / "daal/latest/lib/intel64").resolve()
+    return {"tag": tag, "driver": driver, "libdir": libdir}, [s.as_dict() for s in steps]
 
 
-def _run(driver: Path, cfg: dict, cell: dict, iters: int, warmup: int, extra_env: dict | None = None) -> dict:
-    """One driver process for cell; its JSON line plus the median call time and the other output lines."""
+def _run(arm: dict, cfg: dict, cell: dict, iters: int, warmup: int, extra_env: dict | None = None) -> dict:
+    """One driver process for cell, with the arm's libraries first on LD_LIBRARY_PATH; its JSON line plus
+    the median call time and the other output lines."""
     pin = cfg["runner"]["pinning"][str(cell["threads"])]
-    cmd = ["numactl", *pin, str(driver), "--rows", str(cell["rows"]), "--cols", str(cell["cols"]),
+    cmd = ["numactl", *pin, str(arm["driver"]), "--rows", str(cell["rows"]), "--cols", str(cell["cols"]),
            "--dtype", cell["dtype"], "--isa", cell["isa"], "--options", cell["options"], "--seed",
            str(cell["seed"]), "--warmup", str(warmup), "--iters", str(iters)]
-    env = {**os.environ, "MKL_ENABLE_INSTRUCTIONS": cfg["isa"][cell["isa"]], **(extra_env or {})}
+    path = os.environ.get("LD_LIBRARY_PATH", "")
+    env = {**os.environ, "MKL_ENABLE_INSTRUCTIONS": cfg["isa"][cell["isa"]],
+           "LD_LIBRARY_PATH": f"{arm['libdir']}:{path}" if path else str(arm["libdir"]), **(extra_env or {})}
     code, out = capture(cmd, env=env, timeout=3600)
     line = next((s for s in out.splitlines() if s.startswith("{")), None)
     if code != 0 or line is None:
@@ -108,34 +113,35 @@ def _run(driver: Path, cfg: dict, cell: dict, iters: int, warmup: int, extra_env
     return run
 
 
-def mkl_isa_lines(driver: Path, cfg: dict) -> dict:
+def mkl_isa_lines(arm: dict, cfg: dict) -> dict:
     """The first MKL_VERBOSE line per ISA of the grid: the instruction set MKL reports it dispatched to."""
     out = {}
     for isa in sorted({c["isa"] for c in cells(cfg)}):
         cell = {"name": f"mkl-{isa}", "rows": 1000, "cols": 16, "threads": 1, "dtype": "f64", "isa": isa,
                 "options": "cov", "seed": 1}
-        run = _run(driver, cfg, cell, 1, 0, {"MKL_VERBOSE": "1"})
+        run = _run(arm, cfg, cell, 1, 0, {"MKL_VERBOSE": "1"})
         out[isa] = [s for s in run["other"] if "oneMKL" in s][:2] or ["no MKL_VERBOSE line"]
     return out
 
 
-def dispatch_lines(driver: Path, cfg: dict) -> dict:
-    """dtype.isa -> the DAAL kernel instantiations libisa_probe.so saw run when the driver asked for that
-    ISA; a request the dispatch does not honor shows another instantiation."""
-    probe = driver.parent / "libisa_probe.so"
+def dispatch_lines(arm: dict, cfg: dict) -> dict:
+    """dtype.isa -> the DAAL kernel instantiations libisa_probe.so saw run when the arm's driver asked for
+    that ISA; a request the dispatch does not honor shows another instantiation."""
+    probe = arm["driver"].parent / "libisa_probe.so"
     out = {}
     for c in cells(cfg):
         key = f"{c['dtype']}.{c['isa']}"
         if key in out:
             continue
         cell = {**c, "name": f"probe-{key}", "rows": 1000, "cols": 16, "threads": 1, "options": "cov", "seed": 1}
-        run = _run(driver, cfg, cell, 1, 0, {"LD_PRELOAD": str(probe)})
+        run = _run(arm, cfg, cell, 1, 0, {"LD_PRELOAD": str(probe)})
         out[key] = sorted({s.split(": ", 1)[1] for s in run["other"] if s.startswith("isa_probe: ")}) or ["no probe line"]
     return dict(sorted(out.items()))
 
 
 def dispatch_mismatches(lines: dict) -> list[str]:
-    """Requests whose probe lines do not name exactly the requested dtype and ISA."""
+    """Requests whose probe lines do not name exactly the requested dtype and ISA: the cell does not
+    measure the ISA it is named for."""
     names = {"f32": "float", "f64": "double"}
     out = []
     for key, seen in lines.items():
@@ -151,18 +157,19 @@ def _brief(run: dict) -> dict:
     return {**run, "other": run["other"][-5:]}
 
 
-def run_pairs(driver_a: Path, driver_b: Path, cfg: dict, todo: list[dict], log: Path, pairs: int) -> dict:
-    """Calibrate every cell on A, then run `pairs` rounds; returns cell name -> its record."""
+def run_pairs(arm_a: dict, arm_b: dict, cfg: dict, todo: list[dict], log: Path, pairs: int, rec: dict) -> None:
+    """Calibrate every cell on A, then run `pairs` rounds, filling rec (cell name -> its record) as it
+    goes, so a failure leaves what ran."""
     p = cfg["protocol"]
     rng = random.Random(p["seed"])
-    rec: dict = {}
+    arms = {"A": arm_a, "B": arm_b}
     with open(log, "a", encoding="utf-8") as f:
         for c in todo:
-            cal = _run(driver_a, cfg, c, 3, p["warmup"])
+            cal = _run(arm_a, cfg, c, 3, p["warmup"])
             iters = stats.calibrate_iters(cal["median_s"], p["measure_s"], p["min_iters"], p["max_iters"])
             rec[c["name"]] = {**c, "iters": iters, "calibration_s": cal["median_s"], "pairs": [],
-                              "problems": stats.run_problems(c["name"], cal, c["threads"])}
-            f.write(json.dumps({"calibrate": c["name"], "iters": iters, "run": cal}) + "\n")
+                              "problems": stats.run_problems(c["name"], cal, c["threads"], str(arm_a["libdir"]))}
+            f.write(json.dumps({"calibrate": c["name"], "iters": iters, "run": _brief(cal)}) + "\n")
             f.flush()
         for r in range(pairs):
             order = list(todo)
@@ -171,15 +178,15 @@ def run_pairs(driver_a: Path, driver_b: Path, cfg: dict, todo: list[dict], log: 
                 first = rng.choice("AB")
                 runs = {}
                 for side in (first, "B" if first == "A" else "A"):
-                    runs[side] = _run(driver_a if side == "A" else driver_b, cfg, c, rec[c["name"]]["iters"], p["warmup"])
-                    rec[c["name"]]["problems"] += stats.run_problems(c["name"], runs[side], c["threads"])
+                    runs[side] = _run(arms[side], cfg, c, rec[c["name"]]["iters"], p["warmup"])
+                    rec[c["name"]]["problems"] += stats.run_problems(c["name"], runs[side], c["threads"],
+                                                                     str(arms[side]["libdir"]))
                 pair = {"round": r + 1, "first": first, **{f"{s}_s": runs[s]["median_s"] for s in "AB"},
                         **{f"{s}_checksum": runs[s]["checksum"] for s in "AB"},
                         **{f"{s}_maxrss_kib": runs[s]["maxrss_kib"] for s in "AB"}}
                 rec[c["name"]]["pairs"].append(pair)
-                f.write(json.dumps({"cell": c["name"], **pair, "A": runs["A"], "B": runs["B"]}) + "\n")
+                f.write(json.dumps({"cell": c["name"], **pair, "A": _brief(runs["A"]), "B": _brief(runs["B"])}) + "\n")
                 f.flush()
-    return rec
 
 
 def summarize(rec: dict, protocol: dict, aa: bool, margin_pct) -> tuple[list[dict], list[str]]:

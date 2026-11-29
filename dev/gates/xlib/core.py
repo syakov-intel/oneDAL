@@ -334,7 +334,8 @@ def write_case(case: dict, dest: Path) -> None:
 
 
 def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
-    """Context for one fixture case; a `git/` directory becomes a throwaway repository."""
+    """Context for one fixture case; a `git/` directory becomes a throwaway repository, and `work/` files
+    then overwrite or add to its work tree as uncommitted changes."""
     ctx = Ctx(root=case / "tree", case=case)
     src = case / "git"
     if not src.is_dir():
@@ -348,6 +349,11 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
     run(["git", "init", "-q", "--object-format=sha1"], cwd=repo, env=env)
     run(["git", *ident, "add", "-A"], cwd=repo, env=env)
     run(["git", *ident, "commit", "-q", "-m", "fixture"], cwd=repo, env=env)
+    work = case / "work"
+    for f in sorted(work.rglob("*")) if work.is_dir() else []:
+        if f.is_file():
+            (repo / f.relative_to(work)).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(f, repo / f.relative_to(work))
     ctx.repo = repo
     ctx.repo_head = run(["git", "rev-parse", "HEAD"], cwd=repo, env=env).stdout.decode().strip()
     return ctx, lambda: shutil.rmtree(tmp, ignore_errors=True)

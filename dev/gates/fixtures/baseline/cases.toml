@@ -6,7 +6,7 @@
 {"sha": "640281107da07b130babd9d949aa1a70ae84608c",
  "build_wall_s": {"make": [35.0, 36.1, 34.8], "bazel": [53.2, 52.9, 54.0]},
  "trees": {
-  "make": {"links": {}, "static": {}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"],
+  "make": {"links": {}, "static": {"libx.a": {"global_symbols": 3, "global_symbols_sha256": "s1", "normalized_bytes": 50, "file_bytes": 90, "file_sha256": "01"}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"],
    "export_count": 2, "exports_sha256": "77f90feaab35322bbf9ae9b0f2398e1166c07cfedbdab7bfb80fbc042e2420c2",
    "normalized_bytes": 100, "file_bytes": 200, "file_sha256": "00"}}},
   "bazel": {"links": {}, "static": {}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"],
@@ -50,7 +50,22 @@ expect = ["build_wall_s.bazel must list the clean build times", "sha must be the
 {"sha": "6402811",
  "build_wall_s": {"make": [35.0]},
  "trees": {
-  "make": {"links": {}, "static": {}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"],
+  "make": {"links": {}, "static": {"libx.a": {"global_symbols": 3, "global_symbols_sha256": "s1", "normalized_bytes": 50, "file_bytes": 90, "file_sha256": "01"}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"],
+   "export_count": 2, "exports_sha256": "77f90feaab35322bbf9ae9b0f2398e1166c07cfedbdab7bfb80fbc042e2420c2",
+   "normalized_bytes": 100, "file_bytes": 200, "file_sha256": "00"}}},
+  "bazel": {"links": {}, "static": {}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"],
+   "export_count": 2, "exports_sha256": "77f90feaab35322bbf9ae9b0f2398e1166c07cfedbdab7bfb80fbc042e2420c2",
+   "normalized_bytes": 100, "file_bytes": 200, "file_sha256": "00"}}}}}
+'''
+
+[case.fail_static_without_symbols]
+expect = ["dev/gates/baselines/T0.json: make/libx.a has no global_symbols"]
+[case.fail_static_without_symbols.files]
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "640281107da07b130babd9d949aa1a70ae84608c",
+ "build_wall_s": {"make": [35.0, 36.1, 34.8], "bazel": [53.2, 52.9, 54.0]},
+ "trees": {
+  "make": {"links": {}, "static": {"libx.a": {"normalized_bytes": 50, "file_bytes": 90, "file_sha256": "01"}}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"],
    "export_count": 2, "exports_sha256": "77f90feaab35322bbf9ae9b0f2398e1166c07cfedbdab7bfb80fbc042e2420c2",
    "normalized_bytes": 100, "file_bytes": 200, "file_sha256": "00"}}},
   "bazel": {"links": {}, "static": {}, "shared": {"libx.so.4.0": {"soname": "libx.so.4", "needed": ["libc.so.6"],

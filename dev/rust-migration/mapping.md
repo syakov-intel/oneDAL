@@ -62,7 +62,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | B4 | Tracer ladder with questions, gates and kill criteria | gate | `dev/rust-migration/tracers/` |
 | B4 | T2 and T3 standalone; Make and Bazel share sources and flags from T1 | invariant | T1, T2, T3 |
 | B4 | Each tracer: results JSON, at most one ADR, review, no net growth of `AGENTS.md` | invariant | charter "How to work" |
-| B4 | Rust versus C++ decided by evidence; a tie favors C++ | gate, ADR | T4c, gate G; `[gate_g]` (proposed); ADR 0003 (Proposed), 0008 |
+| B4 | Rust versus C++ decided by evidence; a tie favors C++ | gate, ADR | T4c, gate G; `x check gate_g`; `[gate_g]` (proposed); ADR 0003 (Proposed), 0008 |
 | B4 | Reordered reductions recorded in the spec | invariant | spec template; `rust/AGENTS.md` |
 | B4 | Reduce shim keeps the legacy partition and join order | deferred | T3 gate; covariance spec P13 |
 | B4 | Shims for every service the kernel uses; known legacy behaviours fixed only as a separate gated change | invariant; deferred | plan.md B2; T3, T4a; slice template |

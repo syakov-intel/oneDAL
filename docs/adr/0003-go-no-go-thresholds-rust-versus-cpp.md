@@ -36,7 +36,8 @@ Anything else, a tie on 3 included, is a no-go. Proposed values: `max_perf_cost_
   host or the harness is fixed, plan.md B6).
 - Three clean builds of the pin were bit-identical (gate `baseline`), so any size difference is real;
   0.1 % of `libonedal_core.so` is about 98 KB, room for a `no_std` runtime and panic handler.
-- Pending: the check that applies these rules to the T4a to T4c results (gate G, `G.md`).
+- `x check gate_g` applies these rules to T4c's comparison, `dev/gates/results/T4c.json` (inputs
+  named in `dev/gates/checks/gate_g.py`), inactive until that file exists; fixtures: tie, cost, go.
 
 ## Consequences
 - A cell the harness cannot resolve blocks a go; tuning the runner or more pairs is the way out,

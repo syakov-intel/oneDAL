@@ -1,0 +1,96 @@
+# Fixtures of `x check gate_g`, run by `x check --fixtures` (format: dev/gates/README.md).
+# T4c.json is the comparison of the Rust and C++ arms as ADR 0003 names its inputs.
+
+[common.files]
+'tree/dev/gates/budgets.toml' = '''
+[gate_g]
+status = "frozen"
+frozen = true
+min_benefit_pct = 25
+max_perf_cost_pct = 2
+max_size_cost_pct = 0.1
+'''
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "cells": {"tall.f64.avx512.t1.cov": "pass", "wide.f32.avx2.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so.4.0": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so.4.0": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.pass_inactive]
+[case.pass_inactive.files]
+'tree/dev/gates/results/T4c.json' = false
+
+[case.pass_go]
+
+[case.fail_not_frozen]
+expect = ["no-go: dev/gates/budgets.toml [gate_g] is 'proposed', not frozen: no approved thresholds"]
+[case.fail_not_frozen.files]
+'tree/dev/gates/budgets.toml' = '''
+[gate_g]
+status = "proposed"
+frozen = false
+min_benefit_pct = 25
+max_perf_cost_pct = 2
+max_size_cost_pct = 0.1
+'''
+
+[case.fail_tie]
+expect = ["no-go: Rust is not better by 25% and 3 in defects or lines (a tie favors C++)"]
+[case.fail_tie.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "cells": {"tall.f64.avx512.t1.cov": "pass", "wide.f32.avx2.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so.4.0": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so.4.0": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 8, "cpp": 9}, "lines": {"rust": 990, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_small_counts]
+expect = ["no-go: Rust is not better by 25% and 3 in defects or lines"]
+[case.fail_small_counts.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "cells": {"tall.f64.avx512.t1.cov": "pass", "wide.f32.avx2.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so.4.0": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so.4.0": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 0, "cpp": 2}, "lines": {"rust": 1000, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_worse_lines]
+expect = ["no-go: Rust is worse in lines by 25% and 3"]
+[case.fail_worse_lines.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "cells": {"tall.f64.avx512.t1.cov": "pass", "wide.f32.avx2.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so.4.0": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so.4.0": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 1400, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_inconclusive_cell]
+expect = ["no-go: performance cost in wide.f32.avx2.t96.cov (inconclusive; an inconclusive cell counts)"]
+[case.fail_inconclusive_cell.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "cells": {"tall.f64.avx512.t1.cov": "pass", "wide.f32.avx2.t96.cov": "inconclusive"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so.4.0": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so.4.0": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_margin]
+expect = ["no-go: cells judged at margin 5, [gate_g] max_perf_cost_pct is 2"]
+[case.fail_margin.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 5, "cells": {"tall.f64.avx512.t1.cov": "pass", "wide.f32.avx2.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so.4.0": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so.4.0": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_s2]
+expect = ["no-go: the cpp arm does not pass [stages.S2]"]
+[case.fail_s2.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "cells": {"tall.f64.avx512.t1.cov": "pass", "wide.f32.avx2.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": false}, "normalized_bytes": {"rust": {"libonedal_core.so.4.0": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so.4.0": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_size]
+expect = ["no-go: size cost in libonedal_core.so.4.0: 100200 bytes against 100000, above +0.1%"]
+[case.fail_size.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "cells": {"tall.f64.avx512.t1.cov": "pass", "wide.f32.avx2.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so.4.0": 100200, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so.4.0": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_unsafe]
+expect = ["no-go: 12 unsafe lines outside rust/ffi and rust/isa"]
+[case.fail_unsafe.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "cells": {"tall.f64.avx512.t1.cov": "pass", "wide.f32.avx2.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so.4.0": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so.4.0": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 12}}]}
+'''
+
+[case.fail_no_compare]
+expect = ["no-go: dev/gates/results/T4c.json has no complete `compare` entry"]
+[case.fail_no_compare.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": []}
+'''

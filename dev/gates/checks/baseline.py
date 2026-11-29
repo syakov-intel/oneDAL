@@ -16,7 +16,8 @@
 """Baseline (T0): dev/gates/baselines/T0.json and its export lists and ABI files agree, as x build wrote them.
 
 Each shared library of each tree has `T0/<tree>/<lib>.exports` with the manifest's count and sha256,
-each Make shared library a `T0/abi/<lib>.abi`, and no other file is in T0/. Inactive without T0.json.
+each static one the count and sha256 of its global symbols, each Make shared library a
+`T0/abi/<lib>.abi`, and no other file is in T0/. Inactive without T0.json.
 """
 
 import json
@@ -25,6 +26,7 @@ from xlib.artifacts import BASELINE, BASELINE_DIR, sha256_lines
 
 TREES = ("make", "bazel")
 KEYS = ("soname", "needed", "export_count", "exports_sha256", "normalized_bytes", "file_bytes", "file_sha256")
+STATIC_KEYS = ("global_symbols", "global_symbols_sha256", "normalized_bytes", "file_bytes", "file_sha256")
 
 
 def run(ctx):
@@ -39,6 +41,8 @@ def run(ctx):
         errors.append(f"{BASELINE}: sha must be the full SHA of the measured commit")
     for t in TREES:
         tree = manifest.get("trees", {}).get(t)
+        for lib, facts in sorted((tree or {}).get("static", {}).items()):
+            errors += [f"{BASELINE}: {t}/{lib} has no {k}" for k in STATIC_KEYS if k not in facts]
         walls = manifest.get("build_wall_s", {}).get(t)
         if not isinstance(tree, dict) or not tree.get("shared"):
             errors.append(f"{BASELINE}: trees.{t} lists no shared library")

@@ -1,5 +1,5 @@
 # Fixtures of `x check daal_includes`, run by `x check --fixtures` (format: dev/gates/README.md).
-# git/ is the work tree the metric reads; tree/ holds budgets.toml, base/ the base's.
+# git/ is the base commit, work/ the uncommitted changes the work tree adds; tree/ and base/ hold budgets.toml.
 
 [common.files]
 'tree/dev/gates/budgets.toml' = '''
@@ -24,14 +24,21 @@ daal_include_files = 2
 'base/dev/gates/budgets.toml' = false
 
 [case.fail_count_rose]
-expect = ["cpp/oneapi/dal: 3 files include DAAL headers, budget 2"]
+expect = ["cpp/oneapi/dal/new_kernel.cpp: includes DAAL headers and did not at the base",
+          "cpp/oneapi/dal: 3 files include DAAL headers, budget 2"]
 [case.fail_count_rose.files]
-'git/cpp/oneapi/dal/new_kernel.cpp' = "#include <services/env_detect.h>\n"
+'work/cpp/oneapi/dal/new_kernel.cpp' = "#include <services/env_detect.h>\n"
+
+[case.fail_swapped_at_same_count]
+expect = ["cpp/oneapi/dal/table.cpp: includes DAAL headers and did not at the base"]
+[case.fail_swapped_at_same_count.files]
+'work/cpp/oneapi/dal/kernel.cpp' = "#include \"oneapi/dal/common.hpp\"\n"
+'work/cpp/oneapi/dal/table.cpp' = "#include \"daal/include/services/daal_defines.h\"\n"
 
 [case.fail_not_lowered]
 expect = ["lower dev/gates/budgets.toml legacy.daal_include_files from 2 to 1"]
 [case.fail_not_lowered.files]
-'git/cpp/oneapi/dal/kernel.cpp' = "#include \"oneapi/dal/common.hpp\"\n"
+'work/cpp/oneapi/dal/kernel.cpp' = "#include \"oneapi/dal/common.hpp\"\n"
 
 [case.fail_budget_raised]
 expect = ["legacy.daal_include_files rose from 1 to 2"]
@@ -40,6 +47,18 @@ expect = ["legacy.daal_include_files rose from 1 to 2"]
 [legacy]
 daal_include_files = 1
 '''
+
+# A base without the budget (the pin): raising the budget with the count still fails.
+[case.fail_raised_without_base_budget]
+expect = ["legacy.daal_include_files is 3, above the 2 files of the base",
+          "cpp/oneapi/dal/new_kernel.cpp: includes DAAL headers and did not at the base"]
+[case.fail_raised_without_base_budget.files]
+'base/dev/gates/budgets.toml' = false
+'tree/dev/gates/budgets.toml' = '''
+[legacy]
+daal_include_files = 3
+'''
+'work/cpp/oneapi/dal/new_kernel.cpp' = "#include <services/env_detect.h>\n"
 
 [case.fail_no_budget]
 expect = ["legacy.daal_include_files must be a non-negative integer, not None"]
