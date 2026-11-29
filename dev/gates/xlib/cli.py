@@ -44,12 +44,18 @@ def _check(args) -> int:
         raise GateError("--results records one check of x check: name exactly one "
                         "(x check gate_g --results dev/gates/results/G.json)")
     ctx = Ctx(root=REPO, base=args.base)
-    needed = next((c.requires for c in checks if args.results and c.name == args.names[0]), "")
-    if needed and not ctx.exists(needed):
-        raise GateError(f"{args.names[0]} decides nothing without {needed}; nothing recorded")
-    print(f"x check (base {ctx.base_ref()[:12]}, mode {zone.mode(ctx)})")
+    record = next((c for c in checks if c.name == args.names[0]), None) if args.results else None
+    # Fingerprint the inputs before anything reads them, so the check cannot see other content unnoticed.
+    inputs = tuple(dict.fromkeys(((record.requires,) if record.requires else ()) + record.inputs)) if record else ()
+    snapshot = _fingerprints(ctx, inputs)
+    if record and record.requires and snapshot.get(record.requires, None) is None:
+        raise GateError(f"{record.name} decides nothing without {record.requires}; nothing recorded")
+    try:
+        mode = zone.mode(ctx)
+    except GateError as e:
+        mode = f"unreadable ({e})"
+    print(f"x check (base {ctx.base_ref()[:12]}, mode {mode})")
     failed, msgs = 0, []
-    snapshot = _fingerprints(ctx, next(c for c in checks if c.name == args.names[0]).inputs) if args.results else {}
     for c in checks:
         if args.names and c.name not in args.names:
             continue
@@ -64,14 +70,17 @@ def _check(args) -> int:
         for m in msgs:
             print(f"       {m}")
         failed += bool(msgs)
-    print(f"{failed} check(s) failed" if failed else "all checks passed")
-    if args.results:
-        path = Path(args.results)
-        after = _fingerprints(ctx, next(c for c in checks if c.name == args.names[0]).inputs)
-        if after != snapshot:
-            msgs = msgs + ["inputs changed while the check ran: " + ", ".join(f for f in after if after[f] != snapshot.get(f))]
+    if record:
+        after = _fingerprints(ctx, inputs)
+        if after != snapshot or after.get(record.requires, "") is None:
+            changed = ", ".join(f for f in after if after[f] != snapshot.get(f)) or record.requires
+            msgs = msgs + [f"inputs changed or went missing while the check ran: {changed}"]
+            print(f"FAIL {msgs[-1]}")
             failed = 1
-        rec = results.record(path.stem, f"check {args.names[0]}", 1 if failed else 0,
+    print(f"{failed} check(s) failed" if failed else "all checks passed")
+    if record:
+        path = Path(args.results)
+        rec = results.record(path.stem, f"check {record.name}", 1 if failed else 0,
                              {"python": platform.python_version()},
                              {"messages": msgs, "base": ctx.base_ref(), "inputs_sha256": snapshot}, path.resolve())
         print(f"results: {rec}")

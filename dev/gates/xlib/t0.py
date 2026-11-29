@@ -219,9 +219,9 @@ def _tree_state() -> dict:
 
 
 def _file_state(path: Path) -> str:
-    """sha256 and executable bit of a file, the target of a symlink, or - for none."""
+    """sha256 and executable bit of a file; for a symlink its target and what that resolves to; - for none."""
     if path.is_symlink():
-        return f"-> {os.readlink(path)}"
+        return f"-> {os.readlink(path)} {_file_state(path.resolve()) if path.exists() else '-'}"
     if path.is_file():
         return f"{artifacts.sha256_file(path)} {'755' if os.access(path, os.X_OK) else '644'}"
     return "-"
