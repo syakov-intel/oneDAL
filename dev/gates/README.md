@@ -41,7 +41,7 @@ Files under `git/` are committed to a throwaway repository (`ctx.repo`, used by 
 mode tracking off. `history.txt` lines `<git mode> <blob> <path>` are a path's entries in commits
 after the pin (`pin`). `ledger-history/<n>/` is the tree of a commit after the base that changed the
 red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`, `commits/`,
-`host.toml`, `patch.toml`, `renames.txt`) are read by their check.
+`host.toml`, `patch.toml`, `probe.toml`, `renames.txt`) are read by their check.
 
 ## Review
 

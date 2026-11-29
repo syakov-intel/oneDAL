@@ -280,3 +280,39 @@ dirs = ["/src/onedal/__deps/tbb/lnx"]
 "/opt/intel/oneapi/mkl/latest/lib/libmkl_tbb_thread.a" = ""
 "/opt/intel/oneapi/mkl/latest/lib/libmkl_intel_ilp64.a" = ""
 '''
+
+# Make stages libtbb.so from lib/ itself (makefile:264-269,288): libraries only under lib/intel64/gcc4.8 fail.
+[case.fail_tbb_nested_only]
+expect = ["missing: TBB (/opt/intel/oneapi/tbb/2023.2 (TBBROOT) lacks lib/libtbb.so, lib/libtbbmalloc.so)"]
+[case.fail_tbb_nested_only.files]
+'patch.toml' = '''
+drop = ["files./opt/intel/oneapi/tbb/2023.2/lib/libtbb.so", "files./opt/intel/oneapi/tbb/2023.2/lib/libtbbmalloc.so"]
+[files]
+"/opt/intel/oneapi/tbb/2023.2/lib/intel64/gcc4.8/libtbb.so" = ""
+"/opt/intel/oneapi/tbb/2023.2/lib/intel64/gcc4.8/libtbbmalloc.so" = ""
+'''
+
+# A CC Bazel places as cl (cl in /opt/cluster) still builds with generic Linux flags
+# (dev/bazel/toolchains/cc_toolchain_lnx.bzl:58, dev/bazel/flags.bzl:162).
+[case.pass_cc_placed_as_cl]
+[case.pass_cc_placed_as_cl.files]
+'patch.toml' = '''
+[env]
+CC = "/opt/cluster/bin/icx"
+[tools."$CC"]
+path = "/opt/cluster/bin/icx"
+status = 0
+output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\n"
+'''
+
+# What the probe collects: an empty CC is kept, other empty variables are not; a __deps root with only
+# a dotfile is not taken (Make's `*` skips it), one with a README is.
+[case.pass_probe_collects]
+[case.pass_probe_collects.files]
+'probe.toml' = '''
+environ = { CC = "", MKLROOT = "", TBBROOT = "/opt/tbb", PATH = "/usr/bin" }
+want_env = { CC = "", TBBROOT = "/opt/tbb" }
+want_dirs = ["__deps/open_blas"]
+'''
+'tree/__deps/tbb/lnx/.gitkeep' = ""
+'tree/__deps/open_blas/README' = "OpenBLAS goes here.\n"

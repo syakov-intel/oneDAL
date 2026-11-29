@@ -41,7 +41,7 @@ ISA = ("sse2", "sse4_2", "avx", "avx2", "fma", "avx512f", "avx512cd", "avx512bw"
 CI = ".github/workflows/ci.yml"
 T0 = "dev/rust-migration/tracers/T0.md"
 # Bazel's oldest tested compilers, by the family its CC name or PATH lookup gives (dev/bazel/README.md:60).
-COMPILERS = {"icx": "", "icpx": "", "gcc": ">=11", "clang": ">=14"}
+COMPILERS = {"icx": "", "icpx": "", "cl": "", "gcc": ">=11", "clang": ">=14"}
 
 # (item, need, alternatives, source): an alternative is (executable, version arguments, constraint),
 # the constraint ">=X", "==X" ({bazel} and {lean} are the pinned versions), "GNU" (output names GNU) or "".
@@ -204,16 +204,17 @@ def _tool_row(host: dict, item: str, need: str, alternatives: list, source: str)
 
 
 def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
-    """The C++ compiler Bazel takes on Linux: CC when set (by its name's family), else the first of icx,
-    gcc and clang on PATH, else (x86-64) the gcc it downloads; it must run and be at least the oldest tested."""
+    """The C++ compiler Bazel takes on Linux: CC when set, placed by the first of gcc, clang, cl, icx, icpx
+    in it (cl: generic flags), else the first of icx, gcc and clang on PATH, else (x86-64) the gcc it
+    downloads; it must run, and a gcc or clang be at least the oldest tested."""
     item, source = "Bazel C++ compiler", "dev/bazel/README.md:60,140-150; dev/bazel/toolchains/common.bzl:62-82"
     tools, env = host.get("tools", {}), host.get("env", {})
     if "CC" in env:
         cc = env["CC"]
         family = next((f for f in ("gcc", "clang", "cl", "icx", "icpx") if f in cc), None)
-        if family in (None, "cl"):
+        if family is None:
             return Row("T0", item, False, "-", f"CC={cc} is not a supported compiler (gcc, clang or icx)", source)
-        label, tool = f"CC={cc}", tools.get("$CC")
+        label, tool = f"CC={cc}" + (" (Bazel places it as cl: generic flags)" if family == "cl" else ""), tools.get("$CC")
         if tool is None:
             return Row("T0", item, False, "-", f"{label} not found", source)
     else:
@@ -364,6 +365,17 @@ def _tool(path: str, args: list[str]) -> dict:
     return {"path": path, "status": status, "output": output}
 
 
+def environment(environ) -> dict:
+    """The ENV_KEYS a host sets: an empty one counts as unset, except CC, which Bazel takes as set."""
+    return {k: environ[k] for k in ENV_KEYS if environ.get(k) or (k == "CC" and k in environ)}
+
+
+def entry_dirs(host: dict) -> list[str]:
+    """The __deps roots with an entry Make's wildcard `*` matches (one not starting with a dot)."""
+    deps = [root for lib in LIBRARIES for root, origin, _ in library_roots(host, lib) if origin.startswith("__deps/")]
+    return [d for d in deps if Path(d).is_dir() and any(not p.name.startswith(".") for p in Path(d).iterdir())]
+
+
 def probe() -> dict:
     """Raw facts of this host, in the form a fixture's host.toml records."""
     model, flags = _cpu()
@@ -373,14 +385,13 @@ def probe() -> dict:
         "python": platform.python_version(), "python_path": sys.executable, "repo": REPO.as_posix(),
         "bazelversion": _read(str(REPO / ".bazelversion")).strip(),
         "lean_toolchain": _read(str(REPO / "dev/formal/lean/lean-toolchain")).strip(),
-        "env": {k: os.environ[k] for k in ENV_KEYS if os.environ.get(k) or (k == "CC" and k in os.environ)},
+        "env": environment(os.environ),
     }
-    deps = [root for lib in LIBRARIES for root, origin, _ in library_roots(host, lib) if origin.startswith("__deps/")]
-    host["dirs"] = [d for d in deps if Path(d).is_dir() and any(Path(d).iterdir())]
+    host["dirs"] = entry_dirs(host)
     # Only version headers are read; other files (libraries, a jar, a header without suffix) just exist.
     host["files"] = {f: _read(f) if f.endswith(".h") else "" for f in candidate_files(host) if Path(f).is_file()}
     exes = {exe: args for _, _, alternatives, _ in TOOLS for exe, args, _ in alternatives}
-    exes.update({c: ["--version"] for c in COMPILERS if c not in exes})
+    exes.update({c: ["--version"] for c in ("gcc", "clang")})
     host["tools"] = {exe: _tool(path, args) for exe, args in exes.items() if (path := shutil.which(exe))}
     cc = host["env"].get("CC")
     if cc and (path := shutil.which(cc)):
