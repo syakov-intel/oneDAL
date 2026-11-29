@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""T0 preflight (T0): the host has the tools and libraries T0 requires, Bazel's compiler aside; run by `python dev/gates/tools/t0_preflight.py`."""
+"""T0 preflight (T0): the host passes a subset of T0's prerequisite checks (not Bazel's compiler); run by `python dev/gates/tools/t0_preflight.py`."""
 
 import io
 import subprocess

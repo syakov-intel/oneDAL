@@ -14,10 +14,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Check a host for tracer T0: print what it has and lacks, write the T0 results entry, exit 0 only if
-every requirement it checks is met. Runs on any OS; builds nothing and runs only each tool's version command.
-It lists the compilers it finds but does not validate the one Bazel takes: that is left to T0's Bazel
-build and test steps (`x build`, `x test`; stubs until T0 implements them), so exit 0 does not cover it.
+"""Check a host for a subset of tracer T0's prerequisites: print what it has and lacks, write the T0
+results entry, exit 0 only if each of these checks passes. Runs on any OS; builds nothing and runs only
+each tool's version command. It lists the compilers it finds but does not validate the one Bazel takes:
+that is left to T0's Bazel build and test steps (`x build`, `x test`; stubs until T0 implements them).
 
     python dev/gates/tools/t0_preflight.py                    # table; entry in dev/gates/results/T0.json
     python dev/gates/tools/t0_preflight.py --results FILE     # the entry goes to FILE instead
@@ -39,7 +39,7 @@ from xlib.core import GateError  # noqa: E402
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     out = ap.add_mutually_exclusive_group()
     out.add_argument("--results", type=Path, help="results file (default: dev/gates/results/T0.json)")
     out.add_argument("--no-results", action="store_true", help="print the table only")

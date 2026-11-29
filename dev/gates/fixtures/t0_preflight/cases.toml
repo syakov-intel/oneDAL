@@ -89,7 +89,7 @@ status = 0
 output = "time (GNU Time) UNKNOWN\n"
 '''
 
-# Every T0 requirement met; avx512f, clang, OpenBLAS and the later-tracer tools are absent: exit 0.
+# Every T0 row met; avx512f, clang, OpenBLAS and the later-tracer tools are absent: exit 0.
 # The results record each compiler's first version line as it is.
 [case.pass]
 [case.pass.files]

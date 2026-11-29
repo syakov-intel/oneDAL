@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""T0 host preflight: probe a host (probe), judge it against the T0 requirements it checks (evaluate, report).
+"""T0 host preflight: probe a host (probe), judge it against a subset of T0's prerequisites (evaluate, report).
 
 The probe records raw facts (platform, CPU, memory, disk, environment, library files, the exit
 status and output of each tool's version command), so a fixture can replay them; evaluate turns them
