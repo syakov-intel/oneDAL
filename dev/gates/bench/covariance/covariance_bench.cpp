@@ -100,19 +100,28 @@ void checksum(const dal::table& t, std::uint64_t& fnv, double& sum) {
     }
 }
 
-// The oneDAL libraries this process mapped, so the harness can tell which release a run measured.
+// The oneDAL libraries this process mapped (file name libonedal*), so the harness can tell which
+// release a run measured; paths are JSON-escaped.
 std::string loaded_libraries() {
     std::ifstream maps("/proc/self/maps");
     std::set<std::string> found;
     for (std::string line; std::getline(maps, line);) {
         const auto slash = line.find('/');
-        if (slash != std::string::npos && line.find("libonedal", slash) != std::string::npos) {
+        const auto name = line.rfind('/');
+        if (slash != std::string::npos && line.compare(name + 1, 9, "libonedal") == 0) {
             found.insert(line.substr(slash));
         }
     }
     std::string out;
     for (const auto& f : found) {
-        out += (out.empty() ? "\"" : ", \"") + f + "\"";
+        out += out.empty() ? "\"" : ", \"";
+        for (const char c : f) {
+            if (c == '"' || c == '\\') {
+                out += '\\';
+            }
+            out += c;
+        }
+        out += '"';
     }
     return out;
 }

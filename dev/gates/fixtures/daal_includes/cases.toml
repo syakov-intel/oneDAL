@@ -64,3 +64,14 @@ daal_include_files = 3
 expect = ["legacy.daal_include_files must be a non-negative integer, not None"]
 [case.fail_no_budget.files]
 'tree/dev/gates/budgets.toml' = "mode = \"bring-up\"\n"
+
+# The reviewer's case: an include removed and its budget lowered after the base, then both restored.
+[case.fail_restored_after_lowering]
+expect = ["legacy.daal_include_files is 2, above the 1 it held at c2; the count may only fall"]
+[case.fail_restored_after_lowering.files]
+'base/dev/gates/budgets.toml' = false
+'budget-history.txt' = '''
+c1 2
+c2 1
+c3 2
+'''

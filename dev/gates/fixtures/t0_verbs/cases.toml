@@ -25,7 +25,11 @@ state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", source_sha256 = "s0"
 digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" }
 [nm.archive]
 text = "libx.a[a.o]:\nfoo T 0000000000000000 0000000000000010\nbar_table D 0000000000000000 0000000000000040\n\nlibx.a[b.o]:\nfoo W 0000000000000000 0000000000000010\nfoo T 0000000000000020 0000000000000010\n"
-symbols = ["bar_table D", "foo T", "foo W"]'''
+symbols = ["bar_table D", "foo T", "foo W"]
+[sources.registered]
+untracked = ["evidence.json", "logs/build-1/make-1.log", "cpp/oneapi/dal/new.cpp", "logsx/a.txt"]
+outputs = ["evidence.json", "logs"]
+counted = ["cpp/oneapi/dal/new.cpp", "logsx/a.txt"]'''
 
 [case.pass]
 

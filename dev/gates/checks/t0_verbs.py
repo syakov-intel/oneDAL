@@ -45,6 +45,10 @@ def run(ctx):
         out += t0.smoke_problems(name, s["exit_code"], t0.smoke_summary(s["log"]))
     for name, r in sorted(inputs.get("release", {}).items()):
         out += [f"release {name}: {m}" for m in t0.release_problems(r.get("stamp"), r["state"], r["digests"])]
+    for name, u in sorted(inputs.get("sources", {}).items()):
+        got = t0.untracked_sources(u["untracked"], u["outputs"])
+        if got != u["counted"]:
+            out.append(f"sources {name}: counts {got}, recorded {u['counted']}")
     for name, n in sorted(inputs.get("nm", {}).items()):
         got = artifacts.parse_nm_archive(n["text"])
         if got != n["symbols"]:

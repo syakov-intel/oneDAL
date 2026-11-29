@@ -21,12 +21,15 @@ inconclusive otherwise, which is not a pass. Too few pairs for the confidence, a
 number of threads or with oneDAL libraries from outside its arm's release, or a margin that is not a
 finite number fail (xlib/stats.py). The grid in
 dev/gates/bench/covariance.toml names pinning and an MKL ISA for every cell, and a request for an ISA
-is honored only if the probe saw that kernel instantiation run (xlib/bench.py).
+is honored only if the probe saw that kernel instantiation run; a driver whose output is not one
+complete JSON line fails the run, and B may not resolve to A's libraries (xlib/bench.py).
 """
 
 import tomllib
+from pathlib import Path
 
 from xlib import bench, stats
+from xlib.core import GateError
 
 # Inputs are measured pairs, which only x bench has; a fixture case records them in inputs.toml.
 TREE_CHECK = False
@@ -52,4 +55,12 @@ def run(ctx):
     if "config" in inputs:
         out += bench.config_problems(inputs["config"])
     out += bench.dispatch_mismatches(inputs.get("dispatch", {}))
+    for c in inputs.get("parse", []):
+        try:
+            bench.parse_run(c["name"], c["code"], c["out"])
+        except GateError as e:
+            out.append(str(e))
+    for c in inputs.get("arms", []):
+        m = bench.arms_problem(Path(c["a"]), Path(c["b"]), Path(c["libdir_a"]), Path(c["libdir_b"]))
+        out += [m] if m else []
     return out

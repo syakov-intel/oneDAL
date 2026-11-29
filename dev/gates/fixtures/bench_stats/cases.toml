@@ -53,7 +53,21 @@ isas = ["avx512"]
 options = ["cov"]
 [dispatch]
 "f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
-"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]
+[[parse]]
+name = "ok"
+code = 0
+out = "MKL_VERBOSE x\n{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"maxrss_kib\": 100, \"loaded\": [\"/r/a/libonedal.so.4.0\"], \"times_s\": [0.2, 0.1, 0.3]}\n"
+[[arms]]
+a = "/r/a"
+b = "/r/b"
+libdir_a = "/r/a/daal/latest/lib/intel64"
+libdir_b = "/r/b/daal/latest/lib/intel64"
+[[arms]]
+a = "/r/a"
+b = "/r/a"
+libdir_a = "/r/a/daal/latest/lib/intel64"
+libdir_b = "/r/a/daal/latest/lib/intel64"'''
 
 [case.pass]
 
@@ -835,4 +849,69 @@ name = "u.f64.avx512.t1.cov"
 threads = 1
 libdir = "/r/b/daal/latest/lib/intel64"
 run = { threads = 1, affinity = 1, times_s = [0.1] }
+'''
+
+[case.fail_parse_malformed]
+expect = ["x: driver printed malformed JSON"]
+[case.fail_parse_malformed.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[parse]]
+name = "x"
+code = 0
+out = "{\"threads\": 1, \"loaded\": [\"/r/a\"b/libonedal.so\"]}\n"
+'''
+
+[case.fail_parse_missing_field]
+expect = ["y: driver output lacks checksum"]
+[case.fail_parse_missing_field.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[parse]]
+name = "y"
+code = 0
+out = "{\"threads\": 1, \"affinity\": 1, \"maxrss_kib\": 100, \"loaded\": [\"/r/a/libonedal.so.4.0\"], \"times_s\": [0.2, 0.1, 0.3]}\n"
+'''
+
+[case.fail_parse_driver_failed]
+expect = ["z: driver exited 2: covariance_bench: --dtype must be f32 or f64"]
+[case.fail_parse_driver_failed.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[parse]]
+name = "z"
+code = 2
+out = "covariance_bench: --dtype must be f32 or f64\n"
+'''
+
+[case.fail_b_resolves_to_a]
+expect = ["/r/b and /r/a resolve to the same libraries (/r/a/daal/latest/lib/intel64)"]
+[case.fail_b_resolves_to_a.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[arms]]
+a = "/r/a"
+b = "/r/b"
+libdir_a = "/r/a/daal/latest/lib/intel64"
+libdir_b = "/r/a/daal/latest/lib/intel64"
 '''

@@ -24,7 +24,6 @@ predeclared precision; A/B applies the margin of a stage in budgets.toml.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import os
@@ -104,13 +103,36 @@ def _run(arm: dict, cfg: dict, cell: dict, iters: int, warmup: int, extra_env: d
     env = {**os.environ, "MKL_ENABLE_INSTRUCTIONS": cfg["isa"][cell["isa"]],
            "LD_LIBRARY_PATH": f"{arm['libdir']}:{path}" if path else str(arm["libdir"]), **(extra_env or {})}
     code, out = capture(cmd, env=env, timeout=3600)
+    return parse_run(cell["name"], code, out)
+
+
+RUN_KEYS = {"threads": int, "affinity": int, "checksum": str, "maxrss_kib": int, "loaded": list, "times_s": list}
+
+
+def parse_run(name: str, code: int | None, out: str) -> dict:
+    """The driver's JSON line with its median call time and the other output lines; GateError for a
+    failed driver, no JSON line, malformed JSON or a missing or mistyped field."""
     line = next((s for s in out.splitlines() if s.startswith("{")), None)
     if code != 0 or line is None:
-        raise GateError(f"{cell['name']}: driver exited {code}: {out.strip()[-400:]}")
-    run = json.loads(line)
+        raise GateError(f"{name}: driver exited {code}: {out.strip()[-400:]}")
+    try:
+        run = json.loads(line)
+    except json.JSONDecodeError as e:
+        raise GateError(f"{name}: driver printed malformed JSON ({e})") from e
+    bad = [k for k, t in RUN_KEYS.items() if not isinstance(run.get(k) if isinstance(run, dict) else None, t)]
+    if bad or not run["times_s"] or not all(stats.number(t) and t > 0 for t in run["times_s"]):
+        raise GateError(f"{name}: driver output lacks {', '.join(bad) or 'positive times_s'}")
     run["median_s"] = stats.median(run["times_s"])
     run["other"] = [s for s in out.splitlines() if not s.startswith("{")]
     return run
+
+
+def arms_problem(a: Path, b: Path, libdir_a: Path, libdir_b: Path) -> str | None:
+    """Distinct trees asked for as A and B whose library directories resolve to the same one: B would
+    measure A's libraries."""
+    if a != b and libdir_a == libdir_b:
+        return f"{b.as_posix()} and {a.as_posix()} resolve to the same libraries ({libdir_a.as_posix()}); an A/B run needs two releases"
+    return None
 
 
 def mkl_isa_lines(arm: dict, cfg: dict) -> dict:
@@ -214,10 +236,6 @@ def summarize(rec: dict, protocol: dict, aa: bool, margin_pct) -> tuple[list[dic
             "ok": not cell_problems,
         })
     return out, problems
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def host_model() -> str:

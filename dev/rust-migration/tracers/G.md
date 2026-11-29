@@ -11,8 +11,9 @@ Question: does the Rust track continue?
 ## Gate
 
 `x check gate_g`, a check added at T0 with ADR 0003, reads the results JSON files and the
-thresholds and exits 0 (go) or 1 (no-go); `dev/gates/results/G.json`. The decision record gets a
-cross-vendor review.
+thresholds and exits 0 (go) or 1 (no-go). Checks only read (`dev/gates/README.md`), so gate G
+records that decision, the check's messages and the SHAs of its inputs in `dev/gates/results/G.json`.
+The decision record gets a cross-vendor review.
 
 ## ADR
 

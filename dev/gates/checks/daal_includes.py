@@ -17,16 +17,37 @@
 
 The file set is the reuse inventory's metric (`daal_include_files`, xlib/inventory.py), on the work tree
 and on the base commit. A file in the work tree's set but not the base's fails; so does a count above
-budgets.toml `[legacy].daal_include_files`, a budget above the base's count or the base's budget, and a
-count below the budget, which is then lowered so a later increase fails.
+budgets.toml `[legacy].daal_include_files`, a budget above the base's count, the base's budget or any
+budget a commit after the base held, and a count below the budget, which is then lowered so a later
+increase fails.
 """
 
 import tomllib
 
-from xlib.core import BUDGETS
+from xlib.core import BUDGETS, git
 from xlib.inventory import Tree, WorkTree, daal_include_files
 
 KEY = "daal_include_files"
+
+
+def _history(ctx) -> list[tuple[str, int]]:
+    """(commit, budget) of each commit after the base that changed budgets.toml, lowest budget first; a
+    fixture lists `<label> <budget>` lines in budget-history.txt."""
+    out = []
+    if ctx.fixture:
+        f = ctx.case / "budget-history.txt"
+        for line in f.read_text(encoding="utf-8").splitlines() if f.exists() else []:
+            label, value = line.split()
+            out.append((label, int(value)))
+    else:
+        for sha in git("log", "--format=%H", f"{ctx.base_ref()}..HEAD", "--", BUDGETS, cwd=ctx.root).split():
+            try:
+                value = tomllib.loads(git("show", f"{sha}:{BUDGETS}", cwd=ctx.root)).get("legacy", {}).get(KEY)
+            except tomllib.TOMLDecodeError:
+                continue
+            if isinstance(value, int) and not isinstance(value, bool):
+                out.append((sha[:12], value))
+    return sorted(out, key=lambda x: x[1])
 
 
 def run(ctx):
@@ -46,6 +67,11 @@ def run(ctx):
         base_budget = None
     if isinstance(base_budget, int) and budget > base_budget:
         errors.append(f"{BUDGETS}: legacy.{KEY} rose from {base_budget} to {budget}; the count may only fall")
+    for where, held in _history(ctx):
+        if budget > held:
+            errors.append(f"{BUDGETS}: legacy.{KEY} is {budget}, above the {held} it held at {where}; "
+                          "the count may only fall")
+            break
     if budget > len(before):
         errors.append(f"{BUDGETS}: legacy.{KEY} is {budget}, above the {len(before)} files of the base")
     if len(now) > budget:

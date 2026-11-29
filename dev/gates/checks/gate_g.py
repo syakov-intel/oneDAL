@@ -16,24 +16,37 @@
 """Gate G (T0, ADR 0003): Rust is a go only if T4c's comparison meets the frozen [gate_g]; a tie favors C++.
 
 Inactive until dev/gates/results/T4c.json exists. Its `compare` entry holds, for the Rust arm against
-the C++ arm: `margin_pct` and the A/B verdict of each cell (`cells`), whether each arm passes
-[stages.S2] (`stage_s2`), the normalized bytes of libonedal_core per arm (`normalized_bytes`), the
-defects and lines per arm, and `unsafe_outside_ffi_isa`. Every message is a reason for a no-go.
+the C++ arm: `margin_pct` and the A/B verdict of every cell of the grid in dev/gates/bench/covariance.toml
+(`cells`), whether each arm passes [stages.S2] (`stage_s2`), the normalized bytes of
+`libonedal_core.so` and `libonedal_core.a` per arm (`normalized_bytes`), the defects and lines per arm,
+and `unsafe_outside_ffi_isa`. The A/A entry `bench` of dev/gates/results/T0.json must have passed for
+that grid. Every message is a reason for a no-go.
 """
 
 import json
 
-from xlib.core import BUDGETS
+from xlib.bench import CONFIG, cells as grid_cells
+from xlib.core import BUDGETS, sha256_text
 from xlib.stats import number
 
 INPUT = "dev/gates/results/T4c.json"
+AA = "dev/gates/results/T0.json"
 ARMS = ("rust", "cpp")
+LIBS = ("libonedal_core.so", "libonedal_core.a")
 
 
 def _benefit(metric: str, counts: dict, pct: float) -> tuple[bool, bool]:
     """(Rust better, Rust worse) by at least pct of the C++ count and at least 3."""
     rust, cpp = counts["rust"], counts["cpp"]
     return cpp - rust >= max(3, cpp * pct / 100), rust - cpp >= max(3, cpp * pct / 100)
+
+
+def _aa_entry(ctx) -> dict | None:
+    try:
+        doc = json.loads(ctx.text(AA)) if ctx.exists(AA) else {}
+    except json.JSONDecodeError:
+        return None
+    return next((e for e in doc.get("entries", []) if isinstance(e, dict) and e.get("gate") == "bench"), None)
 
 
 def run(ctx):
@@ -56,18 +69,27 @@ def run(ctx):
     if data.get("margin_pct") != g["max_perf_cost_pct"]:
         out.append(f"no-go: cells judged at margin {data.get('margin_pct')}, [gate_g] max_perf_cost_pct is "
                    f"{g['max_perf_cost_pct']}")
-    if not cells:
-        out.append("no-go: no benchmark cell")
+    grid = {c["name"] for c in grid_cells(ctx.toml(CONFIG))} if ctx.exists(CONFIG) else set()
+    if not grid or set(cells) != grid:
+        out.append(f"no-go: the cells are not the grid of {CONFIG} ({len(grid - set(cells))} missing, "
+                   f"{len(set(cells) - grid)} unknown)")
     out += [f"no-go: performance cost in {c} ({v}; an inconclusive cell counts)" for c, v in sorted(cells.items())
             if v != "pass"]
+    aa = _aa_entry(ctx)
+    if not aa or aa.get("exit_code") != 0 or aa.get("data", {}).get("config_sha256") != (
+            sha256_text(ctx.text(CONFIG)) if ctx.exists(CONFIG) else None):
+        out.append(f"no-go: no passing A/A run of this grid in {AA} (gate `bench`): the harness has not shown "
+                   "the precision a 2 % margin needs")
     out += [f"no-go: the {arm} arm does not pass [stages.S2] against the legacy kernel" for arm in ARMS
             if s2.get(arm) is not True]
-    if sorted(size.get("rust", {})) != sorted(size.get("cpp", {})) or not size.get("cpp"):
-        out.append("no-go: the arms report different libraries for their size")
-    for lib in sorted(set(size.get("rust", {})) & set(size.get("cpp", {}))):
-        r, c = size["rust"][lib], size["cpp"][lib]
-        if r > c * (1 + g["max_size_cost_pct"] / 100):
+    for lib in LIBS:
+        r, c = size.get("rust", {}).get(lib), size.get("cpp", {}).get(lib)
+        if not (number(r) and number(c) and c > 0):
+            out.append(f"no-go: no size of {lib} for both arms")
+        elif r > c * (1 + g["max_size_cost_pct"] / 100):
             out.append(f"no-go: size cost in {lib}: {r} bytes against {c}, above +{g['max_size_cost_pct']}%")
+    if not all(number(c.get(a)) for c in (defects, lines) for a in ARMS):
+        return out + ["no-go: defects and lines must be numbers for both arms"]
     verdicts = {m: _benefit(m, counts, g["min_benefit_pct"]) for m, counts in (("defects", defects), ("lines", lines))}
     if not any(better for better, _ in verdicts.values()):
         out.append(f"no-go: Rust is not better by {g['min_benefit_pct']}% and 3 in defects or lines "

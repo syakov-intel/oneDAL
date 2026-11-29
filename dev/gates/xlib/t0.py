@@ -36,7 +36,7 @@ import time
 from pathlib import Path
 
 from . import artifacts, bench, preflight, results
-from .core import REPO, Ctx, GateError
+from .core import REPO, Ctx, GateError, sha256_text
 from .measure import capture, host_conditions, timed
 from .stats import number
 
@@ -74,11 +74,29 @@ def _logs(args, verb: str) -> Path:
     base = Path(args.logs) if args.logs else REPO / "__work_t0" / "logs"
     d = base / f"{verb}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
     d.mkdir(parents=True, exist_ok=True)
+    _register(base)
     return d
+
+
+OUTPUTS = "__work_t0/outputs.json"
+
+
+def _register(path: Path) -> None:
+    """Remember a file or directory a verb wrote, so the release stamp does not count it as source."""
+    try:
+        rel = path.resolve().relative_to(REPO).as_posix()
+    except ValueError:
+        return
+    f = REPO / OUTPUTS
+    known = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else []
+    if rel not in known:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(sorted(known + [rel]), indent=1) + "\n", encoding="utf-8")
 
 
 def _record(args, gate: str, code: int, host: dict, data: dict) -> None:
     path = results.record("T0", gate, code, _toolchain(host), data, Path(args.results) if args.results else None)
+    _register(path)
     print(f"results: {path} (gate {gate}, exit {code})")
 
 
@@ -180,18 +198,25 @@ GATE_OUTPUTS = (results.RESULTS, results.BASELINES)
 
 def _tree_state() -> dict:
     """HEAD, whether tracked files differ from it (as the results JSON records it), and the sha256 of the
-    tracked changes and untracked files; the gates' own outputs (results, baselines) are left out."""
+    tracked changes and untracked files; the gates' outputs (results, baselines, files the verbs wrote)
+    are left out."""
     excl = [f":(exclude){d}" for d in GATE_OUTPUTS]
     diff = capture(["git", "diff", "--binary", "HEAD", "--", ".", *excl], cwd=REPO, stdout_only=True)[1]
     h = hashlib.sha256(diff.encode("utf-8"))
     untracked = capture(["git", "ls-files", "-o", "--exclude-standard", "--", ".", *excl], cwd=REPO,
                         stdout_only=True)[1].splitlines()
-    for f in untracked:
+    outputs = json.loads((REPO / OUTPUTS).read_text(encoding="utf-8")) if (REPO / OUTPUTS).is_file() else []
+    for f in untracked_sources(untracked, outputs):
         h.update(f.encode("utf-8") + b"\0" + (artifacts.sha256_file(REPO / f).encode() if (REPO / f).is_file() else b"-"))
     status = capture(["git", "status", "--porcelain", "--untracked-files=no", "--", ".", *excl],
                      cwd=REPO, stdout_only=True)[1]
     return {"sha": capture(["git", "rev-parse", "HEAD"], cwd=REPO, stdout_only=True)[1].strip(),
             "dirty": bool(status.strip()), "source_sha256": h.hexdigest()}
+
+
+def untracked_sources(untracked: list[str], outputs: list[str]) -> list[str]:
+    """The untracked files that count as source: all but those the verbs wrote (results, logs)."""
+    return [f for f in untracked if not any(f == o or f.startswith(o.rstrip("/") + "/") for o in outputs)]
 
 
 def _lib_digests(libdir: Path) -> dict:
@@ -424,7 +449,11 @@ def bench_cmd(args) -> int:
     for tree in {a, b}:
         if not (tree / "daal/latest/lib/intel64/libonedal_core.so").exists():
             raise GateError(f"no release in {tree}; run x build first")
-    aa = a == b
+    lib_a, lib_b = ((t / "daal/latest/lib/intel64").resolve() for t in (a, b))
+    same = bench.arms_problem(a, b, lib_a, lib_b)
+    if same:
+        raise GateError(same)
+    aa = lib_a == lib_b
     stage = _stage(ctx.budgets(), args.stage)
     protocol = dict(cfg["protocol"])
     if not aa:
@@ -442,7 +471,7 @@ def bench_cmd(args) -> int:
     logs = _logs(args, "bench")
     start = time.monotonic()
     data: dict = {"mode": "A/A" if aa else "A/B", "config": bench.CONFIG,
-                  "config_sha256": bench.sha256_file(REPO / bench.CONFIG), "protocol": protocol,
+                  "config_sha256": sha256_text(ctx.text(bench.CONFIG)), "protocol": protocol,
                   "stage": {"name": args.stage, **stage} if not aa else None, "host_before": host_conditions()}
     rec: dict = {}
     try:
