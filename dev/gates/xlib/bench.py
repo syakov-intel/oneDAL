@@ -131,7 +131,7 @@ def parse_run(name: str, code: int | None, out: str) -> dict:
 
 def library_files(libdir: Path) -> list[str]:
     """The files the oneDAL libraries of libdir resolve to (symlinks followed), as /proc/self/maps names them."""
-    return sorted({os.path.realpath(p) for p in libdir.glob("libonedal*.so*")})
+    return sorted({r for p in libdir.glob("libonedal*.so*") if os.path.isfile(r := os.path.realpath(p))})
 
 
 def inodes(files: list[str]) -> list[str]:

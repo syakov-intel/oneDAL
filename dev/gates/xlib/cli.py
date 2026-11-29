@@ -49,6 +49,7 @@ def _check(args) -> int:
         raise GateError(f"{args.names[0]} decides nothing without {needed}; nothing recorded")
     print(f"x check (base {ctx.base_ref()[:12]}, mode {zone.mode(ctx)})")
     failed, msgs = 0, []
+    snapshot = _fingerprints(ctx, next(c for c in checks if c.name == args.names[0]).inputs) if args.results else {}
     for c in checks:
         if args.names and c.name not in args.names:
             continue
@@ -66,13 +67,26 @@ def _check(args) -> int:
     print(f"{failed} check(s) failed" if failed else "all checks passed")
     if args.results:
         path = Path(args.results)
-        chk = next(c for c in checks if c.name == args.names[0])
-        inputs = {f: sha256_text(ctx.text(f)) if ctx.exists(f) else None for f in chk.inputs}
+        after = _fingerprints(ctx, next(c for c in checks if c.name == args.names[0]).inputs)
+        if after != snapshot:
+            msgs = msgs + ["inputs changed while the check ran: " + ", ".join(f for f in after if after[f] != snapshot.get(f))]
+            failed = 1
         rec = results.record(path.stem, f"check {args.names[0]}", 1 if failed else 0,
                              {"python": platform.python_version()},
-                             {"messages": msgs, "base": ctx.base_ref(), "inputs_sha256": inputs}, path.resolve())
+                             {"messages": msgs, "base": ctx.base_ref(), "inputs_sha256": snapshot}, path.resolve())
         print(f"results: {rec}")
     return 1 if failed else 0
+
+
+def _fingerprints(ctx: Ctx, files: tuple) -> dict:
+    """sha256 of each input file of a check (LF-normalized text), None if missing or unreadable."""
+    out = {}
+    for f in files:
+        try:
+            out[f] = sha256_text(ctx.text(f)) if ctx.exists(f) else None
+        except (OSError, UnicodeDecodeError):
+            out[f] = None
+    return out
 
 
 def _expand(ctx: Ctx, paths: list[str]) -> list[str]:

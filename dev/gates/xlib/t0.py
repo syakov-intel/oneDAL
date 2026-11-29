@@ -75,9 +75,6 @@ def _logs(args, verb: str) -> Path:
     d = base / f"{verb}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
     d.mkdir(parents=True, exist_ok=True)
     _register(d)
-    results_file = Path(args.results) if args.results else None
-    if results_file and results_file.suffix == ".json" and not results_file.is_dir():
-        _register(results_file)
     return d
 
 
@@ -85,7 +82,10 @@ OUTPUTS = "__work_t0/outputs.json"
 
 
 def _register(path: Path) -> None:
-    """Remember a file or directory a verb wrote, so the release stamp does not count it as source."""
+    """Remember a file or directory a verb has just written (not a symlink), so the release stamp does not
+    count it as source."""
+    if path.is_symlink() or not path.exists():
+        return
     try:
         rel = path.resolve().relative_to(REPO).as_posix()
     except ValueError:
@@ -208,14 +208,23 @@ def _tree_state() -> dict:
     every file that differs from HEAD or is untracked, except the gates' outputs (results, baselines)
     and the files the verbs wrote (registered outputs)."""
     excl = [f":(exclude){d}" for d in GATE_OUTPUTS]
-    changed = capture(["git", "diff", "--name-only", "HEAD", "--", ".", *excl], cwd=REPO, stdout_only=True)[1]
+    changed = capture(["git", "diff", "--name-only", "--no-renames", "HEAD", "--", ".", *excl], cwd=REPO,
+                      stdout_only=True)[1]
     untracked = capture(["git", "ls-files", "-o", "--exclude-standard", "--", ".", *excl], cwd=REPO,
                         stdout_only=True)[1]
     files = changed.splitlines() + untracked.splitlines()
     return {"sha": capture(["git", "rev-parse", "HEAD"], cwd=REPO, stdout_only=True)[1].strip(),
             "dirty": bool(changed.strip()),
-            "files": {f: artifacts.sha256_file(REPO / f) if (REPO / f).is_file() else "-"
-                      for f in untracked_sources(files, _outputs())}}
+            "files": {f: _file_state(REPO / f) for f in untracked_sources(files, _outputs())}}
+
+
+def _file_state(path: Path) -> str:
+    """sha256 and executable bit of a file, the target of a symlink, or - for none."""
+    if path.is_symlink():
+        return f"-> {os.readlink(path)}"
+    if path.is_file():
+        return f"{artifacts.sha256_file(path)} {'755' if os.access(path, os.X_OK) else '644'}"
+    return "-"
 
 
 def untracked_sources(untracked: list[str], outputs: list[str]) -> list[str]:

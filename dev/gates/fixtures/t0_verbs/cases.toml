@@ -276,3 +276,13 @@ expect = ["release none: no __work_t0/release.json: the release was not built by
 state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {} }
 digests = { "libonedal_core.so.4.0" = "aa" }
 '''
+
+[case.fail_release_mode_changed]
+expect = ["release chmod: files changed since x build: .ci/scripts/test.sh; run x build"]
+[case.fail_release_mode_changed.files]
+'inputs.toml' = '''
+[release.chmod]
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { ".ci/scripts/test.sh" = "s1 755" }, libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { ".ci/scripts/test.sh" = "s1 644" } }
+digests = { "libonedal_core.so.4.0" = "aa" }
+'''
