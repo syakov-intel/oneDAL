@@ -1102,6 +1102,10 @@ pairs = 60
 
 [case.fail_config_protocol_types]
 expect = ["dev/gates/bench/covariance.toml: warmup_s must be a finite number of seconds, at least 0, not nan",
+          "dev/gates/bench/covariance.toml: measure_s must be a finite number of seconds above 0, not nan",
+          "dev/gates/bench/covariance.toml: confidence must be a number between 0 and 1, not 1.5",
+          "dev/gates/bench/covariance.toml: pairs must be a positive integer, not 2.5",
+          "dev/gates/bench/covariance.toml: min_iters 50 is above max_iters 10",
           "dev/gates/bench/covariance.toml: pairs_by_threads must be a table of thread count = pairs, not 60"]
 [case.fail_config_protocol_types.files]
 'inputs.toml' = '''
@@ -1114,6 +1118,11 @@ max_iters = 20000
 [config.protocol]
 seed = 1
 warmup_s = nan
+measure_s = nan
+confidence = 1.5
+pairs = 2.5
+min_iters = 50
+max_iters = 10
 pairs_by_threads = 60
 [config.shapes]
 small = [1000, 16]

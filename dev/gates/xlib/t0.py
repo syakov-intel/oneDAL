@@ -17,7 +17,8 @@
 
 They run in the environment they are given (T0.md: `source /opt/intel/oneapi/setvars.sh`), refuse
 a host that fails the T0 preflight before running anything, write their entry of
-dev/gates/results/T0.json and their logs under __work_t0/logs/. The decision rules (refusal, test
+dev/gates/results/T0.json (first as a failure, at the end the outcome) and their logs under
+__work_t0/logs/. The decision rules (refusal, test
 counts, the comparison with the baseline, the benchmark statistics) are functions the fixtures of
 `t0_verbs`, `identity` and `bench_stats` run on recorded inputs.
 """
@@ -79,6 +80,13 @@ def _logs(args, verb: str) -> Path:
 def _record(args, gate: str, code: int, host: dict, data: dict) -> None:
     path = results.record("T0", gate, code, _toolchain(host), data, Path(args.results) if args.results else None)
     print(f"results: {path} (gate {gate}, exit {code})")
+
+
+def _started(args, gate: str, host: dict) -> None:
+    """Replace the gate's entry with a failure before the verb does anything, so a verb that stops early,
+    refused or broken, leaves exit 1 and no older result; the verb's last step writes its outcome."""
+    results.record("T0", gate, 1, _toolchain(host), {"state": "started; this entry stays if the verb stops early"},
+                   Path(args.results) if args.results else None)
 
 
 def _stage(budgets: dict, stage: str) -> dict:
@@ -243,11 +251,12 @@ def reproducibility_problems(name: str, first: tuple, later: tuple) -> tuple[lis
 
 def build(args) -> int:
     host = _host()
+    gate = "baseline" if args.record_baseline else "build"
+    _started(args, gate, host)
     logs = _logs(args, "build")
     s1 = _stage(Ctx(root=REPO).budgets(), "S1")
     if not args.record_baseline and not (REPO / artifacts.BASELINE).is_file():
         raise GateError(f"no {artifacts.BASELINE}; record it with x build --record-baseline")
-    gate = "baseline" if args.record_baseline else "build"
     jobs = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1  # $(nproc)
     steps, reps, abi = [], [], {"self": {}, "reproducible": {}, "baseline": {}}
     problems: list[str] = []
@@ -384,6 +393,7 @@ def _compare_baseline(baseline: tuple, reps: list[dict], walls: dict, s1: dict) 
 
 def test(args) -> int:
     host = _host()
+    _started(args, "test", host)
     logs = _logs(args, "test")
     stamp = _release("test")
     steps, problems, data = [], [], {"bazel": {}, "smoke": {}, "release": stamp}
@@ -425,43 +435,38 @@ def bench_cmd(args) -> int:
     b = Path(args.b).resolve() if args.b else a
     aa = a == b
     gate = "bench" if aa else f"bench-ab-{args.stage}"
-    try:
-        ctx = Ctx(root=REPO)
-        cfg = ctx.toml(bench.CONFIG)
-        errors = bench.config_problems(cfg)
-        if errors:
-            raise GateError("; ".join(errors))
-        if bench.host_model() != cfg["runner"]["cpu_model"]:
-            raise GateError(f"the pinning in {bench.CONFIG} is for {cfg['runner']['cpu_model']}, this host is "
-                            f"{bench.host_model() or 'unknown'}")
-        for tree in {a, b}:
-            if not (tree / "daal/latest/lib/intel64/libonedal_core.so").exists():
-                raise GateError(f"no release in {tree}; run x build first")
-        stage = _stage(ctx.budgets(), args.stage)
-        protocol = dict(cfg["protocol"])
-        if not aa:
-            # An A/B run takes repetitions (all of them: pairs_by_threads is the A/A's), confidence and margin
-            # from the stage; the A/A run checks the harness.
-            bad = [k for k in ("perf_repetitions", "perf_confidence", "perf_margin_pct") if not number(stage.get(k))]
-            if bad:
-                raise GateError(f"[stages.{args.stage}] {', '.join(bad)} must be finite numbers for an A/B run")
-            protocol = bench.ab_protocol(protocol, stage)
-            print(f"x bench: A/B under [stages.{args.stage}], status {stage['status']}"
-                  + ("" if stage["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
-        grid = bench.cells(cfg)
-        pend, reason = bench.pending(cfg)
-        skipped = [c["name"] for c in grid if c["isa"] in pend]
-        todo = [c for c in grid if c["isa"] not in pend and (not args.cells or fnmatch.fnmatch(c["name"], args.cells))]
-        if not todo:
-            raise GateError(f"no measured cell matches {args.cells}")
-        if skipped:
-            print(f"x bench: {len(skipped)} of {len(grid)} cells (ISA {', '.join(sorted(pend))}) not measured: {reason}; "
-                  "they are no part of this gate")
-    except Exception as e:  # noqa: BLE001
-        # A refused configuration, stage or tree still replaces the gate's entry, so no older result stands.
-        _record(args, gate, 1, host, {"mode": "A/A" if aa else "A/B", "config": bench.CONFIG,
-                                      "refused": f"{type(e).__name__}: {e}"})
-        raise
+    _started(args, gate, host)
+    ctx = Ctx(root=REPO)
+    cfg = ctx.toml(bench.CONFIG)
+    errors = bench.config_problems(cfg)
+    if errors:
+        raise GateError("; ".join(errors))
+    if bench.host_model() != cfg["runner"]["cpu_model"]:
+        raise GateError(f"the pinning in {bench.CONFIG} is for {cfg['runner']['cpu_model']}, this host is "
+                        f"{bench.host_model() or 'unknown'}")
+    for tree in {a, b}:
+        if not (tree / "daal/latest/lib/intel64/libonedal_core.so").exists():
+            raise GateError(f"no release in {tree}; run x build first")
+    stage = _stage(ctx.budgets(), args.stage)
+    protocol = dict(cfg["protocol"])
+    if not aa:
+        # An A/B run takes repetitions (all of them: pairs_by_threads is the A/A's), confidence and margin
+        # from the stage; the A/A run checks the harness.
+        bad = [k for k in ("perf_repetitions", "perf_confidence", "perf_margin_pct") if not number(stage.get(k))]
+        if bad:
+            raise GateError(f"[stages.{args.stage}] {', '.join(bad)} must be finite numbers for an A/B run")
+        protocol = bench.ab_protocol(protocol, stage)
+        print(f"x bench: A/B under [stages.{args.stage}], status {stage['status']}"
+              + ("" if stage["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
+    grid = bench.cells(cfg)
+    pend, reason = bench.pending(cfg)
+    skipped = [c["name"] for c in grid if c["isa"] in pend]
+    todo = [c for c in grid if c["isa"] not in pend and (not args.cells or fnmatch.fnmatch(c["name"], args.cells))]
+    if not todo:
+        raise GateError(f"no measured cell matches {args.cells}")
+    if skipped:
+        print(f"x bench: {len(skipped)} of {len(grid)} cells (ISA {', '.join(sorted(pend))}) not measured: {reason}; "
+              "they are no part of this gate")
     logs = _logs(args, "bench")
     start = time.monotonic()
     data: dict = {"mode": "A/A" if aa else "A/B", "config": bench.CONFIG,
