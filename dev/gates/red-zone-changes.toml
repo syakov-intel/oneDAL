@@ -13,14 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-# One entry per would-be-red file changed since the base. old and new are the sha256 of the file
-# (LF line endings) at the base and now, followed by " mode <git mode>" unless the mode is 100644,
-# or "(absent)" where it does not exist, so a reason covers exactly one transition. Optional since:
-# the new of an entry for this path that held (same old, a reason, the file's sha256 in that commit)
-# in a ledger committed after the base; the reason then covers since -> new only, and the earlier
-# reasons are in `git log -p --full-history -- dev/gates/red-zone-changes.toml`. `x zone --report` prints the
-# hashes with the changed values; `x check red_zone_report` fails on a missing, duplicate or stale
-# entry, or on such a since that did not hold.
+# One entry per would-be-red file changed since the base; old, new and since take the form of `_digest` in
+# dev/gates/xlib/zone.py (rules: ADR 0009). Earlier reasons: `git log -p --full-history -- <this file>`.
 
 [[change]]
 path = ".github/CODEOWNERS"
