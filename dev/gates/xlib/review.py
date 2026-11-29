@@ -204,8 +204,9 @@ def chain(rec: dict, records: list[dict], diff_of=None, mode: str = "bring-up", 
           seen: tuple[str, ...] = (), ancestor=None) -> tuple[list[dict], str | None]:
     """(the rounds rec follows, back to a full review; None) when rec, with this head, stands: a full
     review, or a verification round whose diffs are unchanged, whose head (so the fix commit messages
-    it was shown) is in the history of head, and whose round before (scope.prior) is recorded with the
-    output and dismissal it was shown and stands in turn; otherwise ([], why). diff_of(a, b), when given,
+    it was shown) is in the history of head, whose other rounds shown (scope.shown) are recorded with the
+    output it was shown, and whose round before (scope.prior) is recorded with the output and dismissal
+    it was shown and stands in turn; otherwise ([], why). diff_of(a, b), when given,
     recomputes the diff sha256 of commits a..b, and ancestor(a, b) says whether a is b or an ancestor
     of b ("HEAD": the enforced head)."""
     if is_full(rec):
@@ -222,6 +223,13 @@ def chain(rec: dict, records: list[dict], diff_of=None, mode: str = "bring-up", 
         return [], f"git diff {scope['since'][:12]} {head if head == 'HEAD' else head[:12]} is not the fix diff it reviewed"
     if scope.get("prior_dismissal") is not None and not isinstance(scope.get("prior_dismissal"), str):
         return [], "its scope.prior_dismissal is not a string or null"
+    shown = scope.get("shown", {})
+    if not isinstance(shown, dict):
+        return [], "its scope.shown is not a table of record files and output sha256"
+    outputs = {r["_file"]: r.get("_output") for r in records}
+    gone = sorted(f for f, sha in shown.items() if outputs.get(f) is None or output_sha256(outputs[f]) != sha)
+    if gone:
+        return [], f"{gone[0]}, which it was shown, is not recorded with that output"
     base, prior_sha, seen = rec["base_sha"], scope["prior_diff_sha256"], seen + (rec["_file"],)
     author, reviewer = rec.get("author_vendor"), rec.get("reviewer_vendor")
     prior = next((r for r in records if r["_file"] == scope["prior"] and r["_file"] not in seen), None)

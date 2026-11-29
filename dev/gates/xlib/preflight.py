@@ -35,13 +35,13 @@ from pathlib import Path
 
 from .core import REPO
 
-VERSION = re.compile(r"\d+(?:\.\d+)+")
+VERSION = re.compile(r"\d+(?:\.\d+)+[0-9A-Za-z.+~-]*")
 ENV_KEYS = ("CC", "MKLROOT", "TBBROOT", "DPL_ROOT", "OPENBLASROOT", "ONEAPI_ROOT", "TLA2TOOLS")
 ISA = ("sse2", "sse4_2", "avx", "avx2", "fma", "avx512f", "avx512cd", "avx512bw", "avx512dq", "avx512vl")
 CI = ".github/workflows/ci.yml"
 T0 = "dev/rust-migration/tracers/T0.md"
 # Bazel's oldest tested compilers, by the family its CC name or PATH lookup gives (dev/bazel/README.md:60).
-COMPILERS = {"icx": "", "gcc": ">=11", "clang": ">=14"}
+COMPILERS = {"icx": "", "icpx": "", "gcc": ">=11", "clang": ">=14"}
 
 # (item, need, alternatives, source): an alternative is (executable, version arguments, constraint),
 # the constraint ">=X", "==X" ({bazel} and {lean} are the pinned versions), "GNU" (output names GNU) or "".
@@ -81,9 +81,8 @@ LIBRARIES = [
      [["include/mkl_version.h"], ["lib/libmkl_core.a"], ["lib/libmkl_tbb_thread.a"], ["lib/libmkl_intel_ilp64.a"]],
      "dev/make/deps.mkl.mk:21-22,33-35 (MKLROOT); .ci/scripts/build.sh:180-186"),
     ("TBB", "T0", ["__deps/tbb/lnx", "TBBROOT"], "tbb",
-     [["include/oneapi/tbb/version.h", "include/tbb/version.h"],
-      ["lib/libtbb.so", "lib/intel64/gcc4.8/libtbb.so"], ["lib/libtbbmalloc.so", "lib/intel64/gcc4.8/libtbbmalloc.so"]],
-     "makefile:249-251,266-269 (__deps/tbb, else TBBROOT); dev/make/function_definitions/lnx32e.mk:27"),
+     [["include/oneapi/tbb/version.h", "include/tbb/version.h"], ["lib/libtbb.so"], ["lib/libtbbmalloc.so"]],
+     "makefile:249-251,264-269,288 (__deps/tbb, else TBBROOT; lib/ itself); dev/make/function_definitions/lnx32e.mk:27"),
     ("oneDPL", "T0", ["DPL_ROOT"], "dpl",
      [["include/oneapi/dpl/internal/version_impl.h", "include/oneapi/dpl/algorithm"]],
      "INSTALL.md:61; makefile:331-332 (headers only)"),
@@ -110,7 +109,8 @@ class Row:
 
 
 def parse_version(output: str) -> str:
-    """The first dotted number of the first non-empty line, e.g. 13.2.0 of `gcc --version`."""
+    """The first dotted number of the first non-empty line with what is attached to it, e.g. 13.3.0 of
+    `gcc (GCC) 13.3.0`, 9.3.3rc1 of `bazel 9.3.3rc1`."""
     line = next((s for s in output.splitlines() if s.strip()), "")
     m = VERSION.search(line)
     return m.group(0) if m else ""
@@ -132,7 +132,7 @@ def meets(version: str, constraint: str, output: str = "") -> tuple[bool, str]:
         return False, f"version unknown, want {op}{want}"
     if op == ">=" and _key(version) < _key(want):
         return False, f"{version} < {want}"
-    if op == "==" and _key(version) != _key(want):
+    if op == "==" and version != want:
         return False, f"{version}, want {want}"
     return True, ""
 
@@ -155,14 +155,15 @@ def oneapi_root(host: dict) -> str:
 
 
 def library_roots(host: dict, lib: tuple) -> list[tuple[str, str, bool]]:
-    """(root, where it comes from, taken as set) of a LIBRARIES entry in the build's order: a set variable
-    is taken as it is; a __deps directory or the oneAPI layout (only while no variable is set; setvars.sh
-    would set it) is taken when any of its files exists."""
+    """(root, where it comes from, taken) of a LIBRARIES entry in the build's order: a set variable is
+    taken as it is, a __deps directory when it has any entry (host `dirs`, as Make's wildcard), and the
+    oneAPI layout, only while no variable is set (setvars.sh would set it), when any of its files exists."""
     _, _, origins, component, _, _ = lib
     env, roots = host.get("env", {}), []
     for origin in origins:
         if origin.startswith("__deps/"):
-            roots.append((f"{host.get('repo', '')}/{origin}", origin, False))
+            root = f"{host.get('repo', '')}/{origin}"
+            roots.append((root, origin, root in host.get("dirs", [])))
         elif env.get(origin):
             roots.append((env[origin].replace("\\", "/").rstrip("/"), origin, True))
     if component and not any(env.get(o) for o in origins):
@@ -205,13 +206,13 @@ def _tool_row(host: dict, item: str, need: str, alternatives: list, source: str)
 def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
     """The C++ compiler Bazel takes on Linux: CC when set (by its name's family), else the first of icx,
     gcc and clang on PATH, else (x86-64) the gcc it downloads; it must run and be at least the oldest tested."""
-    item, source = "Bazel C++ compiler", "dev/bazel/README.md:60,140-150"
-    tools, cc = host.get("tools", {}), host.get("env", {}).get("CC")
-    if cc:
-        name = cc.replace("\\", "/").rsplit("/", 1)[-1]
-        family = next((f for f in ("icx", "clang", "gcc") if f in name), None)
-        if family is None:
-            return Row("T0", item, False, "-", f"CC={cc} names none of gcc, clang, icx", source)
+    item, source = "Bazel C++ compiler", "dev/bazel/README.md:60,140-150; dev/bazel/toolchains/common.bzl:62-82"
+    tools, env = host.get("tools", {}), host.get("env", {})
+    if "CC" in env:
+        cc = env["CC"]
+        family = next((f for f in ("gcc", "clang", "cl", "icx", "icpx") if f in cc), None)
+        if family in (None, "cl"):
+            return Row("T0", item, False, "-", f"CC={cc} is not a supported compiler (gcc, clang or icx)", source)
         label, tool = f"CC={cc}", tools.get("$CC")
         if tool is None:
             return Row("T0", item, False, "-", f"{label} not found", source)
@@ -232,7 +233,8 @@ def _library_row(host: dict, lib: tuple) -> Row:
 
     def present(root: str) -> list[bool]:
         return [any(f"{root}/{m}" in files for m in g) for g in groups]
-    chosen = next(((root, origin) for root, origin, taken in roots if taken or any(present(root))), None)
+    chosen = next(((root, origin) for root, origin, taken in roots
+                   if taken or (origin.startswith("oneAPI") and any(present(root)))), None)
     if chosen is None:
         return Row(need, item, False, "-", f"not found ({', '.join(o for _, o, _ in roots) or 'no root'})", source)
     root, origin = chosen
@@ -371,8 +373,10 @@ def probe() -> dict:
         "python": platform.python_version(), "python_path": sys.executable, "repo": REPO.as_posix(),
         "bazelversion": _read(str(REPO / ".bazelversion")).strip(),
         "lean_toolchain": _read(str(REPO / "dev/formal/lean/lean-toolchain")).strip(),
-        "env": {k: os.environ[k] for k in ENV_KEYS if os.environ.get(k)},
+        "env": {k: os.environ[k] for k in ENV_KEYS if os.environ.get(k) or (k == "CC" and k in os.environ)},
     }
+    deps = [root for lib in LIBRARIES for root, origin, _ in library_roots(host, lib) if origin.startswith("__deps/")]
+    host["dirs"] = [d for d in deps if Path(d).is_dir() and any(Path(d).iterdir())]
     # Only version headers are read; other files (libraries, a jar, a header without suffix) just exist.
     host["files"] = {f: _read(f) if f.endswith(".h") else "" for f in candidate_files(host) if Path(f).is_file()}
     exes = {exe: args for _, _, alternatives, _ in TOOLS for exe, args, _ in alternatives}
