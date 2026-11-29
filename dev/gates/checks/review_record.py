@@ -15,6 +15,7 @@
 #===============================================================================
 """Review record (E7): a fresh, cross-vendor, settled record exists for the diff; run by `x review --enforce`."""
 
+import os
 import re
 import shutil
 import tempfile
@@ -92,11 +93,18 @@ def _follow(ctx, follow: dict, author: str) -> list[str]:
         def value(m: re.Match) -> str:
             a, b = m.group(1), m.group(2)
             return shas[int(a)] if b is None else review.diff_sha256(shas[int(a)], shas[int(b)], repo)
-        for f in (ctx.case / "records").glob("*.json"):
-            f.write_text(re.sub(r"<c(\d+)(?:\.\.c(\d+))?>", value, f.read_text(encoding="utf-8")), encoding="utf-8")
+        # The reads x review makes use the scratch git environment too, not the caller's git config.
+        saved = dict(os.environ)
+        os.environ.clear()
+        os.environ.update(env)
         try:
+            for f in (ctx.case / "records").glob("*.json"):
+                f.write_text(re.sub(r"<c(\d+)(?:\.\.c(\d+))?>", value, f.read_text(encoding="utf-8")), encoding="utf-8")
             scope, _ = review.verification_scope(shas[0], shas[follow["since"]], shas[-1], author, repo,
                                                  review.load_records(ctx.case / "records"))
         except GateError as e:
             return [str(e)]
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
         return [] if scope["prior"] == follow["round"] else [f"x review would follow {scope['prior']}, not {follow['round']}"]
