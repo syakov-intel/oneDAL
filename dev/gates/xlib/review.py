@@ -265,7 +265,8 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
 
 def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | None, reason: str,
                      mode: str = "bring-up") -> Path:
-    """Write a dismissal onto the CHANGES REQUIRED record it settles; refuse one enforce() would not honor."""
+    """Write a dismissal onto the CHANGES REQUIRED record it settles; refuse one enforce() would not honor
+    on that record alone, whatever the other records of the diff say."""
     if not written_reason(reason):
         raise GateError("dismissal not written: the reason is empty")
     records = load_records(directory)
@@ -279,9 +280,9 @@ def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | No
         raise GateError(f"dismissal not written: {target['_file']} records verdict {target.get('verdict')!r}; "
                         "only a CHANGES REQUIRED verdict can be dismissed")
     target["dismissal"] = reason
-    problems = enforce(records, base, diff_sha, author, mode)
+    problems = enforce([target], base, diff_sha, author, mode)
     if problems:
-        raise GateError("dismissal not written: `x review --enforce` would still reject: " + "; ".join(problems))
+        raise GateError(f"dismissal not written: it would not settle {target['_file']}: " + "; ".join(problems))
     path = directory / target.pop("_file")
     target.pop("_output", None)
     path.write_text(json.dumps(target, indent=2) + "\n", encoding="utf-8")
