@@ -19,13 +19,11 @@ from __future__ import annotations
 
 import argparse
 import os
-import platform
 import sys
-import tempfile
-from pathlib import Path
 
-from . import results, review, spec, t0, zone
-from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures, sha256_text
+from . import review, spec, t0, zone
+from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures
+
 
 def _check(args) -> int:
     checks = discover()
@@ -41,26 +39,9 @@ def _check(args) -> int:
         bad = run_fixtures(checks, set(args.names) or None)
         print(f"fixtures: {bad} failed" if bad else "fixtures: all passed")
         return 1 if bad else 0
-    if args.results and (len(args.names) != 1 or not next(c for c in checks if c.name == args.names[0]).tree):
-        raise GateError("--results records one check of x check: name exactly one "
-                        "(x check gate_g --results dev/gates/results/G.json)")
     ctx = Ctx(root=REPO, base=args.base)
-    record = next((c for c in checks if c.name == args.names[0]), None) if args.results else None
-    frozen = tempfile.TemporaryDirectory(prefix="x-check-inputs-") if record else None
-    if record:
-        # The recorded check reads a copy of its inputs taken once, so it uses exactly what is fingerprinted.
-        inputs = tuple(dict.fromkeys(((record.requires,) if record.requires else ()) + record.inputs))
-        snapshot = _freeze(ctx, inputs, Path(frozen.name))
-        if record.requires and snapshot.get(record.requires) is None:
-            frozen.cleanup()
-            raise GateError(f"{record.name} decides nothing without {record.requires}; nothing recorded")
-        ctx = Ctx(root=Path(frozen.name), base=ctx.base_ref())
-    try:
-        mode = zone.mode(ctx)
-    except Exception as e:  # noqa: BLE001
-        mode = f"unreadable ({type(e).__name__})"
-    print(f"x check (base {ctx.base_ref()[:12]}, mode {mode})")
-    failed, msgs = 0, []
+    print(f"x check (base {ctx.base_ref()[:12]}, mode {zone.mode(ctx)})")
+    failed = 0
     for c in checks:
         if args.names and c.name not in args.names:
             continue
@@ -76,31 +57,7 @@ def _check(args) -> int:
             print(f"       {m}")
         failed += bool(msgs)
     print(f"{failed} check(s) failed" if failed else "all checks passed")
-    if record:
-        frozen.cleanup()
-        path = Path(args.results)
-        rec = results.record(path.stem, f"check {record.name}", 1 if failed else 0,
-                             {"python": platform.python_version()},
-                             {"messages": msgs, "base": ctx.base_ref(), "inputs_sha256": snapshot},
-                             path.resolve())
-        print(f"results: {rec}")
     return 1 if failed else 0
-
-
-def _freeze(ctx: Ctx, files: tuple, dest: Path) -> dict:
-    """Copy each input file of a check that exists and reads as text into dest; sha256 of each copy
-    (LF-normalized), None for one that is missing or unreadable."""
-    out = {}
-    for f in files:
-        try:
-            text = ctx.text(f) if ctx.exists(f) else None
-        except (OSError, UnicodeDecodeError):
-            text = None
-        if text is not None:
-            (dest / f).parent.mkdir(parents=True, exist_ok=True)
-            (dest / f).write_text(text, encoding="utf-8", newline="\n")
-        out[f] = sha256_text(text) if text is not None else None
-    return out
 
 
 def _expand(ctx: Ctx, paths: list[str]) -> list[str]:
@@ -226,8 +183,6 @@ def main(argv: list[str]) -> int:
     p.add_argument("--fixtures", action="store_true", help="run every check on its pass and fail fixtures")
     p.add_argument("--list", action="store_true")
     p.add_argument("--base", help="base commit for diffs (default: the pin)")
-    p.add_argument("--results", metavar="FILE", help="record the one named check's outcome and messages in FILE "
-                   "(gate G: dev/gates/results/G.json)")
     p = sub.add_parser("zone", help="color zone of paths; red-zone change report")
     p.add_argument("paths", nargs="*")
     p.add_argument("--changed", action="store_true", help="zone of every file changed since the base")

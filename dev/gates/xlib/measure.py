@@ -157,23 +157,71 @@ def _read(path: str) -> str | None:
         return None
 
 
+def cpu_list(cpus) -> str:
+    """CPU numbers as ranges, as Linux writes them: 0-95,192-287."""
+    out, run = [], []
+    for c in sorted(set(cpus)):
+        if run and c == run[-1] + 1:
+            run.append(c)
+            continue
+        if run:
+            out.append(f"{run[0]}-{run[-1]}" if len(run) > 1 else str(run[0]))
+        run = [c]
+    if run:
+        out.append(f"{run[0]}-{run[-1]}" if len(run) > 1 else str(run[0]))
+    return ",".join(out)
+
+
+def _cpus(text: str) -> set[int]:
+    out: set[int] = set()
+    for part in filter(None, text.strip().split(",")):
+        lo, _, hi = part.partition("-")
+        out.update(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+# Kubernetes on the T0 runner: its pods' slice and its services (dev/rust-migration/tracers/T0.md, Runners).
+KUBE_CGROUPS = ("/kubepods.slice", "/system.slice/kubelet.service", "/system.slice/containerd.service",
+                "/system.slice/etcd.service")
+APT_TIMERS = ("apt-daily.timer", "apt-daily-upgrade.timer")
+
+
 def host_conditions() -> dict:
-    """Host state recorded with each measurement (read only): frequency policy, SMT, load, and the CPU each
-    Kubernetes or container service process last ran on."""
+    """Host state recorded with each measurement (read only): frequency policy and uncore limits per CPU
+    or domain, SMT, load, the CPUs Kubernetes processes may run on and last ran on, and whether the apt
+    timers that start unattended upgrades are active. The tuning of a benchmark window shows here."""
     cpu = Path("/sys/devices/system/cpu")
-    governors = {_read(str(p)) for p in cpu.glob("cpu[0-9]*/cpufreq/scaling_governor")} - {None}
-    epp = {_read(str(p)) for p in cpu.glob("cpu[0-9]*/cpufreq/energy_performance_preference")} - {None}
+
+    def per_cpu(leaf: str) -> dict:
+        """Value of cpuN/cpufreq/<leaf> -> the CPUs that have it."""
+        by: dict[str, list[int]] = {}
+        for p in cpu.glob(f"cpu[0-9]*/{leaf}"):
+            v = _read(str(p))
+            if v is not None:
+                by.setdefault(v, []).append(int(p.parent.parent.name[3:]))
+        return {v: cpu_list(c) for v, c in sorted(by.items())}
     services: dict[str, list[int]] = {}
+    kube: set[int] = set()
     for comm in Path("/proc").glob("[0-9]*/comm"):
         name = _read(str(comm)) or ""
         stat = _read(str(comm.parent / "stat")) if name.startswith(("kube", "etcd", "containerd", "calico")) else None
         if stat:
             # Field 39 of /proc/<pid>/stat: the CPU the process last ran on.
             services.setdefault(name, []).append(int(stat[stat.rfind(")") + 2:].split()[36]))
+        group = (_read(str(comm.parent / "cgroup")) or "").rpartition(":")[2]
+        if group.startswith(KUBE_CGROUPS):
+            status = _read(str(comm.parent / "status")) or ""
+            allowed = next((s.split(":", 1)[1] for s in status.splitlines() if s.startswith("Cpus_allowed_list:")), "")
+            kube |= _cpus(allowed)
+    uncore = {d.name: [_read(str(d / "min_freq_khz")), _read(str(d / "max_freq_khz"))]
+              for d in sorted((cpu / "intel_uncore_frequency").glob("uncore[0-9]*"))}
+    timers = {t: capture(["systemctl", "is-active", t], stdout_only=True)[1].strip() for t in APT_TIMERS}
     uptime = _read("/proc/uptime")
-    return {"governors": sorted(governors), "epp": sorted(epp), "no_turbo": _read(str(cpu / "intel_pstate/no_turbo")),
+    return {"governors": per_cpu("cpufreq/scaling_governor"), "epp": per_cpu("cpufreq/energy_performance_preference"),
+            "uncore_khz": uncore, "no_turbo": _read(str(cpu / "intel_pstate/no_turbo")),
             "smt_active": _read(str(cpu / "smt/active")), "loadavg": _read("/proc/loadavg"),
             "uptime_s": float(uptime.split()[0]) if uptime else None, "kernel": os.uname().release if hasattr(os, "uname") else None,
+            "kubernetes_cpus": cpu_list(kube), "apt_timers": timers,
             "services_last_cpu": {k: sorted(v) for k, v in sorted(services.items())},
             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 

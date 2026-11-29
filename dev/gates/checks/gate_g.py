@@ -31,12 +31,9 @@ from xlib.core import BUDGETS, sha256_text
 from xlib.stats import number
 
 INPUT = "dev/gates/results/T4c.json"
-# x check gate_g --results refuses to record a decision without this input, and records each file's sha256.
-REQUIRES = INPUT
 AA = "dev/gates/results/T0.json"
 ARMS = ("rust", "cpp")
 LIBS = ("libonedal_core.so", "libonedal_core.a")
-INPUTS = (INPUT, AA, BUDGETS, CONFIG)
 
 
 def _benefit(metric: str, counts: dict, pct: float) -> tuple[bool, bool]:

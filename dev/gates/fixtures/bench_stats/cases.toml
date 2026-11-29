@@ -43,6 +43,10 @@ seed = 1
 small = [1000, 16]
 [config.isa]
 avx512 = "AVX512"
+sse2 = "SSE4_2"
+[config.pending]
+isas = ["sse2"]
+reason = "pending dispatcher fix"
 [config.runner.pinning]
 "1" = ["--physcpubind=96", "--membind=3"]
 [[config.grid]]
@@ -61,15 +65,13 @@ out = "MKL_VERBOSE x\n{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"
 [[arms]]
 a = "/r/a"
 b = "/r/b"
-files_a = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
-files_b = ["/r/b/daal/latest/lib/intel64/libonedal_core.so.4.0"]
-ids_a = ["1:10"]
-ids_b = ["1:20"]
+libs_a = { "libonedal_core.so.4" = "c1", "libonedal.so.4" = "o1" }
+libs_b = { "libonedal_core.so.4" = "c2", "libonedal.so.4" = "o1" }
 [[arms]]
 a = "/r/a"
 b = "/r/a"
-files_a = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
-files_b = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]'''
+libs_a = { "libonedal_core.so.4" = "c1" }
+libs_b = { "libonedal_core.so.4" = "c1" }'''
 
 [case.pass]
 
@@ -903,9 +905,9 @@ files = ["/r/b/daal/latest/lib/intel64/libonedal_core.so.4.0"]
 run = { threads = 1, affinity = 1, times_s = [0.1] }
 '''
 
-[case.fail_b_shares_a_library]
-expect = ["/r/b and /r/a share library files (/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0); an A/B run needs two releases"]
-[case.fail_b_shares_a_library.files]
+[case.fail_b_same_libraries]
+expect = ["/r/b and /r/a hold the same oneDAL shared libraries (sha256); an A/B run needs two different releases"]
+[case.fail_b_same_libraries.files]
 'inputs.toml' = '''
 [protocol]
 confidence = 0.95
@@ -916,8 +918,8 @@ max_iters = 20000
 [[arms]]
 a = "/r/a"
 b = "/r/b"
-files_a = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
-files_b = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0", "/r/b/daal/latest/lib/intel64/libonedal.so.4.0"]
+libs_a = { "libonedal_core.so.4" = "c1", "libonedal.so.4" = "o1" }
+libs_b = { "libonedal_core.so.4" = "c1", "libonedal.so.4" = "o1" }
 '''
 
 [case.fail_parse_loaded_not_paths]
@@ -936,9 +938,10 @@ code = 0
 out = "{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"maxrss_kib\": 1, \"loaded\": [1], \"times_s\": [0.1]}\n"
 '''
 
-[case.fail_b_hard_links_a]
-expect = ["/r/b and /r/a share library files (1:10); an A/B run needs two releases"]
-[case.fail_b_hard_links_a.files]
+[case.fail_config_pending]
+expect = ["dev/gates/bench/covariance.toml: pending ISA avx10 is not an ISA of the grid",
+          "dev/gates/bench/covariance.toml: [pending] names ISAs without a reason"]
+[case.fail_config_pending.files]
 'inputs.toml' = '''
 [protocol]
 confidence = 0.95
@@ -946,11 +949,20 @@ precision_pct = 1.0
 measure_s = 0.3
 min_iters = 3
 max_iters = 20000
-[[arms]]
-a = "/r/a"
-b = "/r/b"
-files_a = ["/r/a/daal/latest/lib/intel64/libonedal_core.so.4.0"]
-files_b = ["/r/b/daal/latest/lib/intel64/libonedal_core.so.4.0"]
-ids_a = ["1:10"]
-ids_b = ["1:10"]
+[config.protocol]
+seed = 1
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.pending]
+isas = ["avx10"]
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
 '''

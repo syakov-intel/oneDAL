@@ -20,22 +20,12 @@ exit_code = 2
 wall_s = 34.42
 max_rss_kib = 12288
 [release.ok]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "evidence.json" = "e0" }, libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "evidence.json" = "e1" } }
-digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" }
-outputs = ["evidence.json"]
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [], libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
+digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "aa" }
 [nm.archive]
 text = "libx.a[a.o]:\nfoo T 0000000000000000 0000000000000010\nbar_table D 0000000000000000 0000000000000040\n\nlibx.a[b.o]:\nfoo W 0000000000000000 0000000000000010\nfoo T 0000000000000020 0000000000000010\n"
-symbols = ["bar_table D", "foo T", "foo W"]
-[sources.registered]
-untracked = ["evidence.json", "logs/build-1/make-1.log", "cpp/oneapi/dal/new.cpp", "logsx/a.txt"]
-outputs = ["evidence.json", "logs"]
-counted = ["cpp/oneapi/dal/new.cpp", "logsx/a.txt"]
-# Each entry is a different state: a mode change, or an edit behind a symlink, changes the stamp.
-[file_state.distinct]
-entries = [{ kind = "file", sha = "s1", executable = true }, { kind = "file", sha = "s1", executable = false },
-           { kind = "link", target = "../real/makefile", resolved = "s2 644" },
-           { kind = "link", target = "../real/makefile", resolved = "s3 644" }, { kind = "none" }]'''
+symbols = ["bar_table D", "foo T", "foo W"]'''
 
 [case.pass]
 
@@ -226,51 +216,62 @@ expect = ["release old: the release was built at bccd11492fd974f9ae0463027f44ed6
 [case.fail_release_other_commit.files]
 'inputs.toml' = '''
 [release.old]
-stamp = { sha = "bccd11492fd974f9ae0463027f44ed678a2f0107", files = {}, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {} }
+stamp = { sha = "bccd11492fd974f9ae0463027f44ed678a2f0107", changes = [], libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
 digests = { "libonedal_core.so.4.0" = "aa" }
 '''
 
-[case.fail_release_tracked_edit]
-expect = ["release edited: files changed since x build: cpp/oneapi/dal/kernel.cpp, makefile.lst; run x build"]
-[case.fail_release_tracked_edit.files]
+[case.fail_release_built_dirty]
+expect = ["release built: the release was built from a tree that differs from its commit ( M makefile.lst); commit or remove the changes and run x build",
+          "release legacy: the release was built from a tree that differs from its commit (unknown)"]
+[case.fail_release_built_dirty.files]
 'inputs.toml' = '''
-[release.edited]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "makefile.lst" = "m0" }, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "makefile.lst" = "m1", "cpp/oneapi/dal/kernel.cpp" = "k1" } }
+[release.built]
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [" M makefile.lst"], libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
 digests = { "libonedal_core.so.4.0" = "aa" }
-outputs = ["evidence.json"]
+[release.legacy]
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {}, libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
+digests = { "libonedal_core.so.4.0" = "aa" }
 '''
 
-[case.fail_release_untracked_source]
-expect = ["release added: files changed since x build: cpp/oneapi/dal/new.cpp, logs/a.txt; run x build"]
-[case.fail_release_untracked_source.files]
+# The tree is a git repository: an edit and an untracked file count; a results file and an ignored one do not.
+[case.fail_release_tree_not_clean]
+expect = ["release dirty: the tree differs from HEAD ( M makefile.lst, ?? cpp/oneapi/dal/new.cpp); a release is tested only from a clean tree"]
+[case.fail_release_tree_not_clean.files]
 'inputs.toml' = '''
-[release.added]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "logs/a.txt" = "a0" }, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { "logs/a.txt" = "a1", "cpp/oneapi/dal/new.cpp" = "n0" } }
+[release.dirty]
+stamp = { sha = "HEAD", changes = [], libraries = { "libonedal_core.so.4.0" = "aa" } }
 digests = { "libonedal_core.so.4.0" = "aa" }
-outputs = ["logs/build-20261129T000000Z"]
 '''
+"git/.gitignore" = '__work*'
+"git/makefile.lst" = 'a'
+"git/dev/gates/results/T0.json" = '{}'
+"work/makefile.lst" = 'b'
+"work/cpp/oneapi/dal/new.cpp" = 'int x;'
+"work/dev/gates/results/T0.json" = '{"name": "T0"}'
+"work/__work_t0/release.json" = '{}'
+
+[case.pass_release_clean_tree]
+[case.pass_release_clean_tree.files]
+'inputs.toml' = '''
+[release.clean]
+stamp = { sha = "HEAD", changes = [], libraries = { "libonedal_core.so.4.0" = "aa" } }
+digests = { "libonedal_core.so.4.0" = "aa" }
+'''
+"git/.gitignore" = '__work*'
+"git/makefile.lst" = 'a'
+"work/__work_t0/release.json" = '{}'
 
 [case.fail_release_library_changed]
-expect = ["release swapped: libraries changed since x build: libonedal_core.so.4.0, libonedal_thread.so.4.0"]
+expect = ["release swapped: libraries changed since x build: libonedal_core.so.4, libonedal_thread.so.4.0"]
 [case.fail_release_library_changed.files]
 'inputs.toml' = '''
 [release.swapped]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {}, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {} }
-digests = { "libonedal_core.so.4.0" = "cc", "libonedal_thread.so.4.0" = "dd" }
-'''
-
-[case.fail_release_symlink_retargeted]
-expect = ["release relinked: libraries changed since x build: libonedal_core.so.4"]
-[case.fail_release_symlink_retargeted.files]
-'inputs.toml' = '''
-[release.relinked]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {}, libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> libonedal_core.so.4.0" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {} }
-digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "-> /elsewhere/libonedal_core.so.4.0" }
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [], libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
+digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "cc", "libonedal_thread.so.4.0" = "dd" }
 '''
 
 [case.fail_release_no_stamp]
@@ -278,16 +279,6 @@ expect = ["release none: no __work_t0/release.json: the release was not built by
 [case.fail_release_no_stamp.files]
 'inputs.toml' = '''
 [release.none]
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = {} }
-digests = { "libonedal_core.so.4.0" = "aa" }
-'''
-
-[case.fail_release_mode_changed]
-expect = ["release chmod: files changed since x build: .ci/scripts/test.sh; run x build"]
-[case.fail_release_mode_changed.files]
-'inputs.toml' = '''
-[release.chmod]
-stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { ".ci/scripts/test.sh" = "s1 755" }, libraries = { "libonedal_core.so.4.0" = "aa" } }
-state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", files = { ".ci/scripts/test.sh" = "s1 644" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
 digests = { "libonedal_core.so.4.0" = "aa" }
 '''

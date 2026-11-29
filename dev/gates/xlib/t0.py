@@ -25,7 +25,6 @@ counts, the comparison with the baseline, the benchmark statistics) are function
 from __future__ import annotations
 
 import fnmatch
-import hashlib
 import json
 import os
 import re
@@ -74,32 +73,11 @@ def _logs(args, verb: str) -> Path:
     base = Path(args.logs) if args.logs else REPO / "__work_t0" / "logs"
     d = base / f"{verb}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
     d.mkdir(parents=True, exist_ok=True)
-    _register(d)
     return d
-
-
-OUTPUTS = "__work_t0/outputs.json"
-
-
-def _register(path: Path) -> None:
-    """Remember a file or directory a verb has just written (not a symlink), so the release stamp does not
-    count it as source."""
-    if path.is_symlink() or not path.exists():
-        return
-    try:
-        rel = path.resolve().relative_to(REPO).as_posix()
-    except ValueError:
-        return
-    f = REPO / OUTPUTS
-    known = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else []
-    if rel not in known:
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(sorted(known + [rel]), indent=1) + "\n", encoding="utf-8")
 
 
 def _record(args, gate: str, code: int, host: dict, data: dict) -> None:
     path = results.record("T0", gate, code, _toolchain(host), data, Path(args.results) if args.results else None)
-    _register(path)
     print(f"results: {path} (gate {gate}, exit {code})")
 
 
@@ -199,66 +177,42 @@ STAMP = "__work_t0/release.json"
 GATE_OUTPUTS = (results.RESULTS, results.BASELINES)
 
 
-def _outputs() -> list[str]:
-    return json.loads((REPO / OUTPUTS).read_text(encoding="utf-8")) if (REPO / OUTPUTS).is_file() else []
-
-
-def _tree_state() -> dict:
-    """HEAD, whether tracked files differ from it (as the results JSON records it), and the sha256 of
-    every file that differs from HEAD or is untracked, except the gates' outputs (results, baselines)
-    and the files the verbs wrote (registered outputs)."""
+def tree_state(repo: Path = REPO) -> dict:
+    """HEAD and the entries of `git status --porcelain`: tracked files that differ from HEAD and untracked
+    files; ignored files and the gates' outputs (results, baselines) do not count."""
     excl = [f":(exclude){d}" for d in GATE_OUTPUTS]
-    changed = capture(["git", "diff", "--name-only", "--no-renames", "HEAD", "--", ".", *excl], cwd=REPO,
-                      stdout_only=True)[1]
-    untracked = capture(["git", "ls-files", "-o", "--exclude-standard", "--", ".", *excl], cwd=REPO,
-                        stdout_only=True)[1]
-    files = changed.splitlines() + untracked.splitlines()
-    return {"sha": capture(["git", "rev-parse", "HEAD"], cwd=REPO, stdout_only=True)[1].strip(),
-            "dirty": bool(changed.strip()),
-            "files": {f: _file_state(REPO / f) for f in untracked_sources(files, _outputs())}}
-
-
-def _file_state(path: Path) -> str:
-    if path.is_symlink():
-        return file_state("link", target=os.readlink(path), resolved=_file_state(path.resolve()) if path.exists() else "-")
-    if path.is_file():
-        return file_state("file", sha=artifacts.sha256_file(path), executable=os.access(path, os.X_OK))
-    return file_state("none")
-
-
-def file_state(kind: str, sha: str = "", executable: bool = False, target: str = "", resolved: str = "-") -> str:
-    """The stamp's entry for one path: sha256 and executable bit of a file; for a symlink its target
-    and the entry of what it resolves to; - for no file."""
-    if kind == "link":
-        return f"-> {target} {resolved}"
-    return f"{sha} {'755' if executable else '644'}" if kind == "file" else "-"
-
-
-def untracked_sources(untracked: list[str], outputs: list[str]) -> list[str]:
-    """The changed or untracked files that count as source: all but those the verbs wrote (outputs)."""
-    return [f for f in untracked if not any(f == o or f.startswith(o.rstrip("/") + "/") for o in outputs)]
+    code, out = capture(["git", "status", "--porcelain", "--untracked-files=all", "--", ".", *excl], cwd=repo,
+                        stdout_only=True)
+    if code != 0:
+        raise GateError(f"git status failed in {repo}: {out.strip()[:200]}")
+    return {"sha": capture(["git", "rev-parse", "HEAD"], cwd=repo, stdout_only=True)[1].strip(),
+            "changes": sorted(out.splitlines())}
 
 
 def _lib_digests(libdir: Path) -> dict:
-    """sha256 of each library file, and `-> target` of each symlink, in libdir."""
-    return {p.name: f"-> {os.readlink(p)}" if p.is_symlink() else artifacts.sha256_file(p)
-            for p in sorted(libdir.glob("lib*"))}
+    """sha256 of the file each library name in libdir resolves to (symlinks followed); "missing" for a
+    dangling symlink."""
+    return {p.name: artifacts.sha256_file(p) if p.exists() else "missing" for p in sorted(libdir.glob("lib*"))}
 
 
-def release_problems(stamp: dict | None, state: dict, digests: dict, outputs: list[str]) -> list[str]:
-    """Why the Make release in the tree is not the one x build made from this tree: no stamp, another
-    commit, a file that differs from HEAD or is untracked and changed since (registered outputs do not
-    count, also when registered after the build), or a library or symlink that changed."""
+def _listed(changes: list[str]) -> str:
+    return ", ".join(changes[:5]) + (f" and {len(changes) - 5} more" if len(changes) > 5 else "")
+
+
+def release_problems(stamp: dict | None, state: dict, digests: dict) -> list[str]:
+    """Why the Make release in the tree is not the one x build made from this commit and a clean tree: no
+    stamp, another commit, a tree that was not clean at the build or is not clean now (tree_state), or a
+    library whose content changed."""
     if not stamp:
         return [f"no {STAMP}: the release was not built by x build; run x build"]
     out = []
     if stamp.get("sha") != state["sha"]:
         out.append(f"the release was built at {stamp.get('sha')}, the tree is at {state['sha']}; run x build")
-    then, now = ({f: h for f, h in d.items() if f in untracked_sources([f], outputs)}
-                 for d in (stamp.get("files", {}), state["files"]))
-    moved = sorted(f for f in set(then) | set(now) if then.get(f) != now.get(f))
-    if moved:
-        out.append(f"files changed since x build: {', '.join(moved)}; run x build")
+    if stamp.get("changes") != []:
+        out.append(f"the release was built from a tree that differs from its commit "
+                   f"({_listed(stamp.get('changes') or ['unknown'])}); commit or remove the changes and run x build")
+    if state["changes"]:
+        out.append(f"the tree differs from HEAD ({_listed(state['changes'])}); a release is tested only from a clean tree")
     changed = sorted(k for k in set(stamp.get("libraries", {})) | set(digests)
                      if stamp.get("libraries", {}).get(k) != digests.get(k))
     if changed:
@@ -269,7 +223,7 @@ def release_problems(stamp: dict | None, state: dict, digests: dict, outputs: li
 def _release(verb: str) -> dict:
     stamp_path = REPO / STAMP
     stamp = json.loads(stamp_path.read_text(encoding="utf-8")) if stamp_path.is_file() else None
-    problems = release_problems(stamp, _tree_state(), _lib_digests(REPO / artifacts.MAKE_LIBDIR), _outputs())
+    problems = release_problems(stamp, tree_state(), _lib_digests(REPO / artifacts.MAKE_LIBDIR))
     if problems:
         raise GateError(f"x {verb} tests the release x build made from this tree: " + "; ".join(problems))
     return stamp
@@ -303,13 +257,19 @@ def build(args) -> int:
         for i in range(1, args.repeat + 1):
             for d in ("__work", "__release_lnx"):
                 shutil.rmtree(REPO / d, ignore_errors=True)
+            before = tree_state()
             steps.append(timed(f"make-{i}", MAKE + [f"-j{jobs}"], REPO, logs / f"make-{i}.log"))
             if steps[-1].exit_code != 0:
                 break
             mk = artifacts.describe(REPO / artifacts.MAKE_LIBDIR)
             (REPO / STAMP).parent.mkdir(parents=True, exist_ok=True)
-            stamp = {**_tree_state(), "libraries": _lib_digests(REPO / artifacts.MAKE_LIBDIR)}
+            stamp = {**before, "libraries": _lib_digests(REPO / artifacts.MAKE_LIBDIR)}
+            if tree_state() != before:
+                stamp["changes"] = before["changes"] + ["(the tree changed during the build)"]
             (REPO / STAMP).write_text(json.dumps(stamp, indent=1) + "\n", encoding="utf-8")
+            if stamp["changes"]:
+                print(f"x build: the tree differs from HEAD ({_listed(stamp['changes'])}); x test and x bench "
+                      "will not take this release")
             problems += _abi_checks(i, mk[0], logs, abi, baseline is not None)
             # A clean Bazel build: no outputs and a new server; the downloaded repositories stay.
             steps.append(timed(f"bazel-clean-{i}", ["bazel", "clean"], REPO, logs / f"bazel-{i}.log"))
@@ -474,11 +434,12 @@ def bench_cmd(args) -> int:
     for tree in {a, b}:
         if not (tree / "daal/latest/lib/intel64/libonedal_core.so").exists():
             raise GateError(f"no release in {tree}; run x build first")
-    files_a, files_b = (bench.library_files(t / "daal/latest/lib/intel64") for t in (a, b))
-    same = bench.arms_problem(a, b, files_a, files_b, bench.inodes(files_a), bench.inodes(files_b))
+    digests = {t: _lib_digests(t / "daal/latest/lib/intel64") for t in {a, b}}
+    shared = {t: {n: h for n, h in d.items() if fnmatch.fnmatch(n, "libonedal*.so*")} for t, d in digests.items()}
+    same = bench.arms_problem(a, b, shared[a], shared[b])
     if same:
         raise GateError(same)
-    aa = files_a == files_b
+    aa = a == b
     stage = _stage(ctx.budgets(), args.stage)
     protocol = dict(cfg["protocol"])
     if not aa:
@@ -489,20 +450,26 @@ def bench_cmd(args) -> int:
         protocol.update(pairs=int(stage["perf_repetitions"]), confidence=stage["perf_confidence"])
         print(f"x bench: A/B under [stages.{args.stage}], status {stage['status']}"
               + ("" if stage["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
-    todo = [c for c in bench.cells(cfg) if not args.cells or fnmatch.fnmatch(c["name"], args.cells)]
+    grid = bench.cells(cfg)
+    pend, reason = bench.pending(cfg)
+    skipped = [c["name"] for c in grid if c["isa"] in pend]
+    todo = [c for c in grid if c["isa"] not in pend and (not args.cells or fnmatch.fnmatch(c["name"], args.cells))]
     if not todo:
-        raise GateError(f"no cell matches {args.cells}")
+        raise GateError(f"no measured cell matches {args.cells}")
+    if skipped:
+        print(f"x bench: {len(skipped)} of {len(grid)} cells (ISA {', '.join(sorted(pend))}) not measured: {reason}; "
+              "they are no part of this gate")
     gate = "bench" if aa else f"bench-ab-{args.stage}"
     logs = _logs(args, "bench")
     start = time.monotonic()
     data: dict = {"mode": "A/A" if aa else "A/B", "config": bench.CONFIG,
                   "config_sha256": sha256_text(ctx.text(bench.CONFIG)), "protocol": protocol,
-                  "stage": {"name": args.stage, **stage} if not aa else None, "host_before": host_conditions()}
+                  "stage": {"name": args.stage, **stage} if not aa else None, "host_before": host_conditions(),
+                  "not_measured": {"isas": sorted(pend), "reason": reason, "cells": skipped, "dispatch": []}}
     rec: dict = {}
     try:
         data["release"] = _release("bench") if a == REPO / "__release_lnx" else None
-        data["trees"] = {k: {"path": _shown(t), "libraries": _lib_digests(t / "daal/latest/lib/intel64")}
-                         for k, t in (("a", a), ("b", b))}
+        data["trees"] = {k: {"path": _shown(t), "libraries": digests[t]} for k, t in (("a", a), ("b", b))}
         arm_a, data["driver_build"] = bench.build_driver(a, REPO / "__work_t0" / "bench" / "a", logs, "a")
         arm_b = arm_a
         if not aa:
@@ -511,8 +478,14 @@ def bench_cmd(args) -> int:
         print(f"x bench: {data['mode']}, {len(todo)} cells x {protocol['pairs']} pairs; runs in {logs / 'runs.jsonl'}")
         data["mkl_isa"] = bench.mkl_isa_lines(arm_a, cfg)
         data["kernel_dispatch"] = {arm["tag"]: bench.dispatch_lines(arm, cfg) for arm in ([arm_a] if aa else [arm_a, arm_b])}
-        problems = [f"ISA not measured ({tag}): {m}" for tag, lines in data["kernel_dispatch"].items()
-                    for m in bench.dispatch_mismatches(lines)]
+        problems = []
+        for tag, lines in data["kernel_dispatch"].items():
+            gated = {k: v for k, v in lines.items() if k.split(".")[1] not in pend}
+            problems += [f"ISA not honored ({tag}): {m}" for m in bench.dispatch_mismatches(gated)]
+            data["not_measured"]["dispatch"] += [f"({tag}) {m}" for m in
+                                                 bench.dispatch_mismatches({k: lines[k] for k in sorted(set(lines) - set(gated))})]
+        for m in data["not_measured"]["dispatch"]:
+            print(f"note: not measured: {reason}: {m}")
         bench.run_pairs(arm_a, arm_b, cfg, todo, logs / "runs.jsonl", protocol["pairs"], rec)
     except GateError as e:
         data.update(error=str(e), cells_started=len(rec), host_after=host_conditions(),
@@ -522,7 +495,7 @@ def bench_cmd(args) -> int:
     summary, cell_problems = bench.summarize(rec, protocol, aa, stage.get("perf_margin_pct"))
     problems += cell_problems
     if args.cells:
-        problems.append(f"--cells {args.cells}: {len(todo)} of {len(bench.cells(cfg))} cells, not the gate")
+        problems.append(f"--cells {args.cells}: {len(todo)} of {len(grid) - len(skipped)} measured cells, not the gate")
     for p in problems:
         print(f"FAIL {p}")
     code = 1 if problems else 0

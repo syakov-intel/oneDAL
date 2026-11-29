@@ -20,9 +20,10 @@ cell passes if the interval's high end is at most +margin, fails if its low end 
 inconclusive otherwise, which is not a pass. Too few pairs for the confidence, a run on the wrong
 number of threads or with a oneDAL library that is not a library file of its arm's release, or a
 margin that is not a finite number fail (xlib/stats.py). The grid in
-dev/gates/bench/covariance.toml names pinning and an MKL ISA for every cell, and a request for an ISA
-is honored only if the probe saw that kernel instantiation run; a driver whose output is not one
-complete JSON line fails the run, and A and B may not share a library file (xlib/bench.py).
+dev/gates/bench/covariance.toml names pinning and an MKL ISA for every cell, and each pending ISA
+(not measured) is an ISA of the grid with a reason; a request for an ISA is honored only if the probe
+saw that kernel instantiation run; a driver whose output is not one complete JSON line fails the run,
+and distinct A and B trees must differ in their oneDAL shared libraries (xlib/bench.py).
 """
 
 import tomllib
@@ -61,7 +62,6 @@ def run(ctx):
         except GateError as e:
             out.append(str(e))
     for c in inputs.get("arms", []):
-        m = bench.arms_problem(Path(c["a"]), Path(c["b"]), c["files_a"], c["files_b"], c.get("ids_a", []),
-                               c.get("ids_b", []))
+        m = bench.arms_problem(Path(c["a"]), Path(c["b"]), c["libs_a"], c["libs_b"])
         out += [m] if m else []
     return out

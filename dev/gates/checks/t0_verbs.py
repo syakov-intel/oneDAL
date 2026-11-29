@@ -18,9 +18,11 @@
 They refuse a host that misses a T0 preflight row; a Bazel test step fails on a nonzero exit, no test
 or a test not PASSED (from --build_event_json_file); a package smoke test fails on a nonzero exit, a
 missing static or dynamic run, no passed example, a FAILED example or a failed CMake step
-(.ci/scripts/test.sh output); x test and x bench refuse a release x build did not make from this
-commit and tree state, or whose libraries changed since; the GNU time record gives wall time and peak RSS
-and `nm` the defined global symbols of an archive (xlib/t0.py, measure.py, artifacts.py).
+(.ci/scripts/test.sh output); x test and x bench refuse a release x build did not make at this
+commit from a clean tree (`git status`: no change to a tracked file, no untracked file; ignored files
+and the gates' results and baselines do not count), a tree that is not clean now, or libraries whose
+content changed since; the GNU time record gives wall time and peak RSS and `nm` the defined global
+symbols of an archive (xlib/t0.py, measure.py, artifacts.py).
 """
 
 import tomllib
@@ -44,16 +46,12 @@ def run(ctx):
     for name, s in sorted(inputs.get("smoke", {}).items()):
         out += t0.smoke_problems(name, s["exit_code"], t0.smoke_summary(s["log"]))
     for name, r in sorted(inputs.get("release", {}).items()):
-        out += [f"release {name}: {m}" for m in t0.release_problems(r.get("stamp"), r["state"], r["digests"],
-                                                                   r.get("outputs", []))]
-    for name, u in sorted(inputs.get("sources", {}).items()):
-        got = t0.untracked_sources(u["untracked"], u["outputs"])
-        if got != u["counted"]:
-            out.append(f"sources {name}: counts {got}, recorded {u['counted']}")
-    for name, f in sorted(inputs.get("file_state", {}).items()):
-        got = [t0.file_state(**e) for e in f["entries"]]
-        if len(set(got)) != len(got):
-            out.append(f"file_state {name}: entries that differ collect alike: {got}")
+        # Without a recorded state, the case's git/ and work/ files are the tree; stamp sha "HEAD" is its commit.
+        state = r["state"] if "state" in r else t0.tree_state(ctx.repo)
+        stamp = r.get("stamp")
+        if stamp and stamp.get("sha") == "HEAD":
+            stamp = {**stamp, "sha": ctx.repo_head}
+        out += [f"release {name}: {m}" for m in t0.release_problems(stamp, state, r["digests"])]
     for name, n in sorted(inputs.get("nm", {}).items()):
         got = artifacts.parse_nm_archive(n["text"])
         if got != n["symbols"]:

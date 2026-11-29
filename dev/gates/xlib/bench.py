@@ -59,9 +59,20 @@ def cells(cfg: dict) -> list[dict]:
     return out
 
 
+def pending(cfg: dict) -> tuple[set, str]:
+    """The ISAs whose cells x bench does not measure, and why (`[pending]` of the config)."""
+    p = cfg.get("pending", {})
+    return set(p.get("isas", [])), p.get("reason", "")
+
+
 def config_problems(cfg: dict) -> list[str]:
-    """A grid that names an unknown shape, ISA or thread count without pinning."""
+    """A grid that names an unknown shape, ISA or thread count without pinning; a pending ISA the grid
+    does not have, or without a reason."""
     errors = []
+    isas, reason = pending(cfg)
+    errors += [f"{CONFIG}: pending ISA {i} is not an ISA of the grid" for i in sorted(isas - set(cfg.get("isa", {})))]
+    if isas and not (isinstance(reason, str) and reason.strip()):
+        errors.append(f"{CONFIG}: [pending] names ISAs without a reason")
     pins = cfg.get("runner", {}).get("pinning", {})
     for c in cells(cfg) if all(s in cfg.get("shapes", {}) for g in cfg.get("grid", []) for s in g["shapes"]) else []:
         if str(c["threads"]) not in pins:
@@ -134,19 +145,12 @@ def library_files(libdir: Path) -> list[str]:
     return sorted({r for p in libdir.glob("libonedal*.so*") if os.path.isfile(r := os.path.realpath(p))})
 
 
-def inodes(files: list[str]) -> list[str]:
-    """`device:inode` of each file, so hard links to one file are one."""
-    return sorted({f"{os.stat(f).st_dev}:{os.stat(f).st_ino}" for f in files})
-
-
-def arms_problem(a: Path, b: Path, files_a: list[str], files_b: list[str], ids_a: list[str],
-                 ids_b: list[str]) -> str | None:
-    """Distinct trees asked for as A and B that share a library file, by path or by inode (a hard
-    link): B would measure A's libraries."""
-    shared = sorted(set(files_a) & set(files_b)) or sorted(set(ids_a) & set(ids_b))
-    if a != b and shared:
-        return (f"{b.as_posix()} and {a.as_posix()} share library files ({', '.join(shared[:2])}); an A/B run "
-                "needs two releases")
+def arms_problem(a: Path, b: Path, libs_a: dict, libs_b: dict) -> str | None:
+    """Distinct trees asked for as A and B whose oneDAL shared libraries (name -> sha256 of the file it
+    resolves to) are the same: B would measure what A measures, however the trees alias each other."""
+    if a != b and libs_a == libs_b:
+        return (f"{b.as_posix()} and {a.as_posix()} hold the same oneDAL shared libraries (sha256); an A/B run "
+                "needs two different releases")
     return None
 
 

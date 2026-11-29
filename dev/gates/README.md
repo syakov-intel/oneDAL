@@ -10,8 +10,7 @@ A check is `checks/<name>.py`, found by name:
 - `run(ctx)` returns one message per violation; an empty list means the rule holds.
 - `ctx` (`Ctx` in `xlib/core.py`) is the repository or a fixture case. Read files and changes
   through it (`files`, `text`, `toml`, `changes`, `base_text`); git-reading checks use `ctx.repo`.
-- `TREE_CHECK = False` keeps it out of `x check`; `RUNS_IN` names where it runs (`x check --list`);
-  `x check <name> --results FILE` records one check, and refuses while its `REQUIRES` file is missing.
+- `TREE_CHECK = False` keeps it out of `x check`; `RUNS_IN` names where it runs (`x check --list`).
 
 ## Fixtures
 

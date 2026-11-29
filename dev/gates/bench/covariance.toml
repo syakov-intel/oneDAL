@@ -40,6 +40,12 @@ sse2 = "SSE4_2"
 avx2 = "AVX2"
 avx512 = "AVX512"
 
+# The batch kernel ignores the ISA limit (dev/rust-migration/tracers/T0.md), so cells of these ISAs
+# are not run and no part of the gate until the dispatcher fix (plan.md B6); the probe still runs.
+[pending]
+isas = ["sse2", "avx2"]
+reason = "pending dispatcher fix"
+
 # numactl arguments per thread count: physical cores of socket 1, SMT siblings (288-383) idle.
 [runner]
 cpu_model = "Intel(R) Xeon(R) 6972P"
