@@ -292,7 +292,7 @@ def report(host: dict, out) -> tuple[int, list[Row]]:
 
 
 def _run(path: str, args: list[str], timeout: int = 300) -> tuple[int | None, str]:
-    """(exit status, stdout and stderr) of a version command, status None if it did not run; bazelisk
+    """(exit status, stdout and stderr) of a version command (or sysctl), status None if it did not run; bazelisk
     installed as bazel may first fetch the pinned Bazel."""
     try:
         proc = subprocess.run([path, *args], cwd=REPO, capture_output=True, stdin=subprocess.DEVNULL,
