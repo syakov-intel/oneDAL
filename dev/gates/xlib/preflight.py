@@ -47,7 +47,7 @@ TOOLS = [
     ("make", "T0", [("make", ["--version"], "")], "INSTALL.md:67; .ci/scripts/build.sh:290"),
     ("icx", "T0", [("icx", ["--version"], "")],
      f"{CI}:104 (--compiler icx); dev/make/compiler_definitions/icx.mkl.32e.mk:71"),
-    ("icpx", "T0", [("icpx", ["--version"], "")], ".ci/scripts/build.sh:166-168 (CC=icx CXX=icpx)"),
+    ("icpx", "T0", [("icpx", ["--version"], "")], ".ci/scripts/build.sh:162-164 (CC=icx CXX=icpx)"),
     ("gcc >= 11 or clang >= 14", "T0", [("gcc", ["--version"], ">=11"), ("clang", ["--version"], ">=14")],
      f"dev/bazel/README.md:60 (Bazel host compiler); {CI}:368-370 (covariance on gcc 11)"),
     ("bazel == .bazelversion, or bazelisk", "T0",
@@ -57,7 +57,7 @@ TOOLS = [
     ("cmake >= 3.5", "T0", [("cmake", ["--version"], ">=3.5")],
      f"{T0}:7-8 (package smoke test); .ci/scripts/test.sh:282; examples/oneapi/cpp/CMakeLists.txt:17"),
     ("nm", "T0", [("nm", ["--version"], "")], f"{T0}:10-11 (full export list)"),
-    ("readelf", "T0", [("readelf", ["--version"], "")], f"{T0}:12 (versions, SONAME); {CI}:441"),
+    ("readelf", "T0", [("readelf", ["--version"], "")], f"{T0}:12 (versions, SONAME); {CI}:435"),
     ("abidiff (libabigail)", "T0", [("abidiff", ["--version"], "")],
      f"{T0}:12 (ABI); .ci/scripts/abi_check.sh:43; {CI}:168"),
     ("GNU time", "T0", [("time", ["--version"], "GNU")], f"{T0}:13 (peak memory, time -v)"),
@@ -76,7 +76,7 @@ TOOLS = [
 # (item, need, the variable a root comes from or "", default oneAPI component, marker files, source).
 LIBRARIES = [
     ("MKL", "T0", ["MKLROOT"], "mkl", ["include/mkl_version.h"],
-     "dev/make/deps.mkl.mk:21 (MKLROOT); .ci/scripts/build.sh:177-185"),
+     "dev/make/deps.mkl.mk:21 (MKLROOT); .ci/scripts/build.sh:180-186"),
     ("TBB", "T0", ["__deps/tbb/lnx", "TBBROOT"], "tbb", ["include/oneapi/tbb/version.h", "include/tbb/version.h"],
      "makefile:249-251 (__deps/tbb or TBBROOT); INSTALL.md:60"),
     ("oneDPL", "T0", ["DPL_ROOT"], "dpl",
@@ -193,12 +193,12 @@ def evaluate(host: dict) -> list[Row]:
     py = host.get("python", "")
     ram, disk = host.get("ram_bytes"), host.get("disk_free_bytes")
     rows = [
-        Row("T0", "Linux x86-64 host", linux, "-", f"{os_name} {arch}", f"{T0}:17,28"),
+        Row("T0", "Linux x86-64 host", linux, "-", f"{os_name} {arch}", f"{T0}:17,43"),
         Row("info", "cpu", None, "-", f"{host.get('cpu_model') or '?'}; {' '.join(sorted(flags)) or 'no ISA flags'}", ""),
         Row("T0", "avx2", "avx2" in flags, "-", "in cpu flags" if "avx2" in flags else "not in cpu flags",
             f"{CI}:326,429,540 (bazel test --cpu=avx2)"),
         Row("later", "avx512f", "avx512f" in flags, "-", "in cpu flags" if "avx512f" in flags else "not in cpu flags",
-            "dev/rust-migration/tracers/T2.md:12 (tiers SSE2, AVX2, AVX-512)"),
+            "dev/rust-migration/tracers/T2.md:13 (tiers SSE2, AVX2, AVX-512)"),
         Row("info", "cores (logical)", None, str(host.get("cores", "?")), "", ""),
         Row("info", "RAM", None, f"{ram / 2**30:.1f} GiB" if ram else "?", "", ""),
         Row("info", "free disk", None, f"{disk / 2**30:.1f} GiB" if disk else "?", host.get("repo", ""), ""),

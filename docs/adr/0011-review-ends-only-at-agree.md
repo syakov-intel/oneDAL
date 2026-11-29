@@ -41,9 +41,9 @@ that rule; everything else in 0010 is unchanged.
 - Zones and the bring-up mode follow ADR 0009.
 
 ## Evidence
-- `dev/gates/fixtures/review_record/`: `fail_dismissal_settles_nothing`, `fail_dismissed_verification`
-  and `fail_dismissed_beside_agree` fail with the 0010 rule and pass with this one; the rebuttal cases
-  (`pass_rebuttal_round`, `pass_chain_after_rebuttal`, `pass_rebuttal_rounds_many`) still pass.
+- `dev/gates/fixtures/review_record/`: `x review --enforce` rejects `fail_dismissal_settles_nothing`,
+  `fail_dismissed_verification` and `fail_dismissed_beside_agree`, which it accepts with the 0010 rule
+  restored; the rebuttal cases (`pass_rebuttal_round`, `pass_chain_after_rebuttal`, ...) still pass.
 - The recorded review of base 80f749ce4 used no dismissal and ended in AGREE at bd863daa9;
   `x review --enforce --base 80f749ce4 --head bd863daa9` still exits 0.
 - Evidence for the confinement and the pending items: ADR 0010.
