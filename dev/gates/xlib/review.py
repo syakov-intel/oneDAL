@@ -240,11 +240,12 @@ def passed_on(chains: dict[str, tuple[list[dict], str | None]]) -> set[str]:
 
 
 def round_to_follow(records: list[dict], base: str, prior_sha: str, final_sha: str, author: str | None,
-                    reviewer: str | None, diff_of=None, since: str = "HEAD") -> tuple[dict | None, str | None]:
+                    reviewer: str | None, diff_of=None, since: str = "HEAD",
+                    mode: str = "bring-up") -> tuple[dict | None, str | None]:
     """The round of diff prior_sha with head since that a new verification round of the fixes up to
     final_sha follows: of those that stand, one with findings no other round was shown, else the latest."""
-    cands = [r for r in records if _round_of(r, base, prior_sha, author, reviewer, "bring-up")]
-    chains = {r["_file"]: chain(r, records, diff_of, "bring-up", since) for r in cands}
+    cands = [r for r in records if _round_of(r, base, prior_sha, author, reviewer, mode)]
+    chains = {r["_file"]: chain(r, records, diff_of, mode, since) for r in cands}
     standing = [r for r in cands if not chains[r["_file"]][1]]
     if not standing:
         why = chains[cands[-1]["_file"]][1] if cands else None
@@ -253,7 +254,7 @@ def round_to_follow(records: list[dict], base: str, prior_sha: str, final_sha: s
     shown = passed_on(chains)
     anchor = max(standing, key=lambda r: (open_findings(r) and r["_file"] not in shown, str(r.get("created_utc", ""))))
     links = [anchor] + chains[anchor["_file"]][0]
-    return anchor, _link_problem(records, base, prior_sha, final_sha, author, reviewer, "bring-up", links, ())
+    return anchor, _link_problem(records, base, prior_sha, final_sha, author, reviewer, mode, links, ())
 
 
 def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, mode: str = "bring-up",
@@ -355,7 +356,7 @@ def _tree_state(repo: Path) -> str:
 
 
 def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_tree: bool = False,
-               repo: Path = REPO, since: str | None = None) -> Path | None:
+               repo: Path = REPO, since: str | None = None, mode: str = "bring-up") -> Path | None:
     """Review base..head (full SHAs); the reviewer reads the diff and the files, and runs no change code.
     With since (the head of a recorded round, full or verification), review only the fixes since..head;
     the record still covers base..head and names the round it follows."""
@@ -374,7 +375,7 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
         prior = diff_sha256(base, since, repo)
         records = load_records(store(repo))
         anchor, problem = round_to_follow(records, base, prior, final, author, reviewer,
-                                          diff_of=diff_checker(head, repo), since=since)
+                                          diff_of=diff_checker(head, repo), since=since, mode=mode)
         if problem:
             raise GateError(f"no verification round: {problem}")
         shown = since

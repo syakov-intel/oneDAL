@@ -137,7 +137,8 @@ def _review(args) -> int:
     if author not in review.VENDORS:
         raise GateError("no Co-Authored-By trailer names a vendor; pass --author anthropic|openai")
     since = review.resolve(args.fixes_since) if args.fixes_since else None
-    path = review.run_review(base, head, author, dry_run=args.dry_run, trust_tree=args.trust_tree_config, since=since)
+    path = review.run_review(base, head, author, dry_run=args.dry_run, trust_tree=args.trust_tree_config, since=since,
+                             mode=zone.mode(Ctx(root=REPO, base=base)))
     if path:
         rec = path.read_text(encoding="utf-8")
         print(f"record: {path}\n{rec}")
