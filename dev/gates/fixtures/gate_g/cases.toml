@@ -31,7 +31,7 @@ isas = ["avx512"]
 options = ["cov"]
 '''
 'tree/dev/gates/results/T0.json' = '''
-{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "protocol": {"precision_pct": 1.0}}}]}
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "protocol": {"precision_pct": 1.0}, "cells": [{"cell": "tall.f64.avx512.t1.cov", "ok": true}, {"cell": "tall.f64.avx512.t96.cov", "ok": true}]}}]}
 '''
 
 [case.fail_no_aa]
@@ -51,6 +51,14 @@ expect = ["no-go: the A/A precision +-5.0% cannot resolve a margin of 2%"]
 [case.fail_coarse_aa.files]
 'tree/dev/gates/results/T0.json' = '''
 {"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "protocol": {"precision_pct": 5.0}}}]}
+'''
+
+# T0's A/A run may pass with pending cells left out; gate G still needs every cell of the grid.
+[case.fail_aa_cells_pending]
+expect = ["no-go: the A/A run reached its precision in 1 of 2 cells of the grid; 1 not measured or imprecise"]
+[case.fail_aa_cells_pending.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "protocol": {"precision_pct": 1.0}, "cells": [{"cell": "tall.f64.avx512.t1.cov", "ok": true}], "not_measured": {"cells": ["tall.f64.avx512.t96.cov"]}}}]}
 '''
 
 [case.pass_inactive]

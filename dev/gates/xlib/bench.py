@@ -69,12 +69,13 @@ def config_problems(cfg: dict) -> list[str]:
     """A grid that names an unknown shape, ISA or thread count without pinning; a pending ISA the grid
     does not have, or without a reason."""
     errors = []
+    pins = cfg.get("runner", {}).get("pinning", {})
+    grid = cells(cfg) if all(s in cfg.get("shapes", {}) for g in cfg.get("grid", []) for s in g["shapes"]) else []
     isas, reason = pending(cfg)
-    errors += [f"{CONFIG}: pending ISA {i} is not an ISA of the grid" for i in sorted(isas - set(cfg.get("isa", {})))]
+    errors += [f"{CONFIG}: pending ISA {i} is not an ISA of the grid" for i in sorted(isas - {c["isa"] for c in grid})]
     if isas and not (isinstance(reason, str) and reason.strip()):
         errors.append(f"{CONFIG}: [pending] names ISAs without a reason")
-    pins = cfg.get("runner", {}).get("pinning", {})
-    for c in cells(cfg) if all(s in cfg.get("shapes", {}) for g in cfg.get("grid", []) for s in g["shapes"]) else []:
+    for c in grid:
         if str(c["threads"]) not in pins:
             errors.append(f"{CONFIG}: no pinning for {c['threads']} threads ({c['name']})")
         if c["isa"] not in cfg.get("isa", {}):
@@ -145,13 +146,37 @@ def library_files(libdir: Path) -> list[str]:
     return sorted({r for p in libdir.glob("libonedal*.so*") if os.path.isfile(r := os.path.realpath(p))})
 
 
-def arms_problem(a: Path, b: Path, libs_a: dict, libs_b: dict) -> str | None:
-    """Distinct trees asked for as A and B whose oneDAL shared libraries (name -> sha256 of the file it
-    resolves to) are the same: B would measure what A measures, however the trees alias each other."""
-    if a != b and libs_a == libs_b:
-        return (f"{b.as_posix()} and {a.as_posix()} hold the same oneDAL shared libraries (sha256); an A/B run "
-                "needs two different releases")
+def arm_libraries(arm: dict, cfg: dict) -> list[str]:
+    """The oneDAL library files one short run of the arm's driver maps, each a library file of the arm's
+    release; every run of the arm must map exactly these (stats.run_problems)."""
+    isa = next(c["isa"] for c in cells(cfg) if c["isa"] not in pending(cfg)[0])
+    cell = {"name": f"libraries-{arm['tag']}", "rows": 1000, "cols": 16, "threads": 1, "dtype": "f64",
+            "isa": isa, "options": "cov", "seed": 1}
+    loaded = sorted(set(_run(arm, cfg, cell, 1, 0)["loaded"]))
+    stray = [f for f in loaded if f not in arm["files"]]
+    if not loaded or stray:
+        raise GateError(f"arm {arm['tag']} mapped {', '.join(stray) or 'no oneDAL library'}, not a library of its release")
+    return loaded
+
+
+def arms_problem(a: Path, b: Path, sums_a: list[str], sums_b: list[str]) -> str | None:
+    """Distinct trees asked for as A and B whose drivers map oneDAL libraries of the same content (the
+    sha256 of the files each arm's runs map): B would measure what A measures, however the trees alias
+    each other."""
+    if a != b and sorted(sums_a) == sorted(sums_b):
+        return (f"{b.as_posix()} and {a.as_posix()}: the runs of both map oneDAL libraries of the same content "
+                "(sha256); an A/B run needs two different releases")
     return None
+
+
+def _probe(arm: dict, cfg: dict, cell: dict, env: dict) -> dict | str:
+    """One short run of cell for a probe; for a pending ISA a failed run is its message, not an error."""
+    try:
+        return _run(arm, cfg, cell, 1, 0, env)
+    except GateError as e:
+        if cell["isa"] not in pending(cfg)[0]:
+            raise
+        return f"probe failed: {e}"
 
 
 def mkl_isa_lines(arm: dict, cfg: dict) -> dict:
@@ -160,8 +185,8 @@ def mkl_isa_lines(arm: dict, cfg: dict) -> dict:
     for isa in sorted({c["isa"] for c in cells(cfg)}):
         cell = {"name": f"mkl-{isa}", "rows": 1000, "cols": 16, "threads": 1, "dtype": "f64", "isa": isa,
                 "options": "cov", "seed": 1}
-        run = _run(arm, cfg, cell, 1, 0, {"MKL_VERBOSE": "1"})
-        out[isa] = [s for s in run["other"] if "oneMKL" in s][:2] or ["no MKL_VERBOSE line"]
+        run = _probe(arm, cfg, cell, {"MKL_VERBOSE": "1"})
+        out[isa] = [run] if isinstance(run, str) else [s for s in run["other"] if "oneMKL" in s][:2] or ["no MKL_VERBOSE line"]
     return out
 
 
@@ -175,9 +200,17 @@ def dispatch_lines(arm: dict, cfg: dict) -> dict:
         if key in out:
             continue
         cell = {**c, "name": f"probe-{key}", "rows": 1000, "cols": 16, "threads": 1, "options": "cov", "seed": 1}
-        run = _run(arm, cfg, cell, 1, 0, {"LD_PRELOAD": str(probe)})
-        out[key] = sorted({s.split(": ", 1)[1] for s in run["other"] if s.startswith("isa_probe: ")}) or ["no probe line"]
+        run = _probe(arm, cfg, cell, {"LD_PRELOAD": str(probe)})
+        out[key] = [run] if isinstance(run, str) else (
+            sorted({s.split(": ", 1)[1] for s in run["other"] if s.startswith("isa_probe: ")}) or ["no probe line"])
     return dict(sorted(out.items()))
+
+
+def dispatch_problems(lines: dict, pend: set) -> tuple[list[str], list[str]]:
+    """(problems, notes): a request of a gated ISA that the probe does not show honored fails the run; one
+    of a pending ISA, a failed probe included, is only a note."""
+    gated = {k: v for k, v in lines.items() if k.split(".")[1] not in pend}
+    return dispatch_mismatches(gated), dispatch_mismatches({k: lines[k] for k in sorted(set(lines) - set(gated))})
 
 
 def dispatch_mismatches(lines: dict) -> list[str]:

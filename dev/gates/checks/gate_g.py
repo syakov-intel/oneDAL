@@ -20,7 +20,8 @@ the C++ arm: `margin_pct`, `config_sha256` and the A/B verdict of every cell of 
 dev/gates/bench/covariance.toml (`cells`), whether each arm passes [stages.S2] (`stage_s2`), the
 normalized bytes of `libonedal_core.so` and `libonedal_core.a` per arm (`normalized_bytes`), the
 defects and lines per arm, and `unsafe_outside_ffi_isa`. The A/A entry `bench` of
-dev/gates/results/T0.json must have passed for that grid at a precision of at most half the margin.
+dev/gates/results/T0.json must have passed for that grid at a precision of at most half the margin,
+with every cell of the grid measured and within it (pending cells count against a go).
 Every message is a reason for a no-go.
 """
 
@@ -86,6 +87,11 @@ def run(ctx):
     elif not (number(precision) and 0 < precision and 2 * precision <= g["max_perf_cost_pct"]):
         out.append(f"no-go: the A/A precision +-{precision}% cannot resolve a margin of {g['max_perf_cost_pct']}% "
                    "(it must be at most half of it)")
+    else:
+        held = {c.get("cell") for c in aa["data"].get("cells") or [] if isinstance(c, dict) and c.get("ok") is True}
+        if grid - held:
+            out.append(f"no-go: the A/A run reached its precision in {len(grid & held)} of {len(grid)} cells of the "
+                       f"grid; {len(grid - held)} not measured or imprecise")
     out += [f"no-go: the {arm} arm does not pass [stages.S2] against the legacy kernel" for arm in ARMS
             if s2.get(arm) is not True]
     for lib in LIBS:

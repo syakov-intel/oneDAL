@@ -18,12 +18,12 @@
 A/A: the median interval of d = ln(t_B / t_A) at the confidence lies within +-precision_pct. A/B: the
 cell passes if the interval's high end is at most +margin, fails if its low end is above it, and is
 inconclusive otherwise, which is not a pass. Too few pairs for the confidence, a run on the wrong
-number of threads or with a oneDAL library that is not a library file of its arm's release, or a
-margin that is not a finite number fail (xlib/stats.py). The grid in
-dev/gates/bench/covariance.toml names pinning and an MKL ISA for every cell, and each pending ISA
-(not measured) is an ISA of the grid with a reason; a request for an ISA is honored only if the probe
-saw that kernel instantiation run; a driver whose output is not one complete JSON line fails the run,
-and distinct A and B trees must differ in their oneDAL shared libraries (xlib/bench.py).
+number of threads or not mapping exactly the oneDAL library files of its arm, or a margin that is
+not a finite number fail (xlib/stats.py). The grid in dev/gates/bench/covariance.toml names pinning
+and an MKL ISA for every cell, and each pending ISA (not measured) is an ISA of the grid with a
+reason; a request for a gated ISA is honored only if the probe saw that kernel instantiation run (a
+pending ISA's probe is a note); a driver whose output is not one complete JSON line fails the run,
+and distinct A and B must map oneDAL libraries of different content (xlib/bench.py).
 """
 
 import tomllib
@@ -55,13 +55,13 @@ def run(ctx):
             out.append(f"calibrate {c['t_iter']} s: {got} timed calls, recorded {c['iters']}")
     if "config" in inputs:
         out += bench.config_problems(inputs["config"])
-    out += bench.dispatch_mismatches(inputs.get("dispatch", {}))
+    out += bench.dispatch_problems(inputs.get("dispatch", {}), set(inputs.get("dispatch_pending", [])))[0]
     for c in inputs.get("parse", []):
         try:
             bench.parse_run(c["name"], c["code"], c["out"])
         except GateError as e:
             out.append(str(e))
     for c in inputs.get("arms", []):
-        m = bench.arms_problem(Path(c["a"]), Path(c["b"]), c["libs_a"], c["libs_b"])
+        m = bench.arms_problem(Path(c["a"]), Path(c["b"]), c["sums_a"], c["sums_b"])
         out += [m] if m else []
     return out

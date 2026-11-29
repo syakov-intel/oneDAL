@@ -40,7 +40,11 @@ def _check(args) -> int:
         print(f"fixtures: {bad} failed" if bad else "fixtures: all passed")
         return 1 if bad else 0
     ctx = Ctx(root=REPO, base=args.base)
-    print(f"x check (base {ctx.base_ref()[:12]}, mode {zone.mode(ctx)})")
+    try:
+        mode = zone.mode(ctx)
+    except Exception as e:  # noqa: BLE001
+        mode = f"unreadable ({type(e).__name__})"
+    print(f"x check (base {ctx.base_ref()[:12]}, mode {mode})")
     failed = 0
     for c in checks:
         if args.names and c.name not in args.names:

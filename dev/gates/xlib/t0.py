@@ -434,11 +434,6 @@ def bench_cmd(args) -> int:
     for tree in {a, b}:
         if not (tree / "daal/latest/lib/intel64/libonedal_core.so").exists():
             raise GateError(f"no release in {tree}; run x build first")
-    digests = {t: _lib_digests(t / "daal/latest/lib/intel64") for t in {a, b}}
-    shared = {t: {n: h for n, h in d.items() if fnmatch.fnmatch(n, "libonedal*.so*")} for t, d in digests.items()}
-    same = bench.arms_problem(a, b, shared[a], shared[b])
-    if same:
-        raise GateError(same)
     aa = a == b
     stage = _stage(ctx.budgets(), args.stage)
     protocol = dict(cfg["protocol"])
@@ -469,21 +464,27 @@ def bench_cmd(args) -> int:
     rec: dict = {}
     try:
         data["release"] = _release("bench") if a == REPO / "__release_lnx" else None
-        data["trees"] = {k: {"path": _shown(t), "libraries": digests[t]} for k, t in (("a", a), ("b", b))}
+        data["trees"] = {k: {"path": _shown(t), "libraries": _lib_digests(t / "daal/latest/lib/intel64")}
+                         for k, t in (("a", a), ("b", b))}
         arm_a, data["driver_build"] = bench.build_driver(a, REPO / "__work_t0" / "bench" / "a", logs, "a")
         arm_b = arm_a
         if not aa:
             arm_b, more = bench.build_driver(b, REPO / "__work_t0" / "bench" / "b", logs, "b")
             data["driver_build"] += more
+        for arm in [arm_a] if aa else [arm_a, arm_b]:
+            arm["files"] = bench.arm_libraries(arm, cfg)
+        data["loaded"] = {k: {f: artifacts.sha256_file(Path(f)) for f in arm["files"]} for k, arm in (("a", arm_a), ("b", arm_b))}
+        same = bench.arms_problem(a, b, list(data["loaded"]["a"].values()), list(data["loaded"]["b"].values()))
+        if same:
+            raise GateError(same)
         print(f"x bench: {data['mode']}, {len(todo)} cells x {protocol['pairs']} pairs; runs in {logs / 'runs.jsonl'}")
         data["mkl_isa"] = bench.mkl_isa_lines(arm_a, cfg)
         data["kernel_dispatch"] = {arm["tag"]: bench.dispatch_lines(arm, cfg) for arm in ([arm_a] if aa else [arm_a, arm_b])}
         problems = []
         for tag, lines in data["kernel_dispatch"].items():
-            gated = {k: v for k, v in lines.items() if k.split(".")[1] not in pend}
-            problems += [f"ISA not honored ({tag}): {m}" for m in bench.dispatch_mismatches(gated)]
-            data["not_measured"]["dispatch"] += [f"({tag}) {m}" for m in
-                                                 bench.dispatch_mismatches({k: lines[k] for k in sorted(set(lines) - set(gated))})]
+            bad, notes = bench.dispatch_problems(lines, pend)
+            problems += [f"ISA not honored ({tag}): {m}" for m in bad]
+            data["not_measured"]["dispatch"] += [f"({tag}) {m}" for m in notes]
         for m in data["not_measured"]["dispatch"]:
             print(f"note: not measured: {reason}: {m}")
         bench.run_pairs(arm_a, arm_b, cfg, todo, logs / "runs.jsonl", protocol["pairs"], rec)
