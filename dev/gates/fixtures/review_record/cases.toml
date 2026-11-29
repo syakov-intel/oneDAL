@@ -586,6 +586,55 @@ trailer_vendor = "anthropic"
 dismiss = "B1: the inventory counts files, not call sites; stated in its header."
 '''
 
+# A later record the dismissal cannot settle (tree config, enforced mode) does not hide the earlier one.
+[case.pass_dismiss_skips_unsettleable]
+[case.pass_dismiss_skips_unsettleable.files]
+'records/review.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "dddddddddddddddddddddddddddddddddddddddd",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "tree",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review.txt",
+  "dismissal": null
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "enforced"
+trailer_vendor = "anthropic"
+dismiss = "B1: out of scope for this change."
+'''
+
 [case.pass_enforced_base_config]
 [case.pass_enforced_base_config.files]
 'review-case.toml' = '''

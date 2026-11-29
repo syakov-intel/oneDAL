@@ -265,8 +265,8 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
 
 def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | None, reason: str,
                      mode: str = "bring-up") -> Path:
-    """Write a dismissal onto the CHANGES REQUIRED record it settles; refuse one enforce() would not honor
-    on that record alone, whatever the other records of the diff say."""
+    """Write a dismissal onto the last CHANGES REQUIRED record it settles on its own, whatever the other
+    records of the diff say; refuse when enforce() would honor it on none."""
     if not written_reason(reason):
         raise GateError("dismissal not written: the reason is empty")
     records = load_records(directory)
@@ -275,14 +275,16 @@ def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | No
                and r.get("author_vendor") == author and r.get("reviewer_vendor") == OTHER[author]]
     if not targets:
         raise GateError("dismissal not written: " + "; ".join(enforce(records, base, diff_sha, author, mode)))
-    target = targets[-1]
-    if target.get("verdict") != "CHANGES REQUIRED":
-        raise GateError(f"dismissal not written: {target['_file']} records verdict {target.get('verdict')!r}; "
+    eligible = [r for r in targets if r.get("verdict") == "CHANGES REQUIRED"]
+    if not eligible:
+        raise GateError(f"dismissal not written: {targets[-1]['_file']} records verdict {targets[-1].get('verdict')!r}; "
                         "only a CHANGES REQUIRED verdict can be dismissed")
+    problems = {r["_file"]: enforce([dict(r, dismissal=reason)], base, diff_sha, author, mode) for r in eligible}
+    target = next((r for r in reversed(eligible) if not problems[r["_file"]]), None)
+    if target is None:
+        raise GateError("dismissal not written: it would not settle "
+                        + "; ".join(f"{f}: {'; '.join(p)}" for f, p in problems.items()))
     target["dismissal"] = reason
-    problems = enforce([target], base, diff_sha, author, mode)
-    if problems:
-        raise GateError(f"dismissal not written: it would not settle {target['_file']}: " + "; ".join(problems))
     path = directory / target.pop("_file")
     target.pop("_output", None)
     path.write_text(json.dumps(target, indent=2) + "\n", encoding="utf-8")

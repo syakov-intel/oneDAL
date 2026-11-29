@@ -33,11 +33,14 @@ def run(ctx):
         mode = meta.get("mode", "bring-up")
         if "dismiss" in meta:
             # `x review --dismiss <reason>` on these records, then enforcement on what it wrote.
+            before = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}
             try:
                 review.attach_dismissal(ctx.case / "records", meta["base_sha"], meta["diff_sha256"], author,
                                         meta["dismiss"], mode)
             except GateError as e:
-                return [str(e)]
+                # A refusal that still wrote a record must not show the message the fail case expects.
+                after = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}
+                return [str(e)] if after == before else ["a refused dismissal changed the records"]
         records = review.load_records(ctx.case / "records")
         return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, mode)
     base = review.resolve(ctx.base_ref(), ctx.repo)
