@@ -22,9 +22,9 @@ enforces nothing. Phase E through gate G is experimental work run fully by AI.
 - Bring-up mode (`mode = "bring-up"` in `dev/gates/budgets.toml`): AI may change every zone,
   including red; nothing is blocked. Each change to a would-be-red file needs a reason in
   `dev/gates/red-zone-changes.toml` bound to the file's old and new sha256; `x zone --report`
-  lists path, both hashes, old value, new value and reason. With `since`, a `new` that a ledger
-  committed after the base gave the file, the reason covers only since -> new; earlier reasons
-  stay in the ledger's git history, so a reason does not grow with each change.
+  lists path, both hashes, old value, new value and reason. With `since`, the `new` of an entry
+  that held in a ledger committed after the base, the reason covers only since -> new; earlier
+  reasons stay in the ledger's git history, so a reason does not grow with each change.
 - Enforced mode (`mode = "enforced"`, after a go at gate G): a named human lands red files;
   enforcement is `x zone` run in CI from the trusted base, not from PR code.
 

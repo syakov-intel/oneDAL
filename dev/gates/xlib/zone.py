@@ -191,24 +191,56 @@ def values_changed(path: str, old: str | None, new: str | None) -> list[str]:
     return ["no change after LF normalization (line endings or file mode only)"]
 
 
-def _earlier_news(ctx: Ctx, path: str) -> set[str]:
-    """Every `new` the ledger gave path in a commit after the base (fixture: ledger-history/*.toml)."""
-    if "ledger_texts" not in ctx._cache:
+def _digest(text: str | None, mode: str | None) -> str:
+    """The ledger form of a file state: sha256 (LF), " mode <m>" unless 100644, or (absent)."""
+    if text is None:
+        return ABSENT
+    return sha256_text(text) if mode in (None, "100644") else f"{sha256_text(text)} mode {mode}"
+
+
+def _ledger_history(ctx: Ctx) -> list:
+    """(ledger text, path -> (text, mode)) for each commit after the base that changed the ledger, oldest
+    first; a fixture lists such commits as trees ledger-history/<n>/ (modes 100644)."""
+    if "ledger_history" not in ctx._cache:
+        out = []
         if ctx.fixture:
-            texts = [p.read_text(encoding="utf-8") for p in sorted((ctx.case / "ledger-history").glob("*.toml"))]
+            for d in sorted(x for x in (ctx.case / "ledger-history").glob("*") if x.is_dir()):
+                def at(rel, d=d):
+                    f = d / rel
+                    return (normalize(f.read_text(encoding="utf-8")), "100644") if f.is_file() else (None, None)
+                out.append((at(RED_LEDGER)[0] or "", at))
         else:
-            shas = git("log", "--format=%H", f"{ctx.base_ref()}..HEAD", "--", RED_LEDGER, cwd=ctx.root).split()
-            procs = [run(["git", "show", f"{s}:{RED_LEDGER}"], cwd=ctx.root, check=False) for s in shas]
-            texts = [p.stdout.decode("utf-8", "replace") for p in procs if p.returncode == 0]
-        ctx._cache["ledger_texts"] = [normalize(x) for x in texts]
-    news = set()
-    for text in ctx._cache["ledger_texts"]:
+            for sha in git("log", "--reverse", "--format=%H", f"{ctx.base_ref()}..HEAD", "--", RED_LEDGER,
+                           cwd=ctx.root).split():
+                def at(rel, sha=sha):
+                    proc = run(["git", "show", f"{sha}:{rel}"], cwd=ctx.root, check=False)
+                    if proc.returncode != 0:
+                        return None, None
+                    mode = git("ls-tree", sha, "--", rel, cwd=ctx.root).split()
+                    return normalize(proc.stdout.decode("utf-8", "replace")), (mode[0] if mode else None)
+                out.append((at(RED_LEDGER)[0] or "", at))
+        ctx._cache["ledger_history"] = out
+    return ctx._cache["ledger_history"]
+
+
+def _held_news(ctx: Ctx, path: str, old: str) -> set[str]:
+    """The new of each entry for path that held in a ledger committed after the base: the same old, a
+    reason, the file's state in that commit as new, and no since or one an earlier such entry gave."""
+    held: set[str] = set()
+    for text, at in _ledger_history(ctx):
         try:
             entries = tomllib.loads(text).get("change", [])
         except tomllib.TOMLDecodeError:
             continue
-        news |= {e["new"] for e in entries if isinstance(e, dict) and e.get("path") == path and isinstance(e.get("new"), str)}
-    return news
+        for e in entries:
+            if not isinstance(e, dict) or e.get("path") != path or e.get("old") != old:
+                continue
+            if not (isinstance(e.get("reason"), str) and e["reason"].strip()) or e.get("new") != _digest(*at(path)):
+                continue
+            if "since" in e and not (isinstance(e["since"], str) and e["since"] in held):
+                continue
+            held.add(e["new"])
+    return held
 
 
 def red_changes(ctx: Ctx) -> list[RedChange]:
@@ -234,8 +266,7 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
             continue
         old_text, new_text = ctx.base_text(path), ctx.text(path) if ctx.exists(path) else None
         old_mode, new_mode = ctx.base_mode(path), ctx.mode(path)
-        old, new = (ABSENT if t is None else sha256_text(t) if m in (None, "100644") else f"{sha256_text(t)} mode {m}"
-                    for t, m in ((old_text, old_mode), (new_text, new_mode)))
+        old, new = _digest(old_text, old_mode), _digest(new_text, new_mode)
         entry = ledger.get(path)
         reason = (entry or {}).get("reason", "").strip() or None
         problem = None
@@ -253,9 +284,10 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
             problem = f"empty reason in {RED_LEDGER}"
         elif "since" in entry and entry["since"] == new:
             problem = f"since equals new in {RED_LEDGER}: the reason covers no change"
-        elif "since" in entry and (not isinstance(entry["since"], str) or entry["since"] not in _earlier_news(ctx, path)):
-            problem = (f"since {entry['since']} in {RED_LEDGER} is not a new sha256 of this path in a ledger "
-                       f"committed after the base; omit since when the reason covers old -> new")
+        elif "since" in entry and (not isinstance(entry["since"], str) or entry["since"] not in _held_news(ctx, path, old)):
+            problem = (f"since {entry['since']} in {RED_LEDGER} is not the new of an entry for this path that held "
+                       f"in a ledger committed after the base (same old, a reason, the file's sha256 in that commit); "
+                       f"omit since when the reason covers old -> new")
         values = values_changed(path, old_text, new_text)
         if old_mode and new_mode and old_mode != new_mode:
             values = [f"mode: {old_mode} -> {new_mode}"] + [v for v in values if not v.startswith("no change after")]

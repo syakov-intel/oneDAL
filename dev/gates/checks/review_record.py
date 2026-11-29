@@ -31,18 +31,21 @@ def run(ctx):
         if err:
             return [err]
         mode = meta.get("mode", "bring-up")
+        # review-case.toml `diffs` ("<a>..<b>" = sha256, b = "HEAD" for the head) stands for git diff.
+        diffs = meta.get("diffs")
+        diff_of = (lambda a, b: diffs.get(f"{a}..{b}")) if isinstance(diffs, dict) else None
         if "dismiss" in meta:
             # `x review --dismiss <reason>` on these records, then enforcement on what it wrote.
             before = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}
             try:
                 review.attach_dismissal(ctx.case / "records", meta["base_sha"], meta["diff_sha256"], author,
-                                        meta["dismiss"], mode)
+                                        meta["dismiss"], mode, diff_of)
             except GateError as e:
                 # A refusal that still wrote a record must not show the message the fail case expects.
                 after = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}
                 return [str(e)] if after == before else ["a refused dismissal changed the records"]
         records = review.load_records(ctx.case / "records")
-        return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, mode)
+        return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, mode, diff_of)
     base = review.resolve(ctx.base_ref(), ctx.repo)
     head = review.resolve(ctx.opts.get("head", "HEAD"), ctx.repo)
     author, err = review.effective_author(review.author_vendor(base, head, ctx.repo), ctx.opts.get("author"))
@@ -50,4 +53,5 @@ def run(ctx):
         return [err]
     dsha = review.diff_sha256(base, head, ctx.repo)
     mode = ctx.budgets().get("mode", "bring-up")
-    return review.enforce(review.load_records(review.store(ctx.repo)), base, dsha, author, mode)
+    return review.enforce(review.load_records(review.store(ctx.repo)), base, dsha, author, mode,
+                          review.diff_checker(head, ctx.repo))

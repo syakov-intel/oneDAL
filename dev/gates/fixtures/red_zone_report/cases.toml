@@ -402,16 +402,26 @@ new = "81654ef85465b07e47301c9342b1594bae274b596ca138b1831088b4f7265f73"
 reason = "Written before the baseline was deleted."
 '''
 
-# With since, the reason covers only since -> new; since must be a new an earlier committed ledger
-# gave this path (ledger-history/ stands for those commits).
+# With since, the reason covers only since -> new. since must be the new of an entry that held in a
+# ledger committed after the base: ledger-history/<n>/ is the tree of such a commit.
+
 [case.pass_since]
 [case.pass_since.files]
-'ledger-history/1.toml' = '''
+'ledger-history/1/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = "dev/gates/budgets.toml"
 old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
-new = "1111111111111111111111111111111111111111111111111111111111111111"
-reason = "An earlier transition."
+new = "924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b"
+reason = "Tighten the S2 margin to 3 percent first."
+'''
+'ledger-history/1/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = [".github/CODEOWNERS", "dev/gates/budgets.toml"]
+
+[stages.S2]
+perf_margin_pct = 3
 '''
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
@@ -424,25 +434,34 @@ reason = "Color the governance files red."
 path = "dev/gates/budgets.toml"
 old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
 new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
-since = "1111111111111111111111111111111111111111111111111111111111111111"
-reason = "Only the latest transition."
+since = "924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b"
+reason = "Loosen the S2 margin from 3 to 5 percent while the harness is noisy."
 '''
 
+# Another path's new does not count.
 [case.fail_since_unknown]
-expect = ['dev/gates/budgets.toml: since 2222222222222222222222222222222222222222222222222222222222222222 in dev/gates/red-zone-changes.toml is not a new sha256 of this path in a ledger committed after the base']
+expect = ['dev/gates/budgets.toml: since 2222222222222222222222222222222222222222222222222222222222222222 in dev/gates/red-zone-changes.toml is not the new of an entry for this path that held in a ledger committed after the base']
 [case.fail_since_unknown.files]
-'ledger-history/1.toml' = '''
+'ledger-history/1/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = "dev/gates/budgets.toml"
 old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
-new = "1111111111111111111111111111111111111111111111111111111111111111"
-reason = "An earlier transition."
-
+new = "924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b"
+reason = "Tighten the S2 margin to 3 percent first."
 [[change]]
 path = ".github/CODEOWNERS"
 old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
 new = "2222222222222222222222222222222222222222222222222222222222222222"
-reason = "Another path's transition does not count."
+reason = "Color the governance files red."
+'''
+'ledger-history/1/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = [".github/CODEOWNERS", "dev/gates/budgets.toml"]
+
+[stages.S2]
+perf_margin_pct = 3
 '''
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
@@ -456,18 +475,28 @@ path = "dev/gates/budgets.toml"
 old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
 new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
 since = "2222222222222222222222222222222222222222222222222222222222222222"
-reason = "Only the latest transition."
+reason = "Loosen the S2 margin from 3 to 5 percent while the harness is noisy."
 '''
 
-[case.fail_since_is_new]
-expect = ['dev/gates/budgets.toml: since equals new in dev/gates/red-zone-changes.toml: the reason covers no change']
-[case.fail_since_is_new.files]
-'ledger-history/1.toml' = '''
+# The earlier entry must have held: a reason.
+[case.fail_since_no_reason]
+expect = ['dev/gates/budgets.toml: since 924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b in dev/gates/red-zone-changes.toml is not the new of an entry for this path that held in a ledger committed after the base']
+[case.fail_since_no_reason.files]
+'ledger-history/1/dev/gates/red-zone-changes.toml' = '''
 [[change]]
 path = "dev/gates/budgets.toml"
 old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
-new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
-reason = "The ledger as committed."
+new = "924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b"
+reason = " "
+'''
+'ledger-history/1/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = [".github/CODEOWNERS", "dev/gates/budgets.toml"]
+
+[stages.S2]
+perf_margin_pct = 3
 '''
 'tree/dev/gates/red-zone-changes.toml' = '''
 [[change]]
@@ -480,6 +509,95 @@ reason = "Color the governance files red."
 path = "dev/gates/budgets.toml"
 old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
 new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+since = "924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b"
+reason = "Loosen the S2 margin from 3 to 5 percent while the harness is noisy."
+'''
+
+# The earlier entry must have held: its new is the file in that commit.
+[case.fail_since_stale_history]
+expect = ['dev/gates/budgets.toml: since 924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b in dev/gates/red-zone-changes.toml is not the new of an entry for this path that held in a ledger committed after the base']
+[case.fail_since_stale_history.files]
+'ledger-history/1/dev/gates/red-zone-changes.toml' = '''
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b"
+reason = "Tighten the S2 margin to 3 percent first."
+'''
+'ledger-history/1/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = [".github/CODEOWNERS", "dev/gates/budgets.toml"]
+
+[stages.S2]
+perf_margin_pct = 4
+'''
+'tree/dev/gates/red-zone-changes.toml' = '''
+[[change]]
+path = ".github/CODEOWNERS"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+reason = "Color the governance files red."
+
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+since = "924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b"
+reason = "Loosen the S2 margin from 3 to 5 percent while the harness is noisy."
+'''
+
+# The earlier entry must have held: its own since, if any, held before it.
+[case.fail_since_chain]
+expect = ['dev/gates/budgets.toml: since 924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b in dev/gates/red-zone-changes.toml is not the new of an entry for this path that held in a ledger committed after the base']
+[case.fail_since_chain.files]
+'ledger-history/1/dev/gates/red-zone-changes.toml' = '''
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b"
+since = "3333333333333333333333333333333333333333333333333333333333333333"
+reason = "Tighten the S2 margin to 3 percent first."
+'''
+'ledger-history/1/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = [".github/CODEOWNERS", "dev/gates/budgets.toml"]
+
+[stages.S2]
+perf_margin_pct = 3
+'''
+'tree/dev/gates/red-zone-changes.toml' = '''
+[[change]]
+path = ".github/CODEOWNERS"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+reason = "Color the governance files red."
+
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
+since = "924826cec5fa5dd8eeddbc7b22a686acf148bcc7e83e63cce0b580325f084a3b"
+reason = "Loosen the S2 margin from 3 to 5 percent while the harness is noisy."
+'''
+
+[case.fail_since_is_new]
+expect = ['dev/gates/budgets.toml: since equals new in dev/gates/red-zone-changes.toml: the reason covers no change']
+[case.fail_since_is_new.files]
+'tree/dev/gates/red-zone-changes.toml' = '''
+[[change]]
+path = ".github/CODEOWNERS"
+old = "4c96b79e5424b74795d9b42eaf13f3d6b779f91404d1f74486aeee365fec3fc6"
+new = "95835269bfade8e34da5d134084c56ecd19f3bd202376f6d20fcea9b9405d8bb"
+reason = "Color the governance files red."
+
+[[change]]
+path = "dev/gates/budgets.toml"
+old = "063788d0c1304ed6fc078617511a7a8ae7cace0cbba44d2d114616943abde3d5"
+new = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
 since = "820c15f64068a5a6286a4eb81505b2b588dd950fd2cbac6a0bcde68b38a368cd"
-reason = "A since equal to new."
+reason = "Loosen the S2 margin from 3 to 5 percent while the harness is noisy."
 '''

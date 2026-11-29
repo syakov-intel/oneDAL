@@ -39,17 +39,21 @@ Files under `git/` are committed to a throwaway repository (`ctx.repo`, used by 
 `inventory`). `modes.txt` lines `base|tree|work <git mode> <path>` set file modes (default 100644;
 `tree` is the index, `work` the work tree, default `tree`), and `config core.fileMode false` turns
 mode tracking off. `history.txt` lines `<git mode> <blob> <path>` are a path's entries in commits
-after the pin (`pin`). Other files (`records/`, `review-case.toml`, `ledger-history/`) are read by
-their check.
+after the pin (`pin`). `ledger-history/<n>/` is the tree of a commit after the base that changed the
+red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`) are read by their check.
 
 ## Review
 
 - `--base` is the commit the change starts from: where the branch left its target
   (`git merge-base HEAD <target>`), or the last commit an earlier change's review settled. The
   default, the pin, also covers every earlier change. All rounds of one change use the same base.
-- A round: `x review --base B`, then fix each valid finding or `x review --dismiss` it, and commit.
+- A round: `x review --base B`; fix each valid finding and commit, saying in the commit message how
+  each finding was handled. A finding left unfixed on the final diff is settled with
+  `x review --base B --dismiss REASON`.
 - Fixing the findings of the last full round makes its record stale. Then run one verification
   round, `x review --base B --fixes-since H` (H: the head that round reviewed): the reviewer gets
-  only `git diff H HEAD` and the round's findings; the record covers B and the final diff, and
-  `x review --enforce` accepts it only next to the full record of B..H. Verifying the same full
-  round again for another final diff is refused: fixes after a verification round need a full round.
+  only `git diff H HEAD`, the round's findings and dismissal, and the fix commit messages. Its
+  record (format 2) covers B and the final diff; `x review --enforce` accepts it only next to the
+  full record of B..H with the same findings, and while `git diff H HEAD` is still the diff it
+  reviewed. Verifying the same full round for another final diff is refused: fixes after a
+  verification round need a full round.

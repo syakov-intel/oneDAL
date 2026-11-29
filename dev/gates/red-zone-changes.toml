@@ -16,10 +16,11 @@
 # One entry per would-be-red file changed since the base. old and new are the sha256 of the file
 # (LF line endings) at the base and now, followed by " mode <git mode>" unless the mode is 100644,
 # or "(absent)" where it does not exist, so a reason covers exactly one transition. Optional since:
-# the new of this path in a ledger committed after the base; the reason then covers since -> new
-# only, and the earlier reasons are in `git log -p -- dev/gates/red-zone-changes.toml`.
-# `x zone --report` prints the hashes with the changed values; `x check red_zone_report` fails on a
-# missing, duplicate or stale entry, or a since no earlier ledger gave.
+# the new of an entry for this path that held (same old, a reason, the file's sha256 in that commit)
+# in a ledger committed after the base; the reason then covers since -> new only, and the earlier
+# reasons are in `git log -p -- dev/gates/red-zone-changes.toml`. `x zone --report` prints the
+# hashes with the changed values; `x check red_zone_report` fails on a missing, duplicate or stale
+# entry, or on such a since that did not hold.
 
 [[change]]
 path = ".github/CODEOWNERS"
