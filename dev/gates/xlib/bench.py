@@ -119,6 +119,33 @@ def mkl_isa_lines(driver: Path, cfg: dict) -> dict:
     return out
 
 
+def dispatch_lines(driver: Path, cfg: dict) -> dict:
+    """dtype.isa -> the DAAL kernel instantiations libisa_probe.so saw run when the driver asked for that
+    ISA; a request the dispatch does not honor shows another instantiation."""
+    probe = driver.parent / "libisa_probe.so"
+    out = {}
+    for c in cells(cfg):
+        key = f"{c['dtype']}.{c['isa']}"
+        if key in out:
+            continue
+        cell = {**c, "name": f"probe-{key}", "rows": 1000, "cols": 16, "threads": 1, "options": "cov", "seed": 1}
+        run = _run(driver, cfg, cell, 1, 0, {"LD_PRELOAD": str(probe)})
+        out[key] = sorted({s.split(": ", 1)[1] for s in run["other"] if s.startswith("isa_probe: ")}) or ["no probe line"]
+    return dict(sorted(out.items()))
+
+
+def dispatch_mismatches(lines: dict) -> list[str]:
+    """Requests whose probe lines do not name exactly the requested dtype and ISA."""
+    names = {"f32": "float", "f64": "double"}
+    out = []
+    for key, seen in lines.items():
+        dtype, isa = key.split(".")
+        want = f"CovarianceDenseBatchKernel<{names[dtype]}, {isa}>::compute"
+        if seen != [want]:
+            out.append(f"{key}: requested {want}, ran {', '.join(seen)}")
+    return out
+
+
 def _brief(run: dict) -> dict:
     """A run for the log: its output lines other than the JSON line are cut to the last 5."""
     return {**run, "other": run["other"][-5:]}

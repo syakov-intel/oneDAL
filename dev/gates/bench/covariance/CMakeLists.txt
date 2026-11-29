@@ -27,3 +27,7 @@ find_package(oneDAL REQUIRED)
 add_executable(covariance_bench covariance_bench.cpp)
 set_target_properties(covariance_bench PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 target_link_libraries(covariance_bench PRIVATE ${oneDAL_IMPORTED_TARGETS})
+
+# LD_PRELOAD probe of the DAAL kernel instantiation that runs (isa_probe.cpp); not linked into the driver.
+add_library(isa_probe SHARED isa_probe.cpp)
+target_link_libraries(isa_probe PRIVATE ${CMAKE_DL_LIBS})

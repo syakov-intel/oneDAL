@@ -25,6 +25,6 @@ reason = "E1 applies PR 3938: a trailing color on every rule; .github/CODEOWNERS
 [[change]]
 path = "dev/gates/budgets.toml"
 old = "(absent)"
-new = "ab2b181dab18bd1ff279b746faa509320e22295649ad8ab2722b8308bea1b2be"
-since = "58217f62cf87c70e11895afaae44844f62b9bb0e5bb7e55e8874c92fee1b43d9"
-reason = "T0: every stage and gate G table gets a status (unset, proposed or frozen; x check budgets checks it), S2 to S4 are marked proposed (their 0 budgets for peak memory, allocations and copies are plan B3's, not yet frozen), and [legacy] daal_include_files = 102 adds the DAAL-include budget at the pin count (reuse inventory), which x check daal_includes holds and only lets fall. No budget is loosened."
+new = "b7dd9bf2df16a033eaba8d990f583e4dab86d2e2cca41921aa8705d865bd9ecf"
+since = "ab2b181dab18bd1ff279b746faa509320e22295649ad8ab2722b8308bea1b2be"
+reason = "T0 proposes the stage budgets and gate G thresholds from its baseline (dev/gates/results/T0.json), all with status \"proposed\", none frozen: S1 size_growth_pct 0 (three clean builds of the pin were bit-identical) and build_time_growth_pct 15 (Make 27.5 to 28.8 s, Bazel 29.2 to 32.9 s; the widest deviation, 5.6 %, times about 2.5); S2 and S3 size 1.0 and build time 20 (room for the new kernel), perf margin 2 at 20 pairs and 0.95 (twice the predeclared +-1 % precision of x bench); S4 size 0.5; gate_g min_benefit_pct 25, max_perf_cost_pct 2, max_size_cost_pct 0.1 (ADR 0003). accuracy_rel_tol stays unset (T4a, per dtype). Nothing is loosened: every value was unset or n/a."

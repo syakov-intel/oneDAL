@@ -84,13 +84,13 @@ red = [".github/CODEOWNERS", "SECURITY.md", "MAINTAINERS.md", "dev/gates/budgets
 "SECURITY.md" = "red"
 "MAINTAINERS.md" = "red"
 
-# Stage budgets (B3) and gate G thresholds; status "proposed" until the owner freezes them (`x check budgets`).
-# "unset" where no value is proposed yet; "n/a" where the metric does not apply to the stage.
+# Stage budgets (B3) and gate G thresholds (ADR 0003), proposed at T0 from its baseline; frozen by the owner.
+# "unset" where T0 measures nothing to propose (accuracy: T4a, per dtype); "n/a" where it does not apply.
 [stages.S1]
-status = "unset"
+status = "proposed"
 frozen = false
-size_growth_pct = "unset"
-build_time_growth_pct = "unset"
+size_growth_pct = 0
+build_time_growth_pct = 15
 perf_margin_pct = "n/a"
 perf_repetitions = "n/a"
 perf_confidence = "n/a"
@@ -102,11 +102,11 @@ extra_copies = "n/a"
 [stages.S2]
 status = "proposed"
 frozen = false
-size_growth_pct = "unset"
-build_time_growth_pct = "unset"
-perf_margin_pct = "unset"
-perf_repetitions = "unset"
-perf_confidence = "unset"
+size_growth_pct = 1.0
+build_time_growth_pct = 20
+perf_margin_pct = 2
+perf_repetitions = 20
+perf_confidence = 0.95
 accuracy_rel_tol = "unset"
 peak_memory_growth_pct = 0
 extra_allocations = 0
@@ -115,11 +115,11 @@ extra_copies = 0
 [stages.S3]
 status = "proposed"
 frozen = false
-size_growth_pct = "unset"
-build_time_growth_pct = "unset"
-perf_margin_pct = "unset"
-perf_repetitions = "unset"
-perf_confidence = "unset"
+size_growth_pct = 1.0
+build_time_growth_pct = 20
+perf_margin_pct = 2
+perf_repetitions = 20
+perf_confidence = 0.95
 accuracy_rel_tol = "unset"
 peak_memory_growth_pct = 0
 extra_allocations = 0
@@ -128,11 +128,11 @@ extra_copies = 0
 [stages.S4]
 status = "proposed"
 frozen = false
-size_growth_pct = "unset"
-build_time_growth_pct = "unset"
-perf_margin_pct = "unset"
-perf_repetitions = "unset"
-perf_confidence = "unset"
+size_growth_pct = 0.5
+build_time_growth_pct = 20
+perf_margin_pct = 2
+perf_repetitions = 20
+perf_confidence = 0.95
 accuracy_rel_tol = "unset"
 peak_memory_growth_pct = 0
 extra_allocations = 0
@@ -140,11 +140,11 @@ extra_copies = 0
 
 # Rust must show min_benefit_pct at no performance or size cost; a tie favors C++ (ADR 0003, T0).
 [gate_g]
-status = "unset"
+status = "proposed"
 frozen = false
-min_benefit_pct = "unset"
-max_perf_cost_pct = "unset"
-max_size_cost_pct = "unset"
+min_benefit_pct = 25
+max_perf_cost_pct = 2
+max_size_cost_pct = 0.1
 
 # Files under cpp/oneapi/dal that include DAAL headers (reuse-inventory metric); may only fall (ADR 0004).
 [legacy]

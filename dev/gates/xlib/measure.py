@@ -175,11 +175,12 @@ def host_conditions() -> dict:
             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 
 
-def capture(cmd: list[str], cwd: Path | None = None, env: dict | None = None, timeout: int = 600) -> tuple[int | None, str]:
-    """(exit status, stdout and stderr) of a short query; status None if it did not start."""
+def capture(cmd: list[str], cwd: Path | None = None, env: dict | None = None, timeout: int = 600,
+            stdout_only: bool = False) -> tuple[int | None, str]:
+    """(exit status, stdout and stderr, or stdout only) of a short query; status None if it did not start."""
     try:
         proc = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, stdin=subprocess.DEVNULL,
                               timeout=timeout, check=False)
     except (OSError, subprocess.SubprocessError) as e:
         return None, f"error: {e}"
-    return proc.returncode, (proc.stdout + proc.stderr).decode("utf-8", "replace")
+    return proc.returncode, (proc.stdout + (b"" if stdout_only else proc.stderr)).decode("utf-8", "replace")

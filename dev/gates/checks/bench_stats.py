@@ -19,7 +19,8 @@ A/A: the median interval of d = ln(t_B / t_A) at the confidence lies within +-pr
 cell passes if the interval's high end is at most +margin, fails if its low end is above it, and is
 inconclusive otherwise, which is not a pass. Too few pairs for the confidence, a run on the wrong
 number of threads, or a margin that is not a number fail (xlib/stats.py). The grid in
-dev/gates/bench/covariance.toml names pinning and an MKL ISA for every cell (xlib/bench.py).
+dev/gates/bench/covariance.toml names pinning and an MKL ISA for every cell, and a request for an ISA
+is honored only if the probe saw that kernel instantiation run (xlib/bench.py).
 """
 
 import tomllib
@@ -49,4 +50,5 @@ def run(ctx):
             out.append(f"calibrate {c['t_iter']} s: {got} timed calls, recorded {c['iters']}")
     if "config" in inputs:
         out += bench.config_problems(inputs["config"])
+    out += bench.dispatch_mismatches(inputs.get("dispatch", {}))
     return out

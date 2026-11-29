@@ -55,7 +55,7 @@ def refusal(host: dict) -> list[str]:
     return [f"missing: {r.item} ({r.found})" for r in preflight.evaluate(host) if r.need == "T0" and not r.ok]
 
 
-def _host(verb: str) -> dict:
+def _host() -> dict:
     host = preflight.probe()
     missing = refusal(host)
     if missing:
@@ -173,8 +173,47 @@ def _stat(xs: list[float]) -> dict:
             "stdev": round(statistics.stdev(xs), 2) if len(xs) > 1 else None} if xs else {}
 
 
+STAMP = "__work_t0/release.json"
+
+
+def _tree_state() -> dict:
+    """HEAD and whether tracked files differ from it, as the results JSON records them."""
+    return {"sha": capture(["git", "rev-parse", "HEAD"], cwd=REPO, stdout_only=True)[1].strip(),
+            "dirty": bool(capture(["git", "status", "--porcelain", "--untracked-files=no", "--", ".",
+                                   f":(exclude){results.RESULTS}"], cwd=REPO, stdout_only=True)[1].strip())}
+
+
+def _lib_digests(libdir: Path) -> dict:
+    return {p.name: artifacts.sha256_file(p) for p in sorted(libdir.glob("lib*")) if not p.is_symlink()}
+
+
+def release_problems(stamp: dict | None, state: dict, digests: dict) -> list[str]:
+    """Why the Make release in the tree is not the one x build made from this tree: no stamp, another
+    commit or dirty state, or libraries that changed since."""
+    if not stamp:
+        return [f"no {STAMP}: the release was not built by x build; run x build"]
+    out = []
+    if (stamp.get("sha"), stamp.get("dirty")) != (state["sha"], state["dirty"]):
+        out.append(f"the release was built at {stamp.get('sha')} (dirty {stamp.get('dirty')}), the tree is at "
+                   f"{state['sha']} (dirty {state['dirty']}); run x build")
+    changed = sorted(k for k in set(stamp.get("libraries", {})) | set(digests)
+                     if stamp.get("libraries", {}).get(k) != digests.get(k))
+    if changed:
+        out.append(f"libraries changed since x build: {', '.join(changed)}")
+    return out
+
+
+def _release(verb: str) -> dict:
+    stamp_path = REPO / STAMP
+    stamp = json.loads(stamp_path.read_text(encoding="utf-8")) if stamp_path.is_file() else None
+    problems = release_problems(stamp, _tree_state(), _lib_digests(REPO / artifacts.MAKE_LIBDIR))
+    if problems:
+        raise GateError(f"x {verb} tests the release x build made from this tree: " + "; ".join(problems))
+    return stamp
+
+
 def build(args) -> int:
-    host = _host("build")
+    host = _host()
     logs = _logs(args, "build")
     budgets = Ctx(root=REPO).budgets()
     s1 = _stage(budgets, "S1")
@@ -191,6 +230,9 @@ def build(args) -> int:
         if steps[-1].exit_code != 0:
             break
         mk = artifacts.describe(REPO / artifacts.MAKE_LIBDIR)
+        (REPO / STAMP).parent.mkdir(parents=True, exist_ok=True)
+        stamp = {**_tree_state(), "libraries": _lib_digests(REPO / artifacts.MAKE_LIBDIR)}
+        (REPO / STAMP).write_text(json.dumps(stamp, indent=1) + "\n", encoding="utf-8")
         for lib in mk[0]["shared"]:
             path = REPO / artifacts.MAKE_LIBDIR / lib
             _abidw(path, logs / f"abi-{i}" / f"{lib}.abi")
@@ -205,9 +247,8 @@ def build(args) -> int:
         # A clean Bazel build: no outputs and a new server; the downloaded repositories stay.
         steps.append(timed(f"bazel-clean-{i}", ["bazel", "clean"], REPO, logs / f"bazel-{i}.log"))
         steps.append(timed(f"bazel-shutdown-{i}", ["bazel", "shutdown"], REPO, logs / f"bazel-{i}.log"))
-        code, out = capture(["bazel", "info", "server_pid"], cwd=REPO)
-        last_line = (out.strip().splitlines() or [""])[-1]
-        pid = int(last_line) if code == 0 and last_line.isdigit() else None
+        code, out = capture(["bazel", "info", "server_pid"], cwd=REPO, stdout_only=True)
+        pid = int(out.strip()) if code == 0 and out.strip().isdigit() else None
         steps.append(timed(f"bazel-{i}", BAZEL_RELEASE, REPO, logs / f"bazel-{i}.log", roots=(pid,) if pid else ()))
         if steps[-1].exit_code != 0:
             break
@@ -241,11 +282,13 @@ def build(args) -> int:
         else:
             data["baseline"] = _compare_baseline(last, walls, s1)
             problems += data["baseline"]["problems"]
+            print(f"x build: compared with {artifacts.BASELINE} under [stages.S1], status {s1['status']}"
+                  + ("" if s1["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
     data["problems"] = problems
     for p in problems:
         print(f"FAIL {p}")
     code = 1 if problems else 0
-    _record(args, "build", code, host, data)
+    _record(args, "baseline" if args.record_baseline else "build", code, host, data)
     return code
 
 
@@ -288,11 +331,10 @@ def _compare_baseline(last: dict, walls: dict, s1: dict) -> dict:
 
 
 def test(args) -> int:
-    host = _host("test")
+    host = _host()
     logs = _logs(args, "test")
-    if not (REPO / artifacts.MAKE_LIBDIR / "libonedal_core.so").exists():
-        raise GateError(f"no Make release in {artifacts.MAKE_LIBDIR}; run x build first")
-    steps, problems, data = [], [], {"bazel": {}, "smoke": {}}
+    stamp = _release("test")
+    steps, problems, data = [], [], {"bazel": {}, "smoke": {}, "release": stamp}
     before = host_conditions()
     for name, target in BAZEL_TARGETS.items():
         bep = logs / f"bep-{name}.json"
@@ -319,8 +361,12 @@ def test(args) -> int:
     return code
 
 
+def _shown(path: Path) -> str:
+    return path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else str(path)
+
+
 def bench_cmd(args) -> int:
-    host = _host("bench")
+    host = _host()
     ctx = Ctx(root=REPO)
     cfg = ctx.toml(bench.CONFIG)
     errors = bench.config_problems(cfg)
@@ -336,6 +382,8 @@ def bench_cmd(args) -> int:
     for tree in {a, b}:
         if not (tree / "daal/latest/lib/intel64/libonedal_core.so").exists():
             raise GateError(f"no release in {tree}; run x build first")
+    stamp = _release("bench") if a == REPO / "__release_lnx" else None
+    trees = {k: {"path": _shown(t), "libraries": _lib_digests(t / "daal/latest/lib/intel64")} for k, t in (("a", a), ("b", b))}
     aa = a == b
     todo = [c for c in bench.cells(cfg) if not args.cells or fnmatch.fnmatch(c["name"], args.cells)]
     if not todo:
@@ -348,21 +396,35 @@ def bench_cmd(args) -> int:
         driver_b, more = bench.build_driver(b, REPO / "__work_t0" / "bench" / "b", logs, "b")
         steps += more
     stage = _stage(ctx.budgets(), args.stage)
-    pairs = cfg["protocol"]["pairs"]
+    protocol = dict(cfg["protocol"])
+    if not aa:
+        # An A/B run takes repetitions, confidence and margin from the stage; the A/A run checks the harness.
+        bad = [k for k in ("perf_repetitions", "perf_confidence", "perf_margin_pct")
+               if not isinstance(stage.get(k), (int, float)) or isinstance(stage.get(k), bool)]
+        if bad:
+            raise GateError(f"[stages.{args.stage}] {', '.join(bad)} must be numbers for an A/B run")
+        protocol.update(pairs=int(stage["perf_repetitions"]), confidence=stage["perf_confidence"])
+        print(f"x bench: A/B under [stages.{args.stage}], status {stage['status']}"
+              + ("" if stage["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
+    pairs = protocol["pairs"]
     print(f"x bench: {'A/A' if aa else 'A/B'}, {len(todo)} cells x {pairs} pairs; runs in {logs / 'runs.jsonl'}")
     before = host_conditions()
     mkl = bench.mkl_isa_lines(driver_a, cfg)
+    dispatch = bench.dispatch_lines(driver_a, cfg)
+    for m in bench.dispatch_mismatches(dispatch):
+        print(f"NOTE ISA request not honored by the oneDAL dispatch: {m}")
     rec = bench.run_pairs(driver_a, driver_b, cfg, todo, logs / "runs.jsonl", pairs)
-    summary, problems = bench.summarize(rec, cfg["protocol"], aa, stage.get("perf_margin_pct"))
+    summary, problems = bench.summarize(rec, protocol, aa, stage.get("perf_margin_pct"))
     if args.cells:
         problems.append(f"--cells {args.cells}: {len(todo)} of {len(bench.cells(cfg))} cells, not the gate")
     for p in problems:
         print(f"FAIL {p}")
     code = 1 if problems else 0
-    data = {"mode": "A/A" if aa else "A/B", "a": str(a), "b": str(b), "config": bench.CONFIG,
-            "config_sha256": bench.sha256_file(REPO / bench.CONFIG), "protocol": cfg["protocol"],
+    data = {"mode": "A/A" if aa else "A/B", "trees": trees, "release": stamp, "config": bench.CONFIG,
+            "config_sha256": bench.sha256_file(REPO / bench.CONFIG), "protocol": protocol,
             "stage": {"name": args.stage, **stage} if not aa else None, "driver_build": steps,
-            "mkl_isa": mkl, "host_before": before, "host_after": host_conditions(),
+            "mkl_isa": mkl, "kernel_dispatch": dispatch, "dispatch_mismatches": bench.dispatch_mismatches(dispatch),
+            "host_before": before, "host_after": host_conditions(),
             "wall_s": round(time.monotonic() - start, 1), "cells": summary, "problems": problems}
     _record(args, "bench", code, host, data)
     return code

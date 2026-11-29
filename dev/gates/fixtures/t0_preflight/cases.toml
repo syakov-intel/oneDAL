@@ -87,6 +87,22 @@ output = "abidiff: 2.4.0\n"
 path = "/usr/bin/time"
 status = 0
 output = "time (GNU Time) UNKNOWN\n"
+[tools.abidw]
+path = "/usr/bin/abidw"
+status = 0
+output = "abidw: 2.4.0\n"
+[tools.size]
+path = "/usr/bin/size"
+status = 0
+output = "GNU size (GNU Binutils for Ubuntu) 2.42\n"
+[tools.ar]
+path = "/usr/bin/ar"
+status = 0
+output = "GNU ar (GNU Binutils for Ubuntu) 2.42\n"
+[tools.numactl]
+path = "/usr/bin/numactl"
+status = 0
+output = "numactl 2.0.18\n"
 '''
 
 # Every T0 row met; avx512f, clang, OpenBLAS and the later-tracer tools are absent: exit 0.

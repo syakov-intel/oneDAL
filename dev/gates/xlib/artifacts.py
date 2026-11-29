@@ -105,7 +105,7 @@ def parse_comment(text: str) -> list[str]:
     return sorted({m.strip() for m in re.findall(r"^\s*\[\s*[0-9a-f]+\]\s+(.*)$", text, re.M)})
 
 
-def _sha256_file(path: Path) -> str:
+def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -135,7 +135,7 @@ def describe(libdir: Path) -> tuple[dict, dict[str, list[str]]]:
         if p.is_symlink():
             tree["links"][p.name] = os.readlink(p)
             continue
-        common = {"file_bytes": p.stat().st_size, "file_sha256": _sha256_file(p)}
+        common = {"file_bytes": p.stat().st_size, "file_sha256": sha256_file(p)}
         size = parse_size(_tool(["size", "-B", "-t", str(p)]))
         if size is None:
             raise GateError(f"size -B -t {p}: no (TOTALS) row")

@@ -50,7 +50,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.pass]
 
@@ -105,7 +107,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_aa_few_pairs]
 expect = ["small.f64.avx2.t1.cov: 5 pairs give no interval at confidence 0.95"]
@@ -158,7 +162,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_aa_shifted]
 expect = ["wide.f64.avx512.t1.cov: A/A interval [+1."]
@@ -211,7 +217,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_ab_regression]
 expect = ["tall.f64.avx2.t8.cov: fail [+4.", "against a margin of +2%"]
@@ -264,7 +272,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_ab_inconclusive]
 expect = ["wide.f32.avx512.t96.cov: inconclusive"]
@@ -317,7 +327,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_ab_too_few_pairs]
 expect = ["small.f32.avx512.t1.cov: inconclusive against a margin of +2%"]
@@ -370,7 +382,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_ab_margin_unset]
 expect = ["tall.f64.avx512.t32.cov: perf margin is 'unset', not a number"]
@@ -423,7 +437,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_threads]
 expect = ["tall.f64.avx512.t96.cov: ran with 48 threads on 96 CPUs, not 96"]
@@ -476,7 +492,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_no_times]
 expect = ["tall.f64.avx512.t1.cov: no timed calls"]
@@ -529,7 +547,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_config_unpinned]
 expect = ["no pinning for 4 threads (small.f64.avx512.t4.cov)"]
@@ -582,7 +602,9 @@ threads = [1, 4]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_config_isa]
 expect = ["no MKL_ENABLE_INSTRUCTIONS value for sse2"]
@@ -635,7 +657,9 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512", "sse2"]
 options = ["cov"]
-'''
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
 
 [case.fail_config_shape]
 expect = ["unknown shape huge"]
@@ -688,4 +712,21 @@ threads = [1]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
+[dispatch]
+"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]'''
+
+[case.fail_dispatch_not_honored]
+expect = ["f64.sse2: requested CovarianceDenseBatchKernel<double, sse2>::compute, ran CovarianceDenseBatchKernel<double, avx512>::compute", "f32.avx2: requested CovarianceDenseBatchKernel<float, avx2>::compute, ran no probe line"]
+[case.fail_dispatch_not_honored.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[dispatch]
+"f64.sse2" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"f32.avx2" = ["no probe line"]
 '''
