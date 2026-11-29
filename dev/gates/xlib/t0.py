@@ -219,7 +219,7 @@ def build(args) -> int:
     s1 = _stage(budgets, "S1")
     if not args.record_baseline and not (REPO / artifacts.BASELINE).is_file():
         raise GateError(f"no {artifacts.BASELINE}; record it with x build --record-baseline")
-    jobs = os.cpu_count() or 1
+    jobs = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1  # $(nproc)
     steps, reps, abi = [], [], {"self": {}, "reproducible": {}, "baseline": {}}
     problems: list[str] = []
     before = host_conditions()

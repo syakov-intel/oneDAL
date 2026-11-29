@@ -158,20 +158,23 @@ def _read(path: str) -> str | None:
 
 
 def host_conditions() -> dict:
-    """Host state recorded with each measurement: frequency policy, SMT, load and busy services (read only)."""
+    """Host state recorded with each measurement (read only): frequency policy, SMT, load, and the CPU each
+    Kubernetes or container service process last ran on."""
     cpu = Path("/sys/devices/system/cpu")
     governors = {_read(str(p)) for p in cpu.glob("cpu[0-9]*/cpufreq/scaling_governor")} - {None}
     epp = {_read(str(p)) for p in cpu.glob("cpu[0-9]*/cpufreq/energy_performance_preference")} - {None}
-    services = {}
+    services: dict[str, list[int]] = {}
     for comm in Path("/proc").glob("[0-9]*/comm"):
         name = _read(str(comm)) or ""
-        if name.startswith(("kube", "etcd", "containerd", "calico")):
-            services[name] = services.get(name, 0) + 1
+        stat = _read(str(comm.parent / "stat")) if name.startswith(("kube", "etcd", "containerd", "calico")) else None
+        if stat:
+            # Field 39 of /proc/<pid>/stat: the CPU the process last ran on.
+            services.setdefault(name, []).append(int(stat[stat.rfind(")") + 2:].split()[36]))
     uptime = _read("/proc/uptime")
     return {"governors": sorted(governors), "epp": sorted(epp), "no_turbo": _read(str(cpu / "intel_pstate/no_turbo")),
             "smt_active": _read(str(cpu / "smt/active")), "loadavg": _read("/proc/loadavg"),
             "uptime_s": float(uptime.split()[0]) if uptime else None, "kernel": os.uname().release if hasattr(os, "uname") else None,
-            "services": dict(sorted(services.items())),
+            "services_last_cpu": {k: sorted(v) for k, v in sorted(services.items())},
             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 
 
