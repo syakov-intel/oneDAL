@@ -41,7 +41,7 @@ None, or the numbers of the ADRs this one replaces.
 | [0004](0004-onedal-interfaces-first.md) | oneDAL interfaces first, DAAL as a thin adapter | Proposed |
 | [0009](0009-color-zones.md) | Color zones, promotion rule and enforced mode | Proposed |
 | [0010](0010-agentic-first-process-and-confined-review.md) | Agentic-first process, budgets and confined cross-vendor review | Superseded by 0011 |
-| [0011](0011-review-ends-only-at-agree.md) | Agentic-first process, budgets and cross-vendor review that ends only at AGREE | Proposed |
+| [0011](0011-review-ends-only-at-agree.md) | Agentic-first process, budgets and cross-vendor review that ends only at AGREE | Accepted |
 <!-- index:end -->
 
 Planned, written by their tracer (`dev/rust-migration/charter.md`): 0003 go/no-go thresholds for Rust versus C++ (T0); 0005 Rust runtime, panic policy and link model (T1); 0006 ISA specialization strategy (T2); 0007 threading, reduction and BLAS through a C shim (T3); 0008 go/no-go per platform (gate G, then T6). 0004 is confirmed at T0, 0009 is final at T5.

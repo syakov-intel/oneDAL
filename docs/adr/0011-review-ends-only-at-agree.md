@@ -1,6 +1,6 @@
 # 0011. Agentic-first process, budgets and cross-vendor review that ends only at AGREE
 
-Status: Proposed
+Status: Accepted
 
 ## Context
 ADR 0010 let a written dismissal settle a CHANGES REQUIRED record (`x review --dismiss`), so the
