@@ -31,7 +31,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A3 | Cross-vendor review before a human, with charter, ADRs and spec as context | gate | `x review` runs Codex CLI or Claude CLI read-only; `dev/gates/review.toml` |
 | A3 | Record outside the tree, bound to base SHA and diff hash, void when the diff changes | gate | `x review --enforce`; fixtures stale and missing |
 | A3 | Enforcement rejects missing, stale and same-vendor records; findings fixed or dismissed with a reason | gate | `dev/gates/fixtures/review_record/`; `x review --dismiss` |
-| A3 | Rounds without a cap until AGREE and an accepted record at the final HEAD; fix-only diffs re-reviewed by verification rounds chained back to a full round, a broken chain rejected | invariant, gate | `dev/gates/README.md`; `x review --fixes-since`; `review_record` cases `*verification*`, `*chain*` |
+| A3 | Rounds without a cap until AGREE and an accepted record at the final HEAD; fix-only diffs re-reviewed by verification rounds chained back to a full round, a broken chain rejected | invariant, gate | `dev/gates/README.md`; `x review --fixes-since`; `review_record` cases `*verification*`, `*chain*`, `*rebuttal*`, `*rerun*` |
 | A3 | Enforcement in CI from the trusted base; record published as CI artifact and PR comment; reviewer credentials isolated | deferred | isolated CI review job (ADR 0010); needs CI in the fork |
 | A3 | Outbound context limited to the diff and public files | invariant (partial); deferred | local review: prompt, Codex read-only sandbox, Claude `--restricted`, as ADR 0010 lists (reads are not limited to public files); full limit: the isolated CI job (ADR 0010) |
 | A3 | Models disclosed in the PR description | invariant | `AGENTS.md` "Rust backend" |

@@ -20,6 +20,7 @@ from __future__ import annotations
 import datetime
 import fnmatch
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -169,14 +170,22 @@ def basis(rec: dict) -> tuple[str, str | None]:
     return output_sha256(rec["_output"]), rec.get("dismissal")
 
 
+def followed(recs: list[dict], diff_sha: str) -> set[tuple[str, str | None]]:
+    """The output and dismissal of a round of diff diff_sha that a verification round with a verdict among
+    recs, of the same diff, was shown: an empty fix diff whose commit messages rebut the findings."""
+    return {(r["scope"].get("prior_output_sha256"), r["scope"].get("prior_dismissal")) for r in recs
+            if is_verification(r) and has_verdict(r) and r["scope"].get("prior_diff_sha256") == diff_sha}
+
+
 def round_before(records: list[dict], base: str, prior_sha: str, final_sha: str, author: str | None,
                  reviewer: str | None, shown: tuple[str, str | None] | None = None, mode: str = "bring-up",
                  diff_of=None, since: str = "HEAD", seen: tuple[str, ...] = ()) -> tuple[dict | None, str | None]:
     """(the round, None): the review of base and diff prior_sha by these vendors, with head since, that a
     verification round of the fixes since..final_sha follows: a full review, or a verification round whose
     own chain stands; with shown, the one whose output and dismissal it was given; in enforced mode, from
-    the base config. (None, why) when none stands, another review of that diff has findings the round
-    was not shown, or a verification of that round covers another diff."""
+    the base config; without shown, the one with findings no later round was shown, else the latest.
+    (None, why) when none stands, another review of that diff has findings no round was shown, or a
+    verification of that round covers another diff outside this chain (seen)."""
     cands = [r for r in records if (is_full(r) or is_verification(r)) and r["_file"] not in seen
              and r.get("base_sha") == base and r.get("diff_sha256") == prior_sha
              and r.get("author_vendor") == author and r.get("reviewer_vendor") == reviewer and has_verdict(r)
@@ -190,15 +199,18 @@ def round_before(records: list[dict], base: str, prior_sha: str, final_sha: str,
         quals = ([" with the findings and dismissal the round was given"] if shown else []) + (
             [" from the base config (enforced mode)"] if mode == "enforced" else [])
         return None, f"no review by {reviewer} of diff {prior_sha[:12]} on base {base[:12]} is recorded{','.join(quals)}"
-    anchor = max(anchors, key=lambda r: str(r.get("created_utc", "")))
-    hidden = [r for r in cands if not why[r["_file"]] and open_findings(r) and basis(r) != basis(anchor)]
+    passed_on = followed([r for r in cands if not why[r["_file"]]], prior_sha)
+    anchor = max(anchors, key=lambda r: (open_findings(r) and basis(r) not in passed_on, str(r.get("created_utc", ""))))
+    hidden = [r for r in cands if not why[r["_file"]] and open_findings(r)
+              and basis(r) not in passed_on | {basis(anchor)}]
     if hidden:
         return None, (f"{hidden[0]['_file']} also reviewed diff {prior_sha[:12]}, and its findings were not "
                       "shown to the round")
-    other = sorted({str(r.get("diff_sha256")) for r in records if is_verification(r)
+    # A verification of the same diff (a rebuttal) stays at that diff; its findings count as hidden above.
+    other = sorted({str(r.get("diff_sha256")) for r in records if is_verification(r) and r["_file"] not in seen
                     and r.get("base_sha") == base and r.get("author_vendor") == author
                     and r.get("reviewer_vendor") == reviewer and r["scope"].get("prior_diff_sha256") == prior_sha
-                    and r.get("diff_sha256") != final_sha})
+                    and r.get("diff_sha256") not in (final_sha, prior_sha)})
     if other:
         return None, (f"the review of diff {prior_sha[:12]} was already verified for diff {other[0][:12]}; "
                       "verify the fixes after that round instead, or run a full round")
@@ -270,8 +282,11 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
         note = f" ({', '.join(odd)}: the dismissal is not a string)" if odd else ""
         verdict = other[-1].get("verdict")
         return [f"unsettled: {OTHER[author]} verdict is {verdict!r} and no dismissal reason is recorded{note}"]
-    # One record of the diff never hides another's findings (enforced mode trusts only the base config).
-    left = [r for r in consistent if open_findings(r) and (mode != "enforced" or r.get("config_from") == "base")]
+    # One record of the diff never hides another's findings, unless a round of this diff was shown them
+    # (a rebuttal); enforced mode trusts only the base config.
+    trusted = [r for r in consistent if mode != "enforced" or r.get("config_from") == "base"]
+    passed_on = followed(trusted, diff_sha)
+    left = [r for r in trusted if open_findings(r) and basis(r) not in passed_on]
     if left:
         return [f"unsettled: {OTHER[author]} verdict is 'CHANGES REQUIRED' and no dismissal reason is recorded "
                 f"({left[-1]['_file']}; another record of the diff does not settle it)"]
@@ -377,11 +392,7 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
         raise GateError("the reviewer changed the work tree; record not written")
     if proc.returncode != 0:
         raise GateError(f"{cmd[0]} exited {proc.returncode}: {proc.stderr.decode('utf-8', 'replace')[-2000:]}")
-    directory = store(repo)
-    directory.mkdir(parents=True, exist_ok=True)
-    # A verification record names the diff of the round it follows, so verifying another one never overwrites it.
     stem = f"{base[:12]}-{final[:12]}-{reviewer}" + (f"-fix-{scope['prior_diff_sha256'][:12]}" if scope else "")
-    (directory / f"{stem}.txt").write_text(output, encoding="utf-8")
     record = {
         "format": VERIFY_FORMAT if scope else FORMAT,
         "base_sha": base,
@@ -394,14 +405,28 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
         "config_from": source,
         "created_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "verdict": parse_verdict(output),
-        "output": f"{stem}.txt",
         "dismissal": None,
     }
     if scope:
         record["scope"] = dict(scope, diff_sha256=dsha)
-    path = directory / f"{stem}.json"
-    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    return path
+    return save_record(store(repo), stem, output, record)
+
+
+def save_record(directory: Path, stem: str, output: str, record: dict) -> Path:
+    """Write the reviewer output and its record as <name>.txt and <name>.json, name the first of stem,
+    stem-2, ... that is free: a rerun never overwrites an earlier round, so its findings still count."""
+    directory.mkdir(parents=True, exist_ok=True)
+    for n in itertools.count(1):
+        name = stem if n == 1 else f"{stem}-{n}"
+        if (directory / f"{name}.txt").exists():
+            continue
+        try:
+            with open(directory / f"{name}.json", "x", encoding="utf-8") as f:
+                (directory / f"{name}.txt").write_text(output, encoding="utf-8")
+                f.write(json.dumps(dict(record, output=f"{name}.txt"), indent=2) + "\n")
+        except FileExistsError:
+            continue
+        return directory / f"{name}.json"
 
 
 def attach_dismissal(directory: Path, base: str, diff_sha: str, author: str | None, reason: str,

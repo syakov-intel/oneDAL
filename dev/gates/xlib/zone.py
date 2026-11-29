@@ -236,9 +236,10 @@ def _held_news(ctx: Ctx, path: str, old: str) -> set[str]:
     held: dict[str, list] = {}
     for commit, text, at in _ledger_history(ctx):
         try:
-            entries = [e for e in tomllib.loads(text).get("change", []) if isinstance(e, dict) and e.get("path") == path]
+            change = tomllib.loads(text).get("change", [])
         except tomllib.TOMLDecodeError:
             continue
+        entries = [e for e in change if isinstance(e, dict) and e.get("path") == path] if isinstance(change, list) else []
         for e in entries if len(entries) == 1 else []:
             if e.get("old") != old:
                 continue
@@ -258,11 +259,15 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
     base_rules = parse(ctx.base_text(CODEOWNERS))
     now, before = classify(new_rules, paths), classify(base_rules, paths)
     red_globs = ctx.budgets().get("zones", {}).get("red", [])
-    ledger, twice = {}, set()
-    for entry in ctx.toml(RED_LEDGER, default={}).get("change", []):
-        twice |= {entry.get("path")} & set(ledger)
-        ledger[entry.get("path")] = entry
-    out = []
+    ledger, twice, out = {}, set(), []
+    change = ctx.toml(RED_LEDGER, default={}).get("change", [])
+    # A malformed ledger is reported like a stale entry, not raised.
+    if not isinstance(change, list) or not all(isinstance(e, dict) and isinstance(e.get("path"), str) for e in change):
+        out.append(RedChange(RED_LEDGER, "-", "ledger", [], "", "", None, "`change` must be an array of tables, each with a path string"))
+        change = [e for e in change if isinstance(e, dict) and isinstance(e.get("path"), str)] if isinstance(change, list) else []
+    for entry in change:
+        twice |= {entry["path"]} & set(ledger)
+        ledger[entry["path"]] = entry
     for status, path in changes:
         why = []
         if color_of(now[path]) == "red":
@@ -276,7 +281,8 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
         old_mode, new_mode = ctx.base_mode(path), ctx.mode(path)
         old, new = _digest(old_text, old_mode), _digest(new_text, new_mode)
         entry = ledger.get(path)
-        reason = (entry or {}).get("reason", "").strip() or None
+        reason = (entry or {}).get("reason")
+        reason = reason.strip() or None if isinstance(reason, str) else None
         problem = None
         if entry is None:
             problem = f"no entry in {RED_LEDGER}"
@@ -289,7 +295,7 @@ def red_changes(ctx: Ctx) -> list[RedChange]:
         elif entry.get("new") != new:
             problem = f"stale new sha256 in {RED_LEDGER}: {entry.get('new')} != {new}"
         elif reason is None:
-            problem = f"empty reason in {RED_LEDGER}"
+            problem = f"empty reason (a non-empty string is required) in {RED_LEDGER}"
         elif "since" in entry and entry["since"] == new:
             problem = f"since equals new in {RED_LEDGER}: the reason covers no change"
         elif "since" in entry and (not isinstance(entry["since"], str) or entry["since"] not in _held_news(ctx, path, old)):

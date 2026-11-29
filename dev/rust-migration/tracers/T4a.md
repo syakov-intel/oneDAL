@@ -9,7 +9,8 @@ and VSL shims (T3); `assume_centered` skips the centering. So this is not plumbi
 - Dense batch covariance through the public oneDAL API at S2, called from
   `cpp/oneapi/dal/algo/covariance/backend/cpu/` without `interop::call_daal_kernel`
   ([ADR 0004](../../../docs/adr/0004-onedal-interfaces-first.md)).
-- The DAAL covariance class forwards to the same kernel; no new `daal/` include.
+- The DAAL covariance class forwards to the same kernel; no new `daal/` include. A DAAL input table
+  flagged `standardScoreNormalized` takes the `assume_centered` path, as today (spec Notation).
 - The five hyperparameters keep their effect
   (`cpp/daal/src/algorithms/covariance/covariance_impl.i:706-772`): `cpu_max_cols_batched`,
   `cpu_small_rows_threshold` and `cpu_small_rows_max_cols_batched` select the branch;

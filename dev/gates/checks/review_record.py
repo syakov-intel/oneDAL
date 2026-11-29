@@ -34,6 +34,10 @@ def run(ctx):
         # review-case.toml `diffs` ("<a>..<b>" = sha256, b = "HEAD" for the head) stands for git diff.
         diffs = meta.get("diffs")
         diff_of = (lambda a, b: diffs.get(f"{a}..{b}")) if isinstance(diffs, dict) else None
+        if "rerun" in meta:
+            # The record `x review` writes after its reviewer ran again, under the same stem.
+            rerun = meta["rerun"]
+            review.save_record(ctx.case / "records", rerun["stem"], rerun["output"], rerun["record"])
         if "dismiss" in meta:
             # `x review --dismiss <reason>` on these records, then enforcement on what it wrote.
             before = {p.name: p.read_bytes() for p in (ctx.case / "records").glob("*")}

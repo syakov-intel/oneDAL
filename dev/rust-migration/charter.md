@@ -88,8 +88,9 @@ The A/A run only shows the harness reaches the required precision; it does not s
 - The oneDAL-side threading, CPU-detection and memory headers are DAAL-free, their bodies are not;
   there is no host BLAS, VML or VSL wrapper on the oneDAL side. Kernels depend on the interfaces;
   the bodies are debt (ADR 0004).
-- CPU partial results hold a centered cross-product (raw with `assume_centered`; GPU: raw in both
-  modes, so they differ without it); the count is `Float` in oneDAL and `size_t` in DAAL.
+- CPU partial results hold a centered cross-product (raw with `assume_centered` or a DAAL input
+  flagged `standardScoreNormalized`; GPU: raw in both modes, so they differ without it); the count
+  is `Float` in oneDAL and `size_t` in DAAL.
 - MKL use is BLAS, LAPACK, sparse BLAS, VML, VSL RNG and VSL summary statistics, each with a
   reference variant; no IPP routine ([dev/gates/reuse-inventory.md](../gates/reuse-inventory.md)).
 - ISA specialization is whole-file recompilation per CPU (`makefile:505-517`).

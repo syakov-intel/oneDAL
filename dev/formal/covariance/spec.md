@@ -18,7 +18,9 @@ same kernel (P14, P15). Out of scope: the DAAL CSR method, GPU, SPMD (callers ar
 Notation: data X has n rows and p columns, row x_i. Partial result (oneDAL `partial_n_rows`,
 `partial_sum`, `partial_crossproduct`; DAAL `nObservations`, `sum`, `crossProduct`): n, the sums
 s, and the cross-product P. By default s = sum_i x_i and P = sum_i (x_i - s/n)(x_i - s/n)^T
-(centered). With `assume_centered` the sums are not accumulated (s = 0) and P = sum_i x_i x_i^T.
+(centered). With `assume_centered`, or a DAAL input table flagged `standardScoreNormalized` (DAAL API
+only: `covariance_dense_{batch,online}_impl.i` read the flag; oneDAL tables never set it), the sums
+are not accumulated (s = 0) and P = sum_i x_i x_i^T.
 On CPU, n is a 1 x 1 table (`Float` in oneDAL, `size_t` in DAAL, read and written by the kernel as
 the float type, so exact up to 2^24 rows in float), s is 1 x p, and P is p x p with both triangles
 written. The GPU backend stores a raw X^T X in P in both modes, so without `assume_centered` CPU
@@ -38,7 +40,7 @@ infinity) keep today's DAAL behavior, recorded at T4a.
 ## Properties
 
 ### P1. Definition
-Statement: cov_matrix = P / (n - 1), or P / n with `bias`; means = s / n. With `assume_centered`, P = sum_i x_i x_i^T and means are zero.
+Statement: cov_matrix = P / (n - 1), or P / n with `bias`; means = s / n. With `assume_centered` (or a flagged DAAL table, Notation), P = sum_i x_i x_i^T and means are zero.
 Assumptions: finite inputs, n >= 2; double two-pass reference of the test fixture; DAAL-backed kernel at the pin; tolerance from `te::get_tolerance` in the fixture.
 Evidence: [batch.cpp](../../../cpp/oneapi/dal/algo/covariance/test/batch.cpp), [fixture.hpp](../../../cpp/oneapi/dal/algo/covariance/test/fixture.hpp)
 Run: `bazel test --config=host //cpp/oneapi/dal/algo/covariance:tests`
@@ -105,7 +107,7 @@ Tier: fast
 
 ### P11. Partial-state interchange
 Statement: a partial result produced by the legacy kernel continues in the Rust kernel and the reverse, with the P3 result.
-Assumptions: CPU partial results as listed under Notation, both modes, through the oneDAL and the DAAL public types (count `Float` or `size_t`).
+Assumptions: CPU partial results as listed under Notation, both modes and a DAAL input flagged `standardScoreNormalized`, through the oneDAL and the DAAL public types (count `Float` or `size_t`).
 Evidence: pending T4b: both-mode online test
 Tier: fast
 
