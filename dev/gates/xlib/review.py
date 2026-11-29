@@ -234,6 +234,11 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     if all(why.values()):
         return [f"unanchored: {other[-1]['_file']} is a verification round, but {why[other[-1]['_file']]}"]
     other = [r for r in other if not why[r["_file"]]]
+    # Of several verification rounds for this diff only the latest counts: an earlier AGREE must not hide later findings.
+    verifications = [r for r in other if is_verification(r)]
+    if len(verifications) > 1:
+        latest = max(verifications, key=lambda r: str(r.get("created_utc", "")))
+        other = [r for r in other if not is_verification(r) or r is latest]
     # A record counts only with its reviewer output, whose last line gives the recorded verdict.
     consistent = [r for r in other if r.get("_output") is not None and parse_verdict(r["_output"]) == r.get("verdict")]
     settled = [r for r in consistent if r.get("verdict") == "AGREE"

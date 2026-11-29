@@ -32,7 +32,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from .core import CODEOWNERS, RED_LEDGER, Ctx, GateError, git, glob_match, normalize, run, scratch_git_env, sha256_text
+from .core import (CODEOWNERS, RED_LEDGER, Ctx, GateError, git, git_ok, glob_match, normalize, run, scratch_git_env,
+                   sha256_text)
 
 COLORS = ("blue", "green", "yellow", "red")
 RANK = {c: i for i, c in enumerate(COLORS, 1)}
@@ -199,16 +200,17 @@ def _digest(text: str | None, mode: str | None) -> str:
 
 
 def _ledger_history(ctx: Ctx) -> list:
-    """(ledger text, path -> (text, mode)) for each commit after the base that changed the ledger, oldest
-    first; a fixture lists such commits as trees ledger-history/<n>/ (modes 100644)."""
+    """(commit, ledger text, path -> (text, mode)) for each commit after the base that changed the ledger,
+    parents first; a fixture lists such commits as trees ledger-history/<n>/, a linear history."""
     if "ledger_history" not in ctx._cache:
         out = []
         if ctx.fixture:
-            for d in sorted(x for x in (ctx.case / "ledger-history").glob("*") if x.is_dir()):
+            dirs = sorted(x for x in (ctx.case / "ledger-history").glob("*") if x.is_dir())
+            for i, d in enumerate(dirs):
                 def at(rel, d=d):
                     f = d / rel
                     return (normalize(f.read_text(encoding="utf-8")), "100644") if f.is_file() else (None, None)
-                out.append((at(RED_LEDGER)[0] or "", at))
+                out.append((i, at(RED_LEDGER)[0] or "", at))
         else:
             # --full-history keeps side branches a merge resolved to the other parent's ledger.
             for sha in git("log", "--full-history", "--topo-order", "--reverse", "--format=%H",
@@ -219,17 +221,20 @@ def _ledger_history(ctx: Ctx) -> list:
                         return None, None
                     mode = git("ls-tree", sha, "--", rel, cwd=ctx.root).split()
                     return normalize(proc.stdout.decode("utf-8", "replace")), (mode[0] if mode else None)
-                out.append((at(RED_LEDGER)[0] or "", at))
+                out.append((sha, at(RED_LEDGER)[0] or "", at))
         ctx._cache["ledger_history"] = out
     return ctx._cache["ledger_history"]
 
 
 def _held_news(ctx: Ctx, path: str, old: str) -> set[str]:
     """The new of each entry for path that held in a ledger committed after the base: the same old, a
-    reason, the file's state in that commit as new, no since or one an earlier such entry gave, and the
-    only entry for path in that ledger."""
-    held: set[str] = set()
-    for text, at in _ledger_history(ctx):
+    reason, the file's state in that commit as new, no since or one such an entry gave in an ancestor
+    commit, and the only entry for path in that ledger."""
+    def before(a, b) -> bool:
+        return a < b if ctx.fixture else git_ok("merge-base", "--is-ancestor", a, b, cwd=ctx.root)
+
+    held: dict[str, list] = {}
+    for commit, text, at in _ledger_history(ctx):
         try:
             entries = [e for e in tomllib.loads(text).get("change", []) if isinstance(e, dict) and e.get("path") == path]
         except tomllib.TOMLDecodeError:
@@ -239,10 +244,11 @@ def _held_news(ctx: Ctx, path: str, old: str) -> set[str]:
                 continue
             if not (isinstance(e.get("reason"), str) and e["reason"].strip()) or e.get("new") != _digest(*at(path)):
                 continue
-            if "since" in e and not (isinstance(e["since"], str) and e["since"] in held):
+            since = e.get("since")
+            if "since" in e and not (isinstance(since, str) and any(before(c, commit) for c in held.get(since, []))):
                 continue
-            held.add(e["new"])
-    return held
+            held.setdefault(e["new"], []).append(commit)
+    return set(held)
 
 
 def red_changes(ctx: Ctx) -> list[RedChange]:
@@ -311,7 +317,8 @@ def render_report(ctx: Ctx, items: list[RedChange]) -> str:
         if c.status != "-":
             lines.append(f"  sha256: {c.old} -> {c.new}")
         if c.since:
-            lines.append(f"  reason for {c.since} -> {c.new} (earlier: git log -p -- {RED_LEDGER}): {c.reason or '(none)'}")
+            lines.append(f"  reason for {c.since} -> {c.new} (earlier: git log -p --full-history -- {RED_LEDGER}): "
+                         f"{c.reason or '(none)'}")
         else:
             lines.append(f"  reason: {c.reason or '(none)'}")
         if c.problem:
