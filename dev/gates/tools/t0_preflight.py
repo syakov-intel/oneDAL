@@ -23,9 +23,12 @@ every T0 requirement is met. Runs on any OS; builds and runs nothing but `--vers
 """
 
 import argparse
+import platform
 import sys
 from pathlib import Path
 
+if sys.version_info < (3, 11):
+    sys.exit(f"missing: python >= 3.11 ({platform.python_version()} < 3.11; dev/gates needs tomllib); exit 1")
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

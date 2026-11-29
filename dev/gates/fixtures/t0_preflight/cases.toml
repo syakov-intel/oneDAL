@@ -23,67 +23,91 @@ DPL_ROOT = "/opt/intel/oneapi/dpl/2022.10"
 
 [files]
 "/opt/intel/oneapi/mkl/2026.2/include/mkl_version.h" = "#define __INTEL_MKL__ 2026\n#define __INTEL_MKL_MINOR__ 0\n#define __INTEL_MKL_UPDATE__ 2\n#define __INTEL_MKL_PATCH__ 2\n"
+"/opt/intel/oneapi/mkl/2026.2/lib/libmkl_core.a" = ""
+"/opt/intel/oneapi/mkl/2026.2/lib/libmkl_tbb_thread.a" = ""
+"/opt/intel/oneapi/mkl/2026.2/lib/libmkl_intel_ilp64.a" = ""
 "/opt/intel/oneapi/tbb/2023.2/include/oneapi/tbb/version.h" = "#define TBB_VERSION_MAJOR 2023\n#define TBB_VERSION_MINOR 2\n"
+"/opt/intel/oneapi/tbb/2023.2/lib/libtbb.so" = ""
+"/opt/intel/oneapi/tbb/2023.2/lib/libtbbmalloc.so" = ""
 "/opt/intel/oneapi/dpl/2022.10/include/oneapi/dpl/algorithm" = ""
 
 [tools.git]
 path = "/usr/bin/git"
+status = 0
 output = "git version 2.43.0\n"
 [tools.make]
 path = "/usr/bin/make"
+status = 0
 output = "GNU Make 4.3\nBuilt for x86_64-pc-linux-gnu\n"
 [tools.icx]
 path = "/opt/intel/oneapi/compiler/2026.2/bin/icx"
+status = 0
 output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\nTarget: x86_64-unknown-linux-gnu\n"
 [tools.icpx]
 path = "/opt/intel/oneapi/compiler/2026.2/bin/icpx"
+status = 0
 output = "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261001)\nTarget: x86_64-unknown-linux-gnu\n"
 [tools.gcc]
 path = "/usr/bin/gcc"
+status = 0
 output = "gcc (Ubuntu 13.3.0-6ubuntu2~24.04) 13.3.0\nCopyright (C) 2023 Free Software Foundation, Inc.\n"
 [tools.bazel]
 path = "/usr/local/bin/bazel"
+status = 0
 output = "bazel 9.3.3\n"
 [tools.unzip]
 path = "/usr/bin/unzip"
+status = 0
 output = "UnZip 6.00 of 20 April 2009, by Debian. Original by Info-ZIP.\n"
 [tools.unzstd]
 path = "/usr/bin/unzstd"
+status = 0
 output = "*** Zstandard CLI (64-bit) v1.5.5, by Yann Collet ***\n"
 [tools.cmake]
 path = "/usr/bin/cmake"
+status = 0
 output = "cmake version 3.28.3\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake).\n"
 [tools.nm]
 path = "/usr/bin/nm"
+status = 0
 output = "GNU nm (GNU Binutils for Ubuntu) 2.42\n"
 [tools.readelf]
 path = "/usr/bin/readelf"
+status = 0
 output = "GNU readelf (GNU Binutils for Ubuntu) 2.42\n"
 [tools.abidiff]
 path = "/usr/bin/abidiff"
+status = 0
 output = "abidiff: 2.4.0\n"
 [tools.time]
 path = "/usr/bin/time"
+status = 0
 output = "time (GNU Time) UNKNOWN\n"
 '''
 
-# Every T0 requirement met; avx512f, OpenBLAS and the later-tracer tools are absent: exit 0.
+# Every T0 requirement met (Bazel takes icx, the first of icx, gcc and clang on PATH); avx512f,
+# OpenBLAS and the later-tracer tools are absent: exit 0.
 [case.pass]
 
-# bazelisk instead of bazel, clang 18 without gcc, the oneAPI layout and __deps/tbb without variables.
-[case.pass_bazelisk_clang_layout]
-[case.pass_bazelisk_clang_layout.files]
+# CC names clang 18 for Bazel; MKL and oneDPL from the oneAPI layout and TBB from __deps without variables.
+[case.pass_cc_clang_layout]
+[case.pass_cc_clang_layout.files]
 'patch.toml' = '''
-drop = ["tools.bazel", "tools.gcc", "env.MKLROOT", "env.TBBROOT", "env.DPL_ROOT"]
-[tools.bazelisk]
-path = "/usr/local/bin/bazelisk"
-output = ""
-[tools.clang]
-path = "/usr/bin/clang"
+drop = ["tools.gcc", "env.MKLROOT", "env.TBBROOT", "env.DPL_ROOT"]
+[env]
+CC = "clang-18"
+[tools."$CC"]
+path = "/usr/bin/clang-18"
+status = 0
 output = "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\n"
 [files]
 "/opt/intel/oneapi/mkl/latest/include/mkl_version.h" = "#define INTEL_MKL_VERSION 20260202\n"
+"/opt/intel/oneapi/mkl/latest/lib/libmkl_core.a" = ""
+"/opt/intel/oneapi/mkl/latest/lib/libmkl_tbb_thread.a" = ""
+"/opt/intel/oneapi/mkl/latest/lib/libmkl_intel_ilp64.a" = ""
 "/src/onedal/__deps/tbb/lnx/include/tbb/version.h" = ""
+"/src/onedal/__deps/tbb/lnx/lib/intel64/gcc4.8/libtbb.so" = ""
+"/src/onedal/__deps/tbb/lnx/lib/intel64/gcc4.8/libtbbmalloc.so" = ""
 "/opt/intel/oneapi/dpl/latest/include/oneapi/dpl/internal/version_impl.h" = "#define ONEDPL_VERSION_MAJOR 2022\n#define ONEDPL_VERSION_MINOR 10\n"
 '''
 
@@ -93,9 +117,11 @@ output = "Ubuntu clang version 18.1.3 (1ubuntu1)\nTarget: x86_64-pc-linux-gnu\n"
 'patch.toml' = '''
 [tools.lean]
 path = "/home/ci/.elan/bin/lean"
+status = 0
 output = "Lean (version 4.9.0, x86_64-unknown-linux-gnu, commit 8f9843a4a5fe, Release)\n"
 [tools.java]
 path = "/usr/bin/java"
+status = 0
 output = "openjdk version \"21.0.5\" 2024-10-15\nOpenJDK Runtime Environment (build 21.0.5+11-Ubuntu-1ubuntu124.04)\n"
 '''
 
@@ -104,8 +130,9 @@ output = "openjdk version \"21.0.5\" 2024-10-15\nOpenJDK Runtime Environment (bu
 expect = [
     "missing: Linux x86-64 host (Windows AMD64)",
     "missing: icx (icx not on PATH)",
-    "missing: bazel == .bazelversion, or bazelisk (bazelisk not on PATH; bazel not on PATH)",
+    "missing: bazel == .bazelversion (bazel not on PATH)",
     "missing: readelf (readelf not on PATH)",
+    "missing: Bazel C++ compiler (none on PATH; only a Linux x86-64 host downloads gcc)",
     "missing: TBB (not found (__deps/tbb/lnx, oneAPI layout; source setvars.sh))",
 ]
 [case.fail_windows_host.files]
@@ -118,33 +145,85 @@ repo = "C:/sources/oneDALRUST"
 bazelversion = "9.3.3"
 [tools.git]
 path = "C:/Program Files/Git/mingw64/bin/git.EXE"
+status = 0
 output = "git version 2.55.0.windows.1\n"
 '''
 
-# Compilers older than the oldest tested ones (dev/bazel/README.md:60).
-[case.fail_old_compilers]
-expect = ["missing: gcc >= 11 or clang >= 14 (gcc 10.5.0 < 11; clang 13.0.1 < 14)"]
-[case.fail_old_compilers.files]
+# CC names a gcc older than the oldest tested one (dev/bazel/README.md:60); a newer gcc on PATH does not help.
+[case.fail_cc_old]
+expect = ["missing: Bazel C++ compiler (CC=gcc-10 10.5.0 < 11)"]
+[case.fail_cc_old.files]
 'patch.toml' = '''
+[env]
+CC = "gcc-10"
+[tools."$CC"]
+path = "/usr/bin/gcc-10"
+status = 0
+output = "gcc-10 (Ubuntu 10.5.0-1ubuntu1~22.04) 10.5.0\n"
+'''
+
+# CC that is not on PATH fails Bazel's configuration, as does a name Bazel cannot place.
+[case.fail_cc_not_found]
+expect = ["missing: Bazel C++ compiler (CC=clang-99 not found)"]
+[case.fail_cc_not_found.files]
+'patch.toml' = '''
+[env]
+CC = "clang-99"
+'''
+
+[case.fail_cc_unnamed]
+expect = ["missing: Bazel C++ compiler (CC=cc names none of gcc, clang, icx)"]
+[case.fail_cc_unnamed.files]
+'patch.toml' = '''
+[env]
+CC = "cc"
+'''
+
+# Without CC and icx, Bazel takes gcc from PATH before clang, here one older than 11.
+[case.fail_first_on_path_old]
+expect = ["missing: Bazel C++ compiler (gcc 10.5.0 < 11)", "missing: icx (icx not on PATH)"]
+[case.fail_first_on_path_old.files]
+'patch.toml' = '''
+drop = ["tools.icx"]
 [tools.gcc]
 path = "/usr/bin/gcc"
+status = 0
 output = "gcc (GCC) 10.5.0\n"
 [tools.clang]
 path = "/usr/bin/clang"
-output = "Ubuntu clang version 13.0.1-2ubuntu2.2\n"
+status = 0
+output = "clang version 18.1.8\n"
 '''
 
-# A Bazel other than .bazelversion, without bazelisk to run the pinned one.
+# A Bazel other than .bazelversion (bazelisk installed as bazel would report the pinned one).
 [case.fail_bazel_version]
-expect = ["missing: bazel == .bazelversion, or bazelisk (bazelisk not on PATH; bazel 7.4.1, want 9.3.3)"]
+expect = ["missing: bazel == .bazelversion (bazel 7.4.1, want 9.3.3)"]
 [case.fail_bazel_version.files]
 'patch.toml' = '''
 [tools.bazel]
 path = "/usr/bin/bazel"
+status = 0
 output = "bazel 7.4.1\n"
 '''
 
-# BSD time has no -v; a Python older than 3.11; a CPU without AVX2.
+# A tool on PATH counts only if its version command exits 0 (no status: it did not start).
+[case.fail_tools_cannot_run]
+expect = [
+    "missing: icx (icx cannot run: error: [Errno 8] Exec format error",
+    "missing: nm (nm exits 1: nm: unrecognized option '--version')",
+]
+[case.fail_tools_cannot_run.files]
+'patch.toml' = '''
+[tools.icx]
+path = "/opt/intel/oneapi/compiler/2026.2/bin/icx"
+output = "error: [Errno 8] Exec format error: '/opt/intel/oneapi/compiler/2026.2/bin/icx'"
+[tools.nm]
+path = "/usr/bin/nm"
+status = 1
+output = "nm: unrecognized option '--version'\n"
+'''
+
+# A time without GNU's -v; a Python older than 3.11; a CPU without AVX2.
 [case.fail_time_python_cpu]
 expect = [
     "missing: GNU time (time not GNU time)",
@@ -157,19 +236,26 @@ python = "3.10.12"
 cpu_flags = ["sse2", "sse4_2"]
 [tools.time]
 path = "/usr/bin/time"
-output = "usage: time [-al] command\n"
+status = 0
+output = "BusyBox v1.36.1 (2024-01-01) multi-call binary.\n"
 '''
 
-# MKLROOT names a directory without MKL, and the build takes it as set, so MKL in the oneAPI layout does
-# not count; no oneDPL anywhere.
+# The build takes a set MKLROOT as it is: headers without the static libraries fail, though the oneAPI
+# layout has a full MKL. Make takes __deps/tbb before TBBROOT, so a TBB there without libraries fails.
 [case.fail_libraries]
 expect = [
-    "missing: MKL (not found (MKLROOT))",
+    "missing: MKL (/opt/intel/oneapi/mkl/2026.2 (MKLROOT) lacks lib/libmkl_core.a, lib/libmkl_tbb_thread.a, lib/libmkl_intel_ilp64.a)",
+    "missing: TBB (/src/onedal/__deps/tbb/lnx (__deps/tbb/lnx) lacks lib/libtbb.so, lib/libtbbmalloc.so)",
     "missing: oneDPL (not found (oneAPI layout; source setvars.sh))",
 ]
 [case.fail_libraries.files]
 'patch.toml' = '''
-drop = ["env.DPL_ROOT", "files./opt/intel/oneapi/mkl/2026.2/include/mkl_version.h"]
+drop = ["env.DPL_ROOT", "files./opt/intel/oneapi/mkl/2026.2/lib/libmkl_core.a",
+        "files./opt/intel/oneapi/mkl/2026.2/lib/libmkl_tbb_thread.a", "files./opt/intel/oneapi/mkl/2026.2/lib/libmkl_intel_ilp64.a"]
 [files]
 "/opt/intel/oneapi/mkl/latest/include/mkl_version.h" = ""
+"/opt/intel/oneapi/mkl/latest/lib/libmkl_core.a" = ""
+"/opt/intel/oneapi/mkl/latest/lib/libmkl_tbb_thread.a" = ""
+"/opt/intel/oneapi/mkl/latest/lib/libmkl_intel_ilp64.a" = ""
+"/src/onedal/__deps/tbb/lnx/include/oneapi/tbb/version.h" = ""
 '''

@@ -41,7 +41,7 @@ Files under `git/` are committed to a throwaway repository (`ctx.repo`, used by 
 mode tracking off. `history.txt` lines `<git mode> <blob> <path>` are a path's entries in commits
 after the pin (`pin`). `ledger-history/<n>/` is the tree of a commit after the base that changed the
 red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`, `commits/`,
-`host.toml`, `patch.toml`) are read by their check.
+`host.toml`, `patch.toml`, `renames.txt`) are read by their check.
 
 ## Review
 
@@ -52,9 +52,9 @@ red-zone ledger (`red_zone_report`). Other files (`records/`, `review-case.toml`
   at the final HEAD only after a round returned AGREE for its diff. The first round is full,
   `x review --base B`. Commit a fix for each valid finding and a rebuttal of each wrong one in the
   message (an empty commit if nothing is fixed); then `x review --base B --fixes-since H` (H: the
-  head the last round reviewed) is a verification round, which gets `git diff H HEAD`, that round's
-  output and the messages, and accepts each rebuttal or insists. Nothing else settles a finding.
-- Every record is kept, so a rerun hides no findings. `--enforce` follows the chain of rounds back to
-  a full record of B and refuses a gap, a changed `git diff`, a round not shown the record of the
-  round before, open findings no round was shown, and a round verified for two diffs (enforced
-  mode: base config throughout). A full round at a new HEAD starts a new chain.
+  head the last round reviewed) is a verification round: it gets `git diff H HEAD`, the outputs of
+  the rounds of `git diff B H` with findings and the messages, and accepts each rebuttal or insists.
+- Every record is kept, so a rerun hides no findings. `--enforce` follows the chain back to a full
+  record of B and refuses a gap, a changed `git diff`, a round not shown the records before it or not
+  in the history (its head), open findings no round was shown, and a round verified for two diffs
+  (enforced mode: base config throughout). A full round at a new HEAD starts a new chain.

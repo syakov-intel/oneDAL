@@ -41,6 +41,9 @@ def run(ctx):
         # review-case.toml `diffs` ("<a>..<b>" = sha256, b = "HEAD" for the head) stands for git diff.
         diffs = meta.get("diffs")
         diff_of = (lambda a, b: diffs.get(f"{a}..{b}")) if isinstance(diffs, dict) else None
+        # `ancestors` ("<a>..<b>": a is an ancestor of b) stands for the git history; a commit is its own.
+        pairs = meta.get("ancestors")
+        ancestor = (lambda a, b: a == b or f"{a}..{b}" in pairs) if isinstance(pairs, list) else None
         if "rerun" in meta:
             # The record `x review` writes after its reviewer ran again, under the same stem.
             rerun = meta["rerun"]
@@ -49,7 +52,7 @@ def run(ctx):
             with _caller_git_config(ctx.case, meta.get("caller_git_config", {})):
                 return _follow(ctx, meta["follow"], author)
         records = review.load_records(ctx.case / "records")
-        return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, mode, diff_of)
+        return review.enforce(records, meta["base_sha"], meta["diff_sha256"], author, mode, diff_of, ancestor)
     base = review.resolve(ctx.base_ref(), ctx.repo)
     head = review.resolve(ctx.opts.get("head", "HEAD"), ctx.repo)
     author, err = review.effective_author(review.author_vendor(base, head, ctx.repo), ctx.opts.get("author"))
@@ -58,7 +61,7 @@ def run(ctx):
     dsha = review.diff_sha256(base, head, ctx.repo)
     mode = ctx.budgets().get("mode", "bring-up")
     return review.enforce(review.load_records(review.store(ctx.repo)), base, dsha, author, mode,
-                          review.diff_checker(head, ctx.repo))
+                          review.diff_checker(head, ctx.repo), review.ancestry_checker(head, ctx.repo))
 
 
 @contextlib.contextmanager
@@ -85,9 +88,10 @@ def _caller_git_config(case: Path, config: dict):
 
 
 def _follow(ctx, follow: dict, author: str) -> list[str]:
-    """The round `x review --fixes-since c<since>` follows, head the last commit, must be follow.round: the
-    trees commits/<n>/ become commits c0, c1, ... of a throwaway repository, and "<cN>" and "<cA..cB>" in
-    records/ stand for their SHAs and diff sha256. The mode comes from the last tree's budgets.toml."""
+    """The round `x review --fixes-since c<since>` follows, head the last commit, must be follow.round, and
+    the other rounds it is shown follow.shown (default none): the trees commits/<n>/ become commits c0, c1,
+    ... of a throwaway repository, and "<cN>" and "<cA..cB>" in records/ stand for their SHAs and diff
+    sha256. The mode comes from the last tree's budgets.toml."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
         repo.mkdir()
@@ -121,4 +125,7 @@ def _follow(ctx, follow: dict, author: str) -> list[str]:
         finally:
             os.environ.clear()
             os.environ.update(saved)
-        return [] if scope["prior"] == follow["round"] else [f"x review would follow {scope['prior']}, not {follow['round']}"]
+        if scope["prior"] != follow["round"]:
+            return [f"x review would follow {scope['prior']}, not {follow['round']}"]
+        shown = sorted(scope["shown"])
+        return [] if shown == follow.get("shown", []) else [f"x review would also show {shown}, not {follow.get('shown', [])}"]

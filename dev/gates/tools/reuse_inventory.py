@@ -25,6 +25,8 @@ import argparse
 import sys
 from pathlib import Path
 
+if sys.version_info < (3, 11):
+    sys.exit("dev/gates/tools/reuse_inventory.py needs Python 3.11 or newer (tomllib)")
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

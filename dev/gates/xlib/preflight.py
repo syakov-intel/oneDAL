@@ -15,10 +15,11 @@
 #===============================================================================
 """T0 host preflight: probe a host (probe), judge it against what tracer T0 needs (evaluate, report).
 
-The probe records raw facts (platform, CPU, memory, disk, environment, version headers, `--version`
-output of each tool), so a fixture can replay them; evaluate turns them into rows. A row's `need` is
-"T0" (missing makes the exit code 1), "later" (a later tracer or the reference backend; reported only)
-or "info". Every requirement names its source at the pin; T0.md lists the commands it serves.
+The probe records raw facts (platform, CPU, memory, disk, environment, library files, and the exit
+status and output of each tool's version command), so a fixture can replay them; evaluate turns them
+into rows. A row's `need` is "T0" (unmet makes the exit code 1), "later" (a later tracer or the
+reference backend; reported only) or "info". Every requirement names its source at the pin; T0.md
+lists the commands it serves. A tool counts only if its version command exits 0.
 """
 
 from __future__ import annotations
@@ -35,10 +36,12 @@ from pathlib import Path
 from .core import REPO
 
 VERSION = re.compile(r"\d+(?:\.\d+)+")
-ENV_KEYS = ("MKLROOT", "TBBROOT", "DPL_ROOT", "OPENBLASROOT", "ONEAPI_ROOT", "TLA2TOOLS")
+ENV_KEYS = ("CC", "MKLROOT", "TBBROOT", "DPL_ROOT", "OPENBLASROOT", "ONEAPI_ROOT", "TLA2TOOLS")
 ISA = ("sse2", "sse4_2", "avx", "avx2", "fma", "avx512f", "avx512cd", "avx512bw", "avx512dq", "avx512vl")
 CI = ".github/workflows/ci.yml"
 T0 = "dev/rust-migration/tracers/T0.md"
+# Bazel's oldest tested compilers, by the family its CC name or PATH lookup gives (dev/bazel/README.md:60).
+COMPILERS = {"icx": "", "gcc": ">=11", "clang": ">=14"}
 
 # (item, need, alternatives, source): an alternative is (executable, version arguments, constraint),
 # the constraint ">=X", "==X" ({bazel} and {lean} are the pinned versions), "GNU" (output names GNU) or "".
@@ -48,10 +51,8 @@ TOOLS = [
     ("icx", "T0", [("icx", ["--version"], "")],
      f"{CI}:104 (--compiler icx); dev/make/compiler_definitions/icx.mkl.32e.mk:71"),
     ("icpx", "T0", [("icpx", ["--version"], "")], ".ci/scripts/build.sh:162-164 (CC=icx CXX=icpx)"),
-    ("gcc >= 11 or clang >= 14", "T0", [("gcc", ["--version"], ">=11"), ("clang", ["--version"], ">=14")],
-     f"dev/bazel/README.md:60 (Bazel host compiler); {CI}:368-370 (covariance on gcc 11)"),
-    ("bazel == .bazelversion, or bazelisk", "T0",
-     [("bazelisk", [], ""), ("bazel", ["--version"], "=={bazel}")], "dev/bazel/README.md:58-59; .bazelversion"),
+    ("bazel == .bazelversion", "T0", [("bazel", ["--version"], "=={bazel}")],
+     f"dev/bazel/README.md:22,41-45,58-59 (Bazelisk as bazel); .bazelversion; {T0} commands call bazel"),
     ("unzip", "T0", [("unzip", ["-v"], "")], "dev/bazel/AGENTS.md:89 (Bazel fallback archives)"),
     ("unzstd", "T0", [("unzstd", ["--version"], "")], "dev/bazel/AGENTS.md:89 (Bazel fallback archives)"),
     ("cmake >= 3.5", "T0", [("cmake", ["--version"], ">=3.5")],
@@ -73,16 +74,22 @@ TOOLS = [
      "dev/rust-migration/tracers/T2.md:13 (feature tiers)"),
 ]
 
-# (item, need, the variable a root comes from or "", default oneAPI component, marker files, source).
+# (item, need, roots in the build's order: a variable or a __deps directory; the oneAPI component it
+# falls back on, or ""; file groups, each needing one of its files; source).
 LIBRARIES = [
-    ("MKL", "T0", ["MKLROOT"], "mkl", ["include/mkl_version.h"],
-     "dev/make/deps.mkl.mk:21 (MKLROOT); .ci/scripts/build.sh:180-186"),
-    ("TBB", "T0", ["__deps/tbb/lnx", "TBBROOT"], "tbb", ["include/oneapi/tbb/version.h", "include/tbb/version.h"],
-     "makefile:249-251 (__deps/tbb or TBBROOT); INSTALL.md:60"),
+    ("MKL", "T0", ["MKLROOT"], "mkl",
+     [["include/mkl_version.h"], ["lib/libmkl_core.a"], ["lib/libmkl_tbb_thread.a"], ["lib/libmkl_intel_ilp64.a"]],
+     "dev/make/deps.mkl.mk:21-22,33-35 (MKLROOT); .ci/scripts/build.sh:180-186"),
+    ("TBB", "T0", ["__deps/tbb/lnx", "TBBROOT"], "tbb",
+     [["include/oneapi/tbb/version.h", "include/tbb/version.h"],
+      ["lib/libtbb.so", "lib/intel64/gcc4.8/libtbb.so"], ["lib/libtbbmalloc.so", "lib/intel64/gcc4.8/libtbbmalloc.so"]],
+     "makefile:249-251,266-269 (__deps/tbb, else TBBROOT); dev/make/function_definitions/lnx32e.mk:27"),
     ("oneDPL", "T0", ["DPL_ROOT"], "dpl",
-     ["include/oneapi/dpl/internal/version_impl.h", "include/oneapi/dpl/algorithm"], "INSTALL.md:61; makefile:331"),
+     [["include/oneapi/dpl/internal/version_impl.h", "include/oneapi/dpl/algorithm"]],
+     "INSTALL.md:61; makefile:331-332 (headers only)"),
     ("OpenBLAS (ref backend)", "later", ["__deps/open_blas", "OPENBLASROOT"], "",
-     ["include/openblas_config.h", "include/cblas.h"], "dev/make/deps.ref.mk:22-24; dev/bazel/README.md:197"),
+     [["include/openblas_config.h", "include/cblas.h"], ["lib/libopenblas.a"]],
+     "dev/make/deps.ref.mk:22-24,36; dev/bazel/README.md:197"),
 ]
 _HEADER = {
     "MKL": ("__INTEL_MKL__", "__INTEL_MKL_UPDATE__", "__INTEL_MKL_PATCH__"),
@@ -130,30 +137,42 @@ def meets(version: str, constraint: str, output: str = "") -> tuple[bool, str]:
     return True, ""
 
 
+def judge(tool: dict, constraint: str) -> tuple[bool, str, str]:
+    """(ok, version, why not) of a probed tool: its version command exited 0 and meets constraint."""
+    output, status = tool.get("output", ""), tool.get("status")
+    if status != 0:
+        first = next((s.strip() for s in output.splitlines() if s.strip()), "")
+        return False, "", (f"exits {status}" if isinstance(status, int) else "cannot run") + (f": {first}" if first else "")
+    version = parse_version(output)
+    ok, why = meets(version, constraint, output)
+    return ok, version, why
+
+
 def oneapi_root(host: dict) -> str:
     """ONEAPI_ROOT, else the default oneAPI install of the host OS (INSTALL.md:123, :136)."""
     default = "C:/Program Files (x86)/Intel/oneAPI" if host.get("os") == "Windows" else "/opt/intel/oneapi"
     return host.get("env", {}).get("ONEAPI_ROOT") or default
 
 
-def library_roots(host: dict, lib: tuple) -> list[tuple[str, str]]:
-    """(root, where it comes from) candidates of a LIBRARIES entry, in the order the build uses them; the
-    oneAPI layout only while its variable is unset, since the build takes a set variable as it is."""
+def library_roots(host: dict, lib: tuple) -> list[tuple[str, str, bool]]:
+    """(root, where it comes from, taken as set) of a LIBRARIES entry in the build's order: a set variable
+    is taken as it is; a __deps directory or the oneAPI layout (only while no variable is set; setvars.sh
+    would set it) is taken when any of its files exists."""
     _, _, origins, component, _, _ = lib
     env, roots = host.get("env", {}), []
     for origin in origins:
         if origin.startswith("__deps/"):
-            roots.append((f"{host.get('repo', '')}/{origin}", origin))
+            roots.append((f"{host.get('repo', '')}/{origin}", origin, False))
         elif env.get(origin):
-            roots.append((env[origin].replace("\\", "/").rstrip("/"), origin))
+            roots.append((env[origin].replace("\\", "/").rstrip("/"), origin, True))
     if component and not any(env.get(o) for o in origins):
-        roots.append((f"{oneapi_root(host)}/{component}/latest", "oneAPI layout; source setvars.sh"))
+        roots.append((f"{oneapi_root(host)}/{component}/latest", "oneAPI layout; source setvars.sh", False))
     return roots
 
 
 def candidate_files(host: dict) -> list[str]:
-    """Every file the probe reads: library markers and the TLA2TOOLS jar."""
-    files = [f"{root}/{m}" for lib in LIBRARIES for root, _ in library_roots(host, lib) for m in lib[4]]
+    """Every file the probe looks for: library files and the TLA2TOOLS jar."""
+    files = [f"{root}/{m}" for lib in LIBRARIES for root, _, _ in library_roots(host, lib) for g in lib[4] for m in g]
     return files + ([host["env"]["TLA2TOOLS"]] if host.get("env", {}).get("TLA2TOOLS") else [])
 
 
@@ -173,27 +192,67 @@ def _tool_row(host: dict, item: str, need: str, alternatives: list, source: str)
     pins = {"bazel": host.get("bazelversion", ""), "lean": host.get("lean_toolchain", "").rsplit(":v", 1)[-1]}
     tools, why = host.get("tools", {}), []
     for exe, _, constraint in alternatives:
-        t = tools.get(exe)
-        if t is None:
+        if exe not in tools:
             why.append(f"{exe} not on PATH")
             continue
-        version = parse_version(t.get("output", ""))
-        ok, reason = meets(version, constraint.format(**pins), t.get("output", ""))
+        ok, version, reason = judge(tools[exe], constraint.format(**pins))
         if ok:
-            return Row(need, item, True, version or "?", t.get("path", exe), source, exe)
+            return Row(need, item, True, version or "?", tools[exe].get("path", exe), source, exe)
         why.append(f"{exe} {reason}")
     return Row(need, item, False, "-", "; ".join(why), source)
+
+
+def _bazel_compiler_row(host: dict, linux_x86: bool) -> Row:
+    """The C++ compiler Bazel takes on Linux: CC when set (by its name's family), else the first of icx,
+    gcc and clang on PATH, else (x86-64) the gcc it downloads; it must run and be at least the oldest tested."""
+    item, source = "Bazel C++ compiler", "dev/bazel/README.md:60,140-150"
+    tools, cc = host.get("tools", {}), host.get("env", {}).get("CC")
+    if cc:
+        name = cc.replace("\\", "/").rsplit("/", 1)[-1]
+        family = next((f for f in ("icx", "clang", "gcc") if f in name), None)
+        if family is None:
+            return Row("T0", item, False, "-", f"CC={cc} names none of gcc, clang, icx", source)
+        label, tool = f"CC={cc}", tools.get("$CC")
+        if tool is None:
+            return Row("T0", item, False, "-", f"{label} not found", source)
+    else:
+        family = next((f for f in ("icx", "gcc", "clang") if f in tools), None)
+        if family is None:
+            return Row("T0", item, linux_x86, "-", "none on PATH; " + (
+                "Bazel downloads its pinned gcc" if linux_x86 else "only a Linux x86-64 host downloads gcc"), source)
+        label, tool = family, tools[family]
+    ok, version, why = judge(tool, COMPILERS[family])
+    found = f"{label} ({tool.get('path', '')})" if ok else f"{label} {why}"
+    return Row("T0", item, ok, (version or "?") if ok else "-", found, source, family if ok else "")
+
+
+def _library_row(host: dict, lib: tuple) -> Row:
+    item, need, _, _, groups, source = lib
+    files, roots = host.get("files", {}), library_roots(host, lib)
+
+    def present(root: str) -> list[bool]:
+        return [any(f"{root}/{m}" in files for m in g) for g in groups]
+    chosen = next(((root, origin) for root, origin, taken in roots if taken or any(present(root))), None)
+    if chosen is None:
+        return Row(need, item, False, "-", f"not found ({', '.join(o for _, o, _ in roots) or 'no root'})", source)
+    root, origin = chosen
+    lacking = [g[0] for g, ok in zip(groups, present(root)) if not ok]
+    if lacking:
+        return Row(need, item, False, "-", f"{root} ({origin}) lacks {', '.join(lacking)}", source)
+    header = next(f"{root}/{m}" for m in groups[0] if f"{root}/{m}" in files)
+    return Row(need, item, True, header_version(item, files[header]) or "?", f"{root} ({origin})", source,
+               item.split()[0])
 
 
 def evaluate(host: dict) -> list[Row]:
     """The rows of a probed (or recorded) host."""
     os_name, arch = host.get("os", "?"), str(host.get("arch", "?"))
     flags = set(host.get("cpu_flags", []))
-    linux = os_name == "Linux" and arch.lower() in ("x86_64", "amd64")
+    x86 = arch.lower() in ("x86_64", "amd64")
     py = host.get("python", "")
     ram, disk = host.get("ram_bytes"), host.get("disk_free_bytes")
     rows = [
-        Row("T0", "Linux x86-64 host", linux, "-", f"{os_name} {arch}", f"{T0}:17,43"),
+        Row("T0", "Linux x86-64 host", os_name == "Linux" and x86, "-", f"{os_name} {arch}", f"{T0}:17,43"),
         Row("info", "cpu", None, "-", f"{host.get('cpu_model') or '?'}; {' '.join(sorted(flags)) or 'no ISA flags'}", ""),
         Row("T0", "avx2", "avx2" in flags, "-", "in cpu flags" if "avx2" in flags else "not in cpu flags",
             f"{CI}:326,429,540 (bazel test --cpu=avx2)"),
@@ -207,20 +266,10 @@ def evaluate(host: dict) -> list[Row]:
     rows.append(Row("T0", "python >= 3.11", ok, py or "?", host.get("python_path", "") if ok else why, "AGENTS.md:101",
                     "python"))
     rows += [_tool_row(host, *t) for t in TOOLS]
-    files = host.get("files", {})
-    for lib in LIBRARIES:
-        item, need, _, _, markers, source = lib
-        hit = next(((root, origin, m) for root, origin in library_roots(host, lib) for m in markers
-                    if f"{root}/{m}" in files), None)
-        if hit:
-            root, origin, m = hit
-            rows.append(Row(need, item, True, header_version(item, files[f"{root}/{m}"]) or "?", f"{root} ({origin})",
-                            source, item.split()[0]))
-        else:
-            tried = ", ".join(origin for _, origin in library_roots(host, lib)) or "no root"
-            rows.append(Row(need, item, False, "-", f"not found ({tried})", source))
+    rows.append(_bazel_compiler_row(host, os_name == "Linux" and x86))
+    rows += [_library_row(host, lib) for lib in LIBRARIES]
     jar = host.get("env", {}).get("TLA2TOOLS", "")
-    rows.append(Row("later", "TLA2TOOLS (tla2tools.jar)", bool(jar) and jar in files, "-",
+    rows.append(Row("later", "TLA2TOOLS (tla2tools.jar)", bool(jar) and jar in host.get("files", {}), "-",
                     jar or "TLA2TOOLS not set", "dev/formal/tla/run.sh:16-18"))
     return rows
 
@@ -245,14 +294,15 @@ def report(host: dict, out) -> tuple[int, list[Row]]:
     return code, rows
 
 
-def _run(path: str, args: list[str], timeout: int = 300) -> str:
-    """stdout and stderr of a version command; bazelisk named bazel may first fetch the pinned Bazel."""
+def _run(path: str, args: list[str], timeout: int = 300) -> tuple[int | None, str]:
+    """(exit status, stdout and stderr) of a version command, status None if it did not run; bazelisk
+    installed as bazel may first fetch the pinned Bazel."""
     try:
         proc = subprocess.run([path, *args], cwd=REPO, capture_output=True, stdin=subprocess.DEVNULL,
                               timeout=timeout, check=False)
     except (OSError, subprocess.SubprocessError) as e:
-        return f"error: {e}"
-    return (proc.stdout + proc.stderr).decode("utf-8", "replace")
+        return None, f"error: {e}"
+    return proc.returncode, (proc.stdout + proc.stderr).decode("utf-8", "replace")
 
 
 def _read(path: str) -> str:
@@ -283,8 +333,8 @@ def _cpu() -> tuple[str, list[str]]:
         flags = {name for pf, name in ((10, "sse2"), (38, "sse4_2"), (39, "avx"), (40, "avx2"), (41, "avx512f"))
                  if present(pf)}
     elif sys.platform == "darwin":
-        model = _run("sysctl", ["-n", "machdep.cpu.brand_string"], 10).strip() or model
-        text = _run("sysctl", ["-n", "machdep.cpu.features", "machdep.cpu.leaf7_features"], 10)
+        model = _run("sysctl", ["-n", "machdep.cpu.brand_string"], 10)[1].strip() or model
+        text = _run("sysctl", ["-n", "machdep.cpu.features", "machdep.cpu.leaf7_features"], 10)[1]
         flags = {w.lower().replace(".", "_") for w in text.split()}
     return model, sorted(flags & set(ISA))
 
@@ -302,9 +352,14 @@ def _ram() -> int | None:
         s = Status(dwLength=ctypes.sizeof(Status))
         return int(s.total) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s)) else None
     if sys.platform == "darwin":
-        out = _run("sysctl", ["-n", "hw.memsize"], 10).strip()
+        out = _run("sysctl", ["-n", "hw.memsize"], 10)[1].strip()
         return int(out) if out.isdigit() else None
     return None
+
+
+def _tool(path: str, args: list[str]) -> dict:
+    status, output = _run(path, args)
+    return {"path": path, "status": status, "output": output}
 
 
 def probe() -> dict:
@@ -318,14 +373,14 @@ def probe() -> dict:
         "lean_toolchain": _read(str(REPO / "dev/formal/lean/lean-toolchain")).strip(),
         "env": {k: os.environ[k] for k in ENV_KEYS if os.environ.get(k)},
     }
-    # Only version headers are read; other markers (a jar, a header without suffix) just exist.
+    # Only version headers are read; other files (libraries, a jar, a header without suffix) just exist.
     host["files"] = {f: _read(f) if f.endswith(".h") else "" for f in candidate_files(host) if Path(f).is_file()}
-    host["tools"] = {}
-    for _, _, alternatives, _ in TOOLS:
-        for exe, args, _ in alternatives:
-            path = shutil.which(exe)
-            if path and exe not in host["tools"]:
-                host["tools"][exe] = {"path": path, "output": _run(path, args) if args else ""}
+    exes = {exe: args for _, _, alternatives, _ in TOOLS for exe, args, _ in alternatives}
+    exes.update({c: ["--version"] for c in COMPILERS if c not in exes})
+    host["tools"] = {exe: _tool(path, args) for exe, args in exes.items() if (path := shutil.which(exe))}
+    cc = host["env"].get("CC")
+    if cc and (path := shutil.which(cc)):
+        host["tools"]["$CC"] = _tool(path, ["--version"])
     return host
 
 

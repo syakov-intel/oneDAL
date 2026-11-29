@@ -37,3 +37,17 @@ expect = ["dev/c.toml:1-3: 3 comment lines", "b.py:1-3: 3 comment lines"]
 [case.fail_new_file.files]
 "tree/b.py" = "# one\n# two\n# three\nx = 1\n"
 "tree/dev/c.toml" = "# one\n# two\n# three\n"
+
+# A rename compares with the base path: the untouched block passes, an edited one fails.
+[case.pass_rename]
+changes = ["D a.toml", "A b.toml"]
+[case.pass_rename.files]
+"renames.txt" = "a.toml b.toml\n"
+"tree/b.toml" = "# one\n# two\n# three\nx = 1\n"
+
+[case.fail_rename_edited]
+changes = ["D a.toml", "A b.toml"]
+expect = ["b.toml:1-3: 3 comment lines"]
+[case.fail_rename_edited.files]
+"renames.txt" = "a.toml b.toml\n"
+"tree/b.toml" = "# one\n# two, edited\n# three\nx = 1\n"

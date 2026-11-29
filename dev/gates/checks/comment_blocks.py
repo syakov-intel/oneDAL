@@ -17,14 +17,15 @@
 
 The rule and the comment reader are upstream's `.ci/scripts/check_comment_blocks.py`, which CI runs on
 commits (`.github/workflows/comment-blocks.yml`); this runs them on the work tree, untracked files included.
-A file without a base version counts as all changed, so a rename does too.
+A renamed file is compared with its base path, as upstream's `git diff -M` does, when git sees the rename
+(a fixture lists it in renames.txt as `<old> <new>`); a file without a base version counts as all changed.
 """
 
 import importlib.util
 import tempfile
 from pathlib import Path
 
-from xlib.core import REPO, GateError, normalize, run as git_run
+from xlib.core import REPO, GateError, git, normalize, run as git_run
 
 SCRIPT = ".ci/scripts/check_comment_blocks.py"
 
@@ -55,9 +56,19 @@ def _changed(mod, old: str | None, new: str) -> set[int]:
     return lines
 
 
+def _renames(ctx) -> dict[str, str]:
+    """New path -> base path of each file renamed since the base."""
+    if ctx.fixture:
+        listing = ctx.case / "renames.txt"
+        lines = normalize(listing.read_text(encoding="utf-8")).splitlines() if listing.exists() else []
+        return {w[1]: w[0] for line in lines if len(w := line.split()) == 2}
+    fields = git("diff", "-z", "-M", "--name-status", "--diff-filter=R", ctx.base_ref(), "--", cwd=ctx.root).split("\0")
+    return {fields[i + 2]: fields[i + 1] for i in range(0, len(fields) - 2, 3) if fields[i].startswith("R")}
+
+
 def run(ctx):
     mod = _script()
-    errors = []
+    errors, renames = [], _renames(ctx)
     for status, path in ctx.changes():
         if status == "D" or mod.marker(path) is None or not ctx.path(path).is_file():
             continue
@@ -65,7 +76,8 @@ def run(ctx):
         everything = set(range(1, len(text.split("\n")) + 1))
         if not mod.long_blocks(text, path, everything):
             continue
-        for first, last, size in mod.long_blocks(text, path, _changed(mod, ctx.base_text(path), text)):
+        old = ctx.base_text(renames.get(path, path))
+        for first, last, size in mod.long_blocks(text, path, _changed(mod, old, text)):
             errors.append(f"{path}:{first}-{last}: {size} comment lines; keep it to {mod.MAX_LINES} that say "
                           f"the reason, and link an issue or PR for the rest ({SCRIPT})")
     return errors

@@ -51,13 +51,17 @@ AGREE_ONLY = "only AGREE settles a review: fix or rebut each finding, then run x
 VERIFY_NOTE = """
 Verification round: the change above holds only the fixes made after the review round (full, or
 an earlier verification round) of `git diff $base $since`. That round's output, its recorded
-dismissal (a note from before ADR 0011, if any; it settles nothing) and the messages of the fix
-commits (which say how each finding was fixed or rebutted) follow between tags. Check that each
-finding is fixed, or rebutted with a reason you accept (say so; report again a finding you still
-hold), and that the fixes add no new problem.
+dismissal (a note from before ADR 0011, if any; it settles nothing), the outputs of the other rounds
+of that diff with findings (this round settles them too) and the messages of the fix commits (which
+say how each finding was fixed or rebutted) follow between tags. Check that each finding is fixed,
+or rebutted with a reason you accept (say so; report again a finding you still hold), and that the
+fixes add no new problem.
 <findings>
 $findings
 </findings>
+<other_rounds>
+$others
+</other_rounds>
 <dismissal>
 $dismissal
 </dismissal>
@@ -172,6 +176,16 @@ def open_findings(rec: dict) -> bool:
     return rec.get("verdict") == "CHANGES REQUIRED"
 
 
+def shown_others(rec: dict, records: list[dict]) -> set[str]:
+    """The other rounds of its prior's diff a verification round was shown (scope.shown: file -> output
+    sha256) that are still recorded with that output."""
+    shown = rec["scope"].get("shown") if is_verification(rec) else None
+    if not isinstance(shown, dict):
+        return set()
+    outputs = {r["_file"]: r["_output"] for r in records if r.get("_output") is not None}
+    return {f for f, sha in shown.items() if f in outputs and sha == output_sha256(outputs[f])}
+
+
 def basis(rec: dict) -> tuple[str, str | None]:
     """What a verification round of the fixes after this round is shown: its output and dismissal (a
     field x review writes as null since ADR 0011; editing it later breaks the chain)."""
@@ -187,16 +201,21 @@ def _round_of(r: dict, base: str, diff_sha: str, author: str | None, reviewer: s
 
 
 def chain(rec: dict, records: list[dict], diff_of=None, mode: str = "bring-up", head: str = "HEAD",
-          seen: tuple[str, ...] = ()) -> tuple[list[dict], str | None]:
+          seen: tuple[str, ...] = (), ancestor=None) -> tuple[list[dict], str | None]:
     """(the rounds rec follows, back to a full review; None) when rec, with this head, stands: a full
-    review, or a verification round whose diffs are unchanged and whose round before (scope.prior) is
-    recorded with the output and dismissal it was shown and stands in turn; otherwise ([], why).
-    diff_of(a, b), when given, recomputes the diff sha256 of commits a..b ("HEAD": the enforced head)."""
+    review, or a verification round whose diffs are unchanged, whose head (so the fix commit messages
+    it was shown) is in the history of head, and whose round before (scope.prior) is recorded with the
+    output and dismissal it was shown and stands in turn; otherwise ([], why). diff_of(a, b), when given,
+    recomputes the diff sha256 of commits a..b, and ancestor(a, b) says whether a is b or an ancestor
+    of b ("HEAD": the enforced head)."""
     if is_full(rec):
         return [], None
     scope = rec["scope"]
     if not all(isinstance(scope.get(k), str) for k in _SCOPE_KEYS):
         return [], f"its scope needs {', '.join(_SCOPE_KEYS)}"
+    if ancestor is not None and not (isinstance(rec.get("head_sha"), str) and ancestor(rec["head_sha"], head)):
+        return [], (f"its head {str(rec.get('head_sha'))[:12]} is not in the history of "
+                    f"{head if head == 'HEAD' else head[:12]}, nor are the commit messages it was shown")
     if diff_of is not None and diff_of(rec["base_sha"], scope["since"]) != scope["prior_diff_sha256"]:
         return [], f"git diff {rec['base_sha'][:12]} {scope['since'][:12]} is not the diff of the round it follows"
     if diff_of is not None and diff_of(scope["since"], head) != scope["diff_sha256"]:
@@ -211,20 +230,22 @@ def chain(rec: dict, records: list[dict], diff_of=None, mode: str = "bring-up", 
         quals = " with the findings and dismissal the round was given" + (
             ", from the base config (enforced mode)" if mode == "enforced" else "")
         return [], f"no review by {reviewer} of diff {prior_sha[:12]} on base {base[:12]} is recorded{quals}"
-    links, why = chain(prior, records, diff_of, mode, scope["since"], seen)
+    links, why = chain(prior, records, diff_of, mode, scope["since"], seen, ancestor)
     if why:
         return [], f"{prior['_file']}, the round it follows, does not stand: {why}"
     links = [prior] + links
-    why = _link_problem(records, base, prior_sha, rec["diff_sha256"], author, reviewer, mode, links, seen)
+    why = _link_problem(records, base, prior_sha, rec["diff_sha256"], author, reviewer, mode, links, seen,
+                        shown_others(rec, records))
     return ([], why) if why else (links, None)
 
 
 def _link_problem(records: list[dict], base: str, prior_sha: str, final_sha: str, author: str | None,
-                  reviewer: str | None, mode: str, links: list[dict], seen: tuple[str, ...]) -> str | None:
+                  reviewer: str | None, mode: str, links: list[dict], seen: tuple[str, ...],
+                  shown: set[str] = frozenset()) -> str | None:
     """Why a verification round of the fixes after links[0], a round of diff prior_sha, cannot stand for
-    final_sha: another review of that diff has open findings no round of this chain was shown, or a
-    round of that diff was verified for another diff outside this chain."""
-    mine = {r["_file"] for r in links} | set(seen)
+    final_sha: another review of that diff has open findings that neither this chain nor the round
+    (shown) was shown, or a round of that diff was verified for another diff outside this chain."""
+    mine = {r["_file"] for r in links} | set(seen) | set(shown)
     hidden = [r for r in records if r["_file"] not in mine and _round_of(r, base, prior_sha, author, reviewer, mode)
               and open_findings(r)]
     if hidden:
@@ -241,32 +262,43 @@ def _link_problem(records: list[dict], base: str, prior_sha: str, final_sha: str
     return None
 
 
-def passed_on(chains: dict[str, tuple[list[dict], str | None]]) -> set[str]:
-    """Records whose output a standing round was shown: their findings are that round's to settle.
-    Only chains of trusted rounds with a verdict may be given (_round_of)."""
-    return {r["_file"] for links, why in chains.values() if not why for r in links}
+def passed_on(chains: dict[str, tuple[list[dict], str | None]], records: list[dict]) -> set[str]:
+    """Records whose output a standing round was shown, as a round it follows or as another round of a
+    followed diff (scope.shown): their findings are that round's to settle. Only chains of trusted rounds
+    with a verdict may be given (_round_of)."""
+    by = {r["_file"]: r for r in records}
+    out = set()
+    for head, (links, why) in chains.items():
+        if not why:
+            out |= {r["_file"] for r in links}
+            out |= {f for r in [by[head]] + links for f in shown_others(r, records)}
+    return out
 
 
 def round_to_follow(records: list[dict], base: str, prior_sha: str, final_sha: str, author: str | None,
-                    reviewer: str | None, diff_of=None, since: str = "HEAD",
-                    mode: str = "bring-up") -> tuple[dict | None, str | None]:
-    """The round of diff prior_sha with head since that a new verification round of the fixes up to
-    final_sha follows: of those that stand, one with findings no other round was shown, else the latest."""
+                    reviewer: str | None, diff_of=None, since: str = "HEAD", mode: str = "bring-up",
+                    ancestor=None) -> tuple[dict | None, list[str], str | None]:
+    """(round, others, problem): the round of diff prior_sha with head since that a new verification
+    round of the fixes up to final_sha follows (of those that stand, one with findings no other round
+    was shown, else the latest), and the other rounds of that diff with findings, shown to it as well."""
     cands = [r for r in records if _round_of(r, base, prior_sha, author, reviewer, mode)]
-    chains = {r["_file"]: chain(r, records, diff_of, mode, since) for r in cands}
+    chains = {r["_file"]: chain(r, records, diff_of, mode, since, (), ancestor) for r in cands}
     standing = [r for r in cands if not chains[r["_file"]][1]]
     if not standing:
         why = chains[cands[-1]["_file"]][1] if cands else None
-        return None, (f"{cands[-1]['_file']} does not stand: {why}" if cands
-                      else f"no review by {reviewer} of diff {prior_sha[:12]} on base {base[:12]} is recorded")
-    shown = passed_on(chains)
+        return None, [], (f"{cands[-1]['_file']} does not stand: {why}" if cands
+                          else f"no review by {reviewer} of diff {prior_sha[:12]} on base {base[:12]} is recorded")
+    shown = passed_on(chains, records)
     anchor = max(standing, key=lambda r: (open_findings(r) and r["_file"] not in shown, str(r.get("created_utc", ""))))
     links = [anchor] + chains[anchor["_file"]][0]
-    return anchor, _link_problem(records, base, prior_sha, final_sha, author, reviewer, mode, links, ())
+    mine = {r["_file"] for r in links}
+    others = sorted(r["_file"] for r in cands if r["_file"] not in mine and open_findings(r))
+    return anchor, others, _link_problem(records, base, prior_sha, final_sha, author, reviewer, mode, links, (),
+                                         set(others))
 
 
 def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, mode: str = "bring-up",
-            diff_of=None) -> list[str]:
+            diff_of=None, ancestor=None) -> list[str]:
     """Reject a missing, stale, same-vendor or unsettled record: only an AGREE of the diff at the end of
     a standing chain settles it (ADR 0011); enforced mode also needs base config."""
     if author not in VENDORS:
@@ -290,7 +322,7 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     if not other:
         return [f"same-vendor: author is {author}; no record from {OTHER[author]} for this diff"]
     # A verification round counts only at the end of an unbroken chain of rounds back to a full review.
-    chains = {r["_file"]: chain(r, records, diff_of, mode) for r in other}
+    chains = {r["_file"]: chain(r, records, diff_of, mode, "HEAD", (), ancestor) for r in other}
     why = {f: c[1] for f, c in chains.items()}
     if all(why.values()):
         return [f"unanchored: {other[-1]['_file']} is a verification round, but {why[other[-1]['_file']]}"]
@@ -309,7 +341,7 @@ def enforce(records: list[dict], base: str, diff_sha: str, author: str | None, m
     # No record of the diff, standing or not, hides another's findings unless a standing round of this
     # diff was shown them (a rebuttal); enforced mode trusts only the base config.
     rounds = [r for r in every if _round_of(r, base, diff_sha, author, OTHER[author], mode)]
-    shown = passed_on({r["_file"]: chains[r["_file"]] for r in rounds})
+    shown = passed_on({r["_file"]: chains[r["_file"]] for r in rounds}, records)
     left = [r for r in rounds if open_findings(r) and r["_file"] not in shown]
     if left:
         return [f"unsettled: {OTHER[author]} verdict is 'CHANGES REQUIRED' "
@@ -359,25 +391,30 @@ def verification_scope(base: str, since: str, head: str, author: str, repo: Path
                        records: list[dict] | None = None, final: str | None = None) -> tuple[dict, str]:
     """(scope, prompt note) of a verification round of the fixes since..head: the round of
     git diff base since it follows (round_to_follow, under the mode in budgets.toml), with that round's
-    output and dismissal and the fix commit messages; records default to the record store, final (the
-    diff sha256 of base..head) to a fresh git diff."""
+    output and dismissal, the outputs of the other rounds of that diff with findings (scope.shown) and
+    the fix commit messages; records default to the record store, final (the diff sha256 of base..head)
+    to a fresh git diff."""
     if since == head or not (git_ok("merge-base", "--is-ancestor", base, since, cwd=repo)
                              and git_ok("merge-base", "--is-ancestor", since, head, cwd=repo)):
         raise GateError(f"--fixes-since needs a commit after the base and before the head, not {since[:12]}")
     prior = diff_sha256(base, since, repo)
     records = load_records(store(repo)) if records is None else records
     final = diff_sha256(base, head, repo) if final is None else final
-    anchor, problem = round_to_follow(records, base, prior, final, author, OTHER[author],
-                                      diff_of=diff_checker(head, repo), since=since,
-                                      mode=zone.mode(Ctx(root=repo, base=base)))
+    anchor, others, problem = round_to_follow(records, base, prior, final, author, OTHER[author],
+                                              diff_of=diff_checker(head, repo), since=since,
+                                              mode=zone.mode(Ctx(root=repo, base=base)),
+                                              ancestor=ancestry_checker(head, repo))
     if problem:
         raise GateError(f"no verification round: {problem}")
+    outputs = {r["_file"]: r["_output"] for r in records if r["_file"] in others}
     commits = git("log", "--format=%H%n%B", f"{since}..{head}", cwd=repo).strip()
     note = string.Template(VERIFY_NOTE).substitute(
         base=base, since=since, findings=anchor["_output"].strip(),
+        others="\n\n".join(f"{f}:\n{outputs[f].strip()}" for f in others) or "(none)",
         dismissal=anchor.get("dismissal") or "(none)", commits=commits)
     return {"since": since, "prior_diff_sha256": prior, "prior_output_sha256": output_sha256(anchor["_output"]),
-            "prior_dismissal": anchor.get("dismissal"), "prior": anchor["_file"]}, note
+            "prior_dismissal": anchor.get("dismissal"), "prior": anchor["_file"],
+            "shown": {f: output_sha256(outputs[f]) for f in others}}, note
 
 
 def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_tree: bool = False,
@@ -458,6 +495,14 @@ def save_record(directory: Path, stem: str, output: str, record: dict) -> Path:
         except FileExistsError:
             continue
         return directory / f"{name}.json"
+
+
+def ancestry_checker(head: str, repo: Path = REPO):
+    """ancestor(a, b) for chain(): commit a is b or an ancestor of b in the repository, "HEAD" being head."""
+    @functools.cache
+    def ancestor(a: str, b: str) -> bool:
+        return git_ok("merge-base", "--is-ancestor", a, head if b == "HEAD" else b, cwd=repo)
+    return ancestor
 
 
 def diff_checker(head: str, repo: Path = REPO):
