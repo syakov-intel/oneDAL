@@ -3028,7 +3028,8 @@ dismiss = "B1: out of scope for this change."
 dismissed = "record-0.json"
 '''
 
-# In enforced mode x review --fixes-since follows the base-config round, not a newer tree-config one.
+# In enforced mode x review --fixes-since follows the base-config round, not a newer tree-config one;
+# the common record-0.json (AGREE) settles the final diff for the enforce step that follows.
 [case.pass_follow_enforced_skips_tree]
 [case.pass_follow_enforced_skips_tree.files]
 'records/review-cr.txt' = '''
@@ -3075,4 +3076,89 @@ diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 mode = "enforced"
 trailer_vendor = "anthropic"
 follow = { prior = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", since = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", round = "record-1.json" }
+'''
+
+# A verification round without a verdict is no fork of the rebuttal it names, so the rebuttal
+# round still stands and takes the dismissal (the full review it was shown stays untouched).
+[case.pass_dismiss_rebuttal_unknown_child]
+[case.pass_dismiss_rebuttal_unknown_child.files]
+'records/review-cr.txt' = '''
+B1 a finding.
+VERDICT: CHANGES REQUIRED
+'''
+'records/review-stopped.txt' = '''
+The reviewer stopped before the end.
+'''
+'records/record-0.json' = '''
+{
+  "format": 1,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T12:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null
+}
+'''
+'records/record-1.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "2222222222222222222222222222222222222222",
+  "diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T13:00:00Z",
+  "verdict": "CHANGES REQUIRED",
+  "output": "review-cr.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-0.json"
+  }
+}
+'''
+'records/record-2.json' = '''
+{
+  "format": 2,
+  "base_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "head_sha": "3333333333333333333333333333333333333333",
+  "diff_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "author_vendor": "anthropic",
+  "reviewer_vendor": "openai",
+  "reviewer_cli": "codex",
+  "reviewer_model": "us.openai.gpt-6.2-sol",
+  "config_from": "base",
+  "created_utc": "2026-11-28T14:00:00Z",
+  "verdict": "UNKNOWN",
+  "output": "review-stopped.txt",
+  "dismissal": null,
+  "scope": {
+    "since": "2222222222222222222222222222222222222222",
+    "diff_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+    "prior_diff_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "prior_output_sha256": "5c1c11ca0ba6c47bc581b8d3fa47ffe6ffb54aadf841548fd4eaab11ef1e4b77",
+    "prior": "record-1.json"
+  }
+}
+'''
+'review-case.toml' = '''
+base_sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+diff_sha256 = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+mode = "bring-up"
+trailer_vendor = "anthropic"
+dismiss = "B1: out of scope for this change."
+dismissed = "record-1.json"
 '''

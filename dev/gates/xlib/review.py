@@ -31,7 +31,8 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from .core import REPO, GateError, git, git_ok, normalize, run
+from . import zone
+from .core import REPO, Ctx, GateError, git, git_ok, normalize, run
 
 CONFIG = "dev/gates/review.toml"
 FORMAT = 1
@@ -223,9 +224,10 @@ def _link_problem(records: list[dict], base: str, prior_sha: str, final_sha: str
     if hidden:
         return f"{hidden[0]['_file']} also reviewed diff {prior_sha[:12]}, and its findings were not shown to the round"
     # A verification of the same diff (a rebuttal) stays at that diff; its findings count as hidden above.
+    # Like those, a fork counts only as a round that can count: a verdict, trusted config.
     other = sorted({str(r.get("diff_sha256")) for r in records if is_verification(r) and r["_file"] not in seen
-                    and r.get("base_sha") == base and r.get("author_vendor") == author
-                    and r.get("reviewer_vendor") == reviewer and r["scope"].get("prior_diff_sha256") == prior_sha
+                    and _round_of(r, base, r.get("diff_sha256"), author, reviewer, mode)
+                    and r["scope"].get("prior_diff_sha256") == prior_sha
                     and r.get("diff_sha256") not in (final_sha, prior_sha)})
     if other:
         return (f"the review of diff {prior_sha[:12]} was already verified for diff {other[0][:12]}; "
@@ -356,7 +358,7 @@ def _tree_state(repo: Path) -> str:
 
 
 def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_tree: bool = False,
-               repo: Path = REPO, since: str | None = None, mode: str = "bring-up") -> Path | None:
+               repo: Path = REPO, since: str | None = None) -> Path | None:
     """Review base..head (full SHAs); the reviewer reads the diff and the files, and runs no change code.
     With since (the head of a recorded round, full or verification), review only the fixes since..head;
     the record still covers base..head and names the round it follows."""
@@ -375,7 +377,8 @@ def run_review(base: str, head: str, author: str, dry_run: bool = False, trust_t
         prior = diff_sha256(base, since, repo)
         records = load_records(store(repo))
         anchor, problem = round_to_follow(records, base, prior, final, author, reviewer,
-                                          diff_of=diff_checker(head, repo), since=since, mode=mode)
+                                          diff_of=diff_checker(head, repo), since=since,
+                                          mode=zone.mode(Ctx(root=repo, base=base)))
         if problem:
             raise GateError(f"no verification round: {problem}")
         shown = since
@@ -500,7 +503,7 @@ def diff_checker(head: str, repo: Path = REPO):
     return diff_of
 
 
-def dismiss(base: str, head: str, reason: str, author: str | None, mode: str = "bring-up", repo: Path = REPO) -> Path:
+def dismiss(base: str, head: str, reason: str, author: str | None, repo: Path = REPO) -> Path:
     """Attach a written dismissal of the remaining findings to the current diff's record."""
-    return attach_dismissal(store(repo), base, diff_sha256(base, head, repo), author, reason, mode,
-                            diff_checker(head, repo))
+    return attach_dismissal(store(repo), base, diff_sha256(base, head, repo), author, reason,
+                            zone.mode(Ctx(root=repo, base=base)), diff_checker(head, repo))
