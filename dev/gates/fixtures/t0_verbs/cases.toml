@@ -23,6 +23,18 @@ max_rss_kib = 12288
 stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [], libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "aa" } }
 state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
 digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "aa" }
+# A verb that stops early replaces its gate's passing entry with exit 1 (t0._started).
+[early_stop.test]
+verb = "test"
+seeded = "test"
+gate = "test"
+[early_stop.bench_ab]
+verb = "bench"
+seeded = "bench-ab-S2"
+gate = "bench-ab-S2"
+[outputs.default_places]
+results = "@REPO@/dev/gates/results/T0.json"
+logs = "@REPO@/__work_t0/logs"
 [nm.archive]
 text = "libx.a[a.o]:\nfoo T 0000000000000000 0000000000000010\nbar_table D 0000000000000000 0000000000000040\n\nlibx.a[b.o]:\nfoo W 0000000000000000 0000000000000010\nfoo T 0000000000000020 0000000000000010\n"
 symbols = ["bar_table D", "foo T", "foo W"]'''
@@ -281,4 +293,27 @@ expect = ["release none: no __work_t0/release.json: the release was not built by
 [release.none]
 state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
 digests = { "libonedal_core.so.4.0" = "aa" }
+'''
+
+# The checker itself: an A/B run that stops leaves the A/A gate's entry as it was, and says so.
+[case.fail_early_stop_other_gate]
+expect = ["early_stop bench_aa_entry: entry bench is exit 0 after x bench stopped"]
+[case.fail_early_stop_other_gate.files]
+'inputs.toml' = '''
+[early_stop.bench_aa_entry]
+verb = "bench"
+seeded = "bench"
+gate = "bench"
+'''
+
+# A --results or --logs path in the work tree outside its place would dirty the tree or be deleted by x build.
+[case.fail_outputs_in_tree]
+expect = ["outputs report: --results", "report.json is in the work tree outside dev/gates/results/",
+          "outputs release_logs: --logs", "is in the work tree outside __work_t0/"]
+[case.fail_outputs_in_tree.files]
+'inputs.toml' = '''
+[outputs.report]
+results = "@REPO@/report.json"
+[outputs.release_logs]
+logs = "@REPO@/__release_lnx/logs"
 '''

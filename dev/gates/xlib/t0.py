@@ -82,9 +82,26 @@ def _record(args, gate: str, code: int, host: dict, data: dict) -> None:
     print(f"results: {path} (gate {gate}, exit {code})")
 
 
+def _outputs_problem(args) -> str | None:
+    """A --results or --logs path inside the work tree but outside the places the release check ignores
+    (dev/gates/results/ for results, __work_t0/ for logs): it would make the tree differ from HEAD, and
+    the build's own outputs (__work, __release_lnx) are deleted by x build."""
+    for opt, value, home in (("--results", args.results, results.RESULTS), ("--logs", args.logs, "__work_t0")):
+        if not value:
+            continue
+        path, repo = Path(os.path.realpath(value)), Path(os.path.realpath(REPO))  # symlinks followed
+        if path.is_relative_to(repo) and not path.is_relative_to(repo / home):
+            return f"{opt} {value} is in the work tree outside {home}/; give a path there or outside the tree"
+    return None
+
+
 def _started(args, gate: str, host: dict) -> None:
-    """Replace the gate's entry with a failure before the verb does anything, so a verb that stops early,
-    refused or broken, leaves exit 1 and no older result; the verb's last step writes its outcome."""
+    """Refuse unusable --results and --logs paths, then replace the gate's entry with a failure before the
+    verb does anything else, so a verb that stops early, refused or broken, leaves exit 1 and no older
+    result; the verb's last step writes its outcome."""
+    bad = _outputs_problem(args)
+    if bad:
+        raise GateError(bad)
     results.record("T0", gate, 1, _toolchain(host), {"state": "started; this entry stays if the verb stops early"},
                    Path(args.results) if args.results else None)
 
@@ -431,11 +448,12 @@ def bench_cmd(args) -> int:
     host = _host()
     if args.cells and not args.results:
         raise GateError("--cells runs part of the grid; give --results FILE so the gate's entry is kept")
-    a = Path(args.a).resolve() if args.a else REPO / "__release_lnx"
-    b = Path(args.b).resolve() if args.b else a
-    aa = a == b
+    # A/A without --b; with --b an A/B run, refused below if both arms map the same libraries.
+    aa = not args.b
     gate = "bench" if aa else f"bench-ab-{args.stage}"
     _started(args, gate, host)
+    a = Path(args.a).resolve() if args.a else REPO / "__release_lnx"
+    b = Path(args.b).resolve() if args.b else a
     ctx = Ctx(root=REPO)
     cfg = ctx.toml(bench.CONFIG)
     errors = bench.config_problems(cfg)
@@ -486,7 +504,8 @@ def bench_cmd(args) -> int:
         for arm in [arm_a] if aa else [arm_a, arm_b]:
             arm["files"] = bench.arm_libraries(arm, cfg)
         data["loaded"] = {k: {f: artifacts.sha256_file(Path(f)) for f in arm["files"]} for k, arm in (("a", arm_a), ("b", arm_b))}
-        same = bench.arms_problem(a, b, list(data["loaded"]["a"].values()), list(data["loaded"]["b"].values()))
+        same = None if aa else bench.arms_problem(a, b, list(data["loaded"]["a"].values()),
+                                                  list(data["loaded"]["b"].values()))
         if same:
             raise GateError(same)
         print(f"x bench: {data['mode']}, {len(todo)} cells, {sum(bench.cell_pairs(protocol, c) for c in todo)} pairs "

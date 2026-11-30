@@ -91,11 +91,6 @@ a = "/r/a"
 b = "/r/b"
 sums_a = ["c1", "o1"]
 sums_b = ["o1", "c2"]
-[[arms]]
-a = "/r/a"
-b = "/r/a"
-sums_a = ["c1"]
-sums_b = ["c1"]
 # A failed probe of a pending ISA is a note; the gated ISA's probe ran the kernel it asked for.
 [probe.config.protocol]
 seed = 1
@@ -956,7 +951,8 @@ run = { threads = 1, affinity = 1, times_s = [0.1] }
 '''
 
 [case.fail_b_same_libraries]
-expect = ["/r/b and /r/a: the runs of both map oneDAL libraries of the same content (sha256); an A/B run needs two different releases"]
+expect = ["/r/b and /r/a: the runs of both map oneDAL libraries of the same content (sha256); an A/B run needs two different releases",
+          "/r/a and /r/a: the runs of both map oneDAL libraries of the same content (sha256); an A/B run needs two different releases"]
 [case.fail_b_same_libraries.files]
 'inputs.toml' = '''
 [protocol]
@@ -970,6 +966,11 @@ a = "/r/a"
 b = "/r/b"
 sums_a = ["c1", "o1"]
 sums_b = ["o1", "c1", "c1"]
+[[arms]]
+a = "/r/a"
+b = "/r/a"
+sums_a = ["c1", "o1"]
+sums_b = ["c1", "o1"]
 '''
 
 [case.fail_parse_loaded_not_paths]
@@ -1124,6 +1125,35 @@ pairs = 2.5
 min_iters = 50
 max_iters = 10
 pairs_by_threads = 60
+[config.shapes]
+small = [1000, 16]
+[config.isa]
+avx512 = "AVX512"
+[config.runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[config.grid]]
+shapes = ["small"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+# A bad seed is reported, not raised: the grid's seeds derive from it, so nothing else is checked.
+[case.fail_config_seed_and_precision]
+expect = ["dev/gates/bench/covariance.toml: seed must be an integer, not 'bad'",
+          "dev/gates/bench/covariance.toml: precision_pct must be a number above 0 and below 100, not 100"]
+[case.fail_config_seed_and_precision.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[config.protocol]
+seed = "bad"
+precision_pct = 100
 [config.shapes]
 small = [1000, 16]
 [config.isa]

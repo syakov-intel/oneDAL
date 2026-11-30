@@ -288,10 +288,11 @@ Raised by T0 (`dev/gates/results/T0.json`), each with options and a recommendati
   D, more pairs than 3 times 20. Recommendation: B with C's thread pinning tried in the same window,
   then A for the cells that still miss.
 - D7, repetitions of S2 to S4: an A/B run takes the stage's `perf_repetitions` (proposed 20) in
-  every cell, while the A/A run needed 40 to 60 pairs, so at 20 an A/B cell resolves less than its
-  margin there and an inconclusive cell fails. Options: A, perf_repetitions 60 in S2 to S4; B,
-  repetitions per thread count in the stage tables; C, keep 20. Recommendation: A, frozen with D1's
-  S2 to S4.
+  every cell and judges it against the margin, +2 %, not against +-1 %. On this run's first 20
+  pairs, of the 30 cells that miss +-1 %, 15 would still pass at +2 % and 15 be inconclusive, which
+  fails; on all its pairs 16 of the 21 misses would pass and 5 be inconclusive. Options: A,
+  perf_repetitions 60 in S2 to S4; B, repetitions per thread count in the stage tables; C, keep 20.
+  Recommendation: A, frozen with D1's S2 to S4.
 
 Open follow-up: the dispatcher fix of D3, a separate C++ change with its own gate and review, after
 T0. It lets the host policy's CPU-extension limit reach the batch covariance kernel through the

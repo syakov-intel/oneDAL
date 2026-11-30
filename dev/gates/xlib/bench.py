@@ -85,7 +85,7 @@ def _count(x) -> bool:
 PROTOCOL = (
     ("pairs", lambda x: _count(x) and x > 0, "a positive integer"),
     ("confidence", lambda x: stats.number(x) and 0 < x < 1, "a number between 0 and 1"),
-    ("precision_pct", lambda x: stats.number(x) and x > 0, "a finite number above 0"),
+    ("precision_pct", lambda x: stats.number(x) and 0 < x < 100, "a number above 0 and below 100"),
     ("warmup", lambda x: _count(x) and x >= 0, "an integer of at least 0"),
     ("warmup_s", lambda x: stats.number(x) and x >= 0, "a finite number of seconds, at least 0"),
     ("measure_s", lambda x: stats.number(x) and x > 0, "a finite number of seconds above 0"),
@@ -101,16 +101,18 @@ def config_problems(cfg: dict) -> list[str]:
     that is not a table, names a thread count the grid lacks, or gives one a value that is not a
     positive integer."""
     errors = []
+    proto = cfg.get("protocol", {})
+    for key, ok, what in PROTOCOL:
+        if key in proto and not ok(proto[key]):
+            errors.append(f"{CONFIG}: {key} must be {what}, not {proto[key]!r}")
+    if not _count(proto.get("seed", 0)):
+        return errors  # the cells' seeds derive from it, so there is no grid to check
     pins = cfg.get("runner", {}).get("pinning", {})
     grid = cells(cfg) if all(s in cfg.get("shapes", {}) for g in cfg.get("grid", []) for s in g["shapes"]) else []
     isas, reason = pending(cfg)
     errors += [f"{CONFIG}: pending ISA {i} is not an ISA of the grid" for i in sorted(isas - {c["isa"] for c in grid})]
     if isas and not (isinstance(reason, str) and reason.strip()):
         errors.append(f"{CONFIG}: [pending] names ISAs without a reason")
-    proto = cfg.get("protocol", {})
-    for key, ok, what in PROTOCOL:
-        if key in proto and not ok(proto[key]):
-            errors.append(f"{CONFIG}: {key} must be {what}, not {proto[key]!r}")
     if all(_count(proto.get(k)) for k in ("min_iters", "max_iters")) and proto["min_iters"] > proto["max_iters"]:
         errors.append(f"{CONFIG}: min_iters {proto['min_iters']} is above max_iters {proto['max_iters']}")
     by = proto.get("pairs_by_threads", {})
@@ -207,10 +209,10 @@ def arm_libraries(arm: dict, cfg: dict) -> list[str]:
 
 
 def arms_problem(a: Path, b: Path, sums_a: list[str], sums_b: list[str]) -> str | None:
-    """Distinct trees asked for as A and B whose drivers map oneDAL libraries of the same content (the set
-    of sha256 of the files each arm's runs map, so a second copy of a file adds nothing): B would measure
-    what A measures, however the trees alias each other."""
-    if a != b and set(sums_a) == set(sums_b):
+    """An A/B run whose arms map oneDAL libraries of the same content (the set of sha256 of the files each
+    arm's runs map, so a second copy of a file adds nothing): B would measure what A measures, whether
+    --b names A's tree or another one aliasing it."""
+    if set(sums_a) == set(sums_b):
         return (f"{b.as_posix()} and {a.as_posix()}: the runs of both map oneDAL libraries of the same content "
                 "(sha256); an A/B run needs two different releases")
     return None

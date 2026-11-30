@@ -25,13 +25,45 @@ content changed since; the GNU time record gives wall time and peak RSS and `nm`
 symbols of an archive (xlib/t0.py, measure.py, artifacts.py).
 """
 
+import argparse
+import json
+import tempfile
 import tomllib
+from pathlib import Path
 
 from xlib import artifacts, measure, t0
 
 # Inputs are a host and tool output, which only the verbs see; a fixture case records them in inputs.toml.
 TREE_CHECK = False
 RUNS_IN = "x build, x test and x bench, on the T0 host"
+
+
+def _early_stop(name: str, case: dict) -> list[str]:
+    """Run x test or x bench with the host check stubbed on a results file whose entry of `seeded` passed;
+    the verb stops before its work (x test: --logs is a file; x bench: --b is no release), and the
+    entry of `gate` must then be exit 1. x build is left out: its next step deletes the release."""
+    with tempfile.TemporaryDirectory(prefix="x-early-stop-") as tmp:
+        res, logs = Path(tmp) / "T0.json", Path(tmp) / "logs-is-a-file"
+        logs.write_text("", encoding="utf-8")
+        res.write_text(json.dumps({"name": "T0", "entries": [
+            {"gate": case["seeded"], "sha": "0" * 40, "dirty": False, "toolchain": {"python": "x"}, "exit_code": 0}]}),
+            encoding="utf-8")
+        args = argparse.Namespace(results=str(res), logs=str(logs) if case["verb"] == "test" else None, a=None,
+                                  b=str(Path(tmp) / "no-release") if case["verb"] == "bench" else None,
+                                  stage="S2", cells=None)
+        real = t0._host, t0._toolchain
+        t0._host, t0._toolchain = (lambda: {}), (lambda host: {"python": "fixture"})
+        try:
+            {"test": t0.test, "bench": t0.bench_cmd}[case["verb"]](args)
+            stopped = False
+        except Exception:  # noqa: BLE001
+            stopped = True
+        finally:
+            t0._host, t0._toolchain = real
+        entries = {e["gate"]: e for e in json.loads(res.read_text(encoding="utf-8"))["entries"]}
+    out = [] if stopped else [f"early_stop {name}: x {case['verb']} did not stop"]
+    code = entries.get(case["gate"], {}).get("exit_code")
+    return out + ([] if code == 1 else [f"early_stop {name}: entry {case['gate']} is exit {code} after x {case['verb']} stopped"])
 
 
 def run(ctx):
@@ -52,6 +84,14 @@ def run(ctx):
         if stamp and stamp.get("sha") == "HEAD":
             stamp = {**stamp, "sha": ctx.repo_head}
         out += [f"release {name}: {m}" for m in t0.release_problems(stamp, state, r["digests"])]
+    for name, case in sorted(inputs.get("early_stop", {}).items()):
+        out += _early_stop(name, case)
+    for name, o in sorted(inputs.get("outputs", {}).items()):
+        # @REPO@ stands for the work tree the verbs run in.
+        args = argparse.Namespace(**{k: o[k].replace("@REPO@", str(t0.REPO)) if o.get(k) else None
+                                     for k in ("results", "logs")})
+        m = t0._outputs_problem(args)
+        out += [f"outputs {name}: {m}"] if m else []
     for name, n in sorted(inputs.get("nm", {}).items()):
         got = artifacts.parse_nm_archive(n["text"])
         if got != n["symbols"]:

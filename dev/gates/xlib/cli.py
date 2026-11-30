@@ -164,15 +164,15 @@ def main(argv: list[str]) -> int:
     p.add_argument("--record-baseline", action="store_true",
                    help="write dev/gates/baselines/T0* from the last build (results gate `baseline`, not `build`)")
     p = sub.add_parser("test", help="covariance and PCA Bazel CPU tests, smoke test of the Make packages (T0)")
-    p = sub.add_parser("bench", help="per-cell paired benchmark of dense covariance; A/A unless --b differs (T0)")
+    p = sub.add_parser("bench", help="per-cell paired benchmark of dense covariance; A/A, or A/B with --b (T0)")
     p.add_argument("--a", help="release tree A (default: __release_lnx)")
-    p.add_argument("--b", help="release tree B (default: A, an A/A run)")
+    p.add_argument("--b", help="release tree B: an A/B run, refused if B maps the same libraries as A")
     p.add_argument("--stage", default="S2", choices=("S2", "S3", "S4"), help="stage whose perf margin an A/B run uses")
     p.add_argument("--cells", metavar="GLOB", help="only these cells (shape.dtype.isa.tN.options); not the gate")
     for verb in ("build", "test", "bench"):
         sp = sub.choices[verb]
-        sp.add_argument("--results", help="results file (default: dev/gates/results/T0.json)")
-        sp.add_argument("--logs", help="log directory (default: __work_t0/logs)")
+        sp.add_argument("--results", help="results file (default: dev/gates/results/T0.json; in the tree only there)")
+        sp.add_argument("--logs", help="log directory (default: __work_t0/logs; in the tree only under __work_t0/)")
     p = sub.add_parser("verify", help="check an algorithm spec and run its fast-tier evidence")
     p.add_argument("algo")
     p.add_argument("--slow", action="store_true", help="also run the slow tier (Lean, TLA+)")
