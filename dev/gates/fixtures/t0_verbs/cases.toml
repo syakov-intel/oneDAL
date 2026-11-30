@@ -114,6 +114,18 @@ gate = "test"
 seed = "nan"
 outcome = "refused"
 status = "failed"
+[rule.huge_number_file_replaced]
+argv = ["test"]
+gate = "test"
+seed = "huge"
+outcome = "refused"
+status = "failed"
+[rule.interrupt_at_start]
+argv = ["bench"]
+gate = "bench"
+outcome = "interrupt at start"
+status = "failed"
+error = "Stopped: signal"
 [nm.archive]
 text = "libx.a[a.o]:\nfoo T 0000000000000000 0000000000000010\nbar_table D 0000000000000000 0000000000000040\n\nlibx.a[b.o]:\nfoo W 0000000000000000 0000000000000010\nfoo T 0000000000000020 0000000000000010\n"
 symbols = ["bar_table D", "foo T", "foo W"]'''

@@ -28,6 +28,7 @@ import json
 import math
 import os
 import random
+import re
 import tomllib
 import zlib
 from pathlib import Path
@@ -54,7 +55,7 @@ def cells(cfg: dict) -> list[dict]:
                             if name in seen:
                                 continue
                             seen.add(name)
-                            out.append({"name": name, "rows": rows, "cols": cols, "threads": t, "dtype": dtype,
+                            out.append({"name": name, "shape": shape, "rows": rows, "cols": cols, "threads": t, "dtype": dtype,
                                         "isa": isa, "options": opt,
                                         "seed": cfg["protocol"]["seed"] + zlib.crc32(name.encode())})
     return out
@@ -66,11 +67,10 @@ def pending(cfg: dict) -> tuple[set, str]:
 
 
 def gated(cfg: dict, cell: dict) -> bool:
-    """A measured cell's statistic is part of the gate unless the cell matches a class of `[reported]`:
-    each attribute the class lists (shapes, threads, dtypes, options) holds one of its values."""
-    attr = {"shapes": cell["name"].split(".")[0], "threads": cell["threads"], "dtypes": cell["dtype"],
-            "options": cell["options"]}
-    return not any(all(attr[k] in c[k] for k in c) for c in cfg["reported"]["class"])
+    """A measured cell's statistic is part of the gate unless the cell is in a class of `[reported]`: its
+    thread count is one of the class's and, if the class names shapes, so is its shape."""
+    return not any(cell["threads"] in c["threads"] and cell["shape"] in c.get("shapes", [cell["shape"]])
+                   for c in cfg["reported"]["class"])
 
 
 def probe_threads(cfg: dict) -> int:
@@ -101,6 +101,7 @@ PROTOCOL = {
 DTYPES = ("f32", "f64")
 OPTIONS = ("cov", "cov_ac", "cor")  # the driver's --options
 TABLES = ("protocol", "shapes", "isa", "pending", "reported", "runner", "grid")
+NAME = re.compile(r"[a-z][a-z0-9_]*")
 GRID_KEYS = ("shapes", "threads", "dtypes", "isas", "options")
 
 
@@ -132,6 +133,9 @@ def config_problems(cfg: dict) -> list[str]:
         shapes = {}
     errors += [f"{CONFIG}: shapes.{k} must be [rows, columns], two positive integers, not {v!r}"
                for k, v in shapes.items() if not (isinstance(v, list) and len(v) == 2 and all(_int(n) and n > 0 for n in v))]
+    errors += [f"{CONFIG}: {kind} name {k!r} must be lower-case letters, digits and _ (it is part of cell names)"
+               for kind, table in (("shape", shapes), ("ISA", isa if isinstance(isa, dict) else {}))
+               for k in table if not NAME.fullmatch(k)]
     if not (isinstance(isa, dict) and isa and all(isinstance(v, str) and v for v in isa.values())):
         errors.append(f"{CONFIG}: [isa] must map each ISA to its MKL_ENABLE_INSTRUCTIONS value")
         isa = {}
@@ -186,12 +190,10 @@ def _pending_problems(t, isas: set) -> list[str]:
     return bad
 
 
-CLASS_KEYS = ("shapes", "threads", "dtypes", "options")
-
-
 def _reported_problems(t, shapes: dict, threads: set) -> list[str]:
-    """[reported]: a reason and a list of classes, each a table of at least one of CLASS_KEYS, each a
-    non-empty list of values the grid can hold (thread counts as integers of the grid)."""
+    """[reported]: a reason and a list of classes, each a table of thread counts of the grid (integers),
+    optionally narrowed to shapes of the grid; a class is a regime of the runner, never one cell, so it
+    names neither dtypes nor options."""
     bad = _keys("[reported]", t, ("class", "reason"))
     if bad:
         return bad
@@ -200,15 +202,12 @@ def _reported_problems(t, shapes: dict, threads: set) -> list[str]:
         return [f"{CONFIG}: reported.class must be a list of tables, not {classes!r}"]
     for i, c in enumerate(classes):
         where = f"reported class {i + 1}"
-        if not c:
-            bad.append(f"{CONFIG}: {where} names no attribute")
-        bad += [f"{CONFIG}: {where} has an unknown key {k}" for k in c if k not in CLASS_KEYS]
-        for k, ok, what in (("shapes", lambda v: v in shapes, "shapes"), ("dtypes", lambda v: v in DTYPES, "dtypes"),
-                            ("options", lambda v: v in OPTIONS, "options"),
-                            ("threads", lambda v: _int(v) and v in threads, "thread counts")):
-            if k in c and not (isinstance(c[k], list) and c[k] and all((k == "threads" or isinstance(v, str)) and ok(v)
-                                                                       for v in c[k])):
-                bad.append(f"{CONFIG}: {where} {k} must be a non-empty list of {what} of the grid, not {c[k]!r}")
+        bad += [f"{CONFIG}: {where} has an unknown key {k}" for k in c if k not in ("threads", "shapes")]
+        if not (isinstance(c.get("threads"), list) and c["threads"] and all(_int(v) and v in threads for v in c["threads"])):
+            bad.append(f"{CONFIG}: {where} threads must be a non-empty list of thread counts of the grid, "
+                       f"not {c.get('threads')!r}")
+        if "shapes" in c and not (_strs(c["shapes"], shapes) and c["shapes"]):
+            bad.append(f"{CONFIG}: {where} shapes must be a non-empty list of shapes of the grid, not {c['shapes']!r}")
     if not isinstance(t["reason"], str) or (classes and not t["reason"].strip()):
         bad.append(f"{CONFIG}: [reported] names classes without a reason")
     return bad

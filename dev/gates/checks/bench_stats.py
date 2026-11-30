@@ -20,8 +20,8 @@ cell passes if the interval's high end is at most +margin, fails if its low end 
 inconclusive otherwise, which is not a pass; an A/B run takes the stage's perf_repetitions, confidence
 and margin, refused unless they are a positive integer, a number in (0, 1) and a finite number >= 0.
 Too few pairs for the confidence, a run on the wrong number of threads or not mapping exactly the
-oneDAL library files of its arm fail (xlib/stats.py); a cell of a [reported] thread count keeps its
-A/A or A/B verdict out of the gate, not its run problems. A request for a gated ISA is honored only if
+oneDAL library files of its arm fail (xlib/stats.py); a cell of a [reported] class keeps its A/A or
+A/B verdict out of the gate, not its run problems. A request for a gated ISA is honored only if
 the probe saw that kernel instantiation run (a pending ISA's probe is a note); a driver whose output
 is not one complete JSON line fails the run, and distinct A and B must map oneDAL libraries of
 different content (xlib/bench.py). The config's schema: check bench_config.

@@ -17,8 +17,9 @@
 
 Every table and key of the schema present and no other; protocol numbers of their type and range
 (nan, booleans and strings refused); shapes, ISAs, dtypes, options and pinned thread counts the grid
-uses defined; [pending] ISAs and [reported] thread counts of the grid, with a reason (xlib/bench.py,
-config_problems). x bench runs nothing with a config this check fails.
+uses defined, shape and ISA names fit for cell names; [pending] ISAs of the grid and [reported]
+classes (thread counts of the grid, optionally narrowed by shapes) with a reason, and at least one
+measured cell gated (xlib/bench.py, config_problems). x bench runs nothing with a config this check fails.
 """
 
 import tomllib

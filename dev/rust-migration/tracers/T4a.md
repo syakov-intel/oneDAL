@@ -34,9 +34,10 @@ and VSL shims (T3); `assume_centered` skips the centering. So this is not plumbi
 
 - `x verify covariance --due T4a` exits 0: no property due by T4a is pending or failing.
 - `x test` passes in both modes, with the `csr_table` and flagged DAAL input tests; `x bench` per cell within
-  `[stages.S2]`; peak memory equal, with the workspace the backend allocates (plan.md B2).
+  `[stages.S2]`, cells of the `[reported]` classes of `dev/gates/bench/covariance.toml` reported, not
+  gated (T0.md); peak memory equal, with the workspace the backend allocates (plan.md B2).
 - `dev/gates/results/T4a.json`.
 
 ## Kill or branch
 
-Any cell regresses: fix or revert.
+Any gated cell regresses: fix or revert.

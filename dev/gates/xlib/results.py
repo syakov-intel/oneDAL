@@ -18,14 +18,17 @@ its gate, status, SHA, toolchain and exit code (the results check reads these ke
 
 A gate's entry has one place: the results file of its tracer, or with scratch the file of the same
 name under SCRATCH, which no gate or check reads. Every write replaces the gate's entry atomically,
-through `.<file>.tmp` beside it (ignored by git, so one a killed write leaves behind dirties nothing).
+through a temporary `.<file>.*.tmp` of its own beside it (ignored by git, so one a killed write
+leaves dirties nothing).
 """
 
 from __future__ import annotations
 
 import datetime
 import json
+import math
 import os
+import tempfile
 from pathlib import Path
 
 from .core import REPO, git
@@ -45,9 +48,17 @@ def _no_constant(name: str):
     raise ValueError(f"{name} is not JSON")
 
 
+def _finite(text: str) -> float:
+    x = float(text)
+    if not math.isfinite(x):
+        raise ValueError(f"{text} is not a finite number")
+    return x
+
+
 def load(text: str):
-    """Strict JSON: NaN and Infinity, which json reads by default, are refused like any other non-JSON."""
-    return json.loads(text, parse_constant=_no_constant)
+    """Strict JSON, what json.dumps(allow_nan=False) can write back: NaN, Infinity and a number too large
+    for a float (1e400 reads as inf), which json reads by default, are refused like any other non-JSON."""
+    return json.loads(text, parse_constant=_no_constant, parse_float=_finite)
 
 
 def record(name: str, gate: str, status: str, toolchain: dict, data: dict | None = None, scratch: bool = False,
@@ -73,7 +84,9 @@ def record(name: str, gate: str, status: str, toolchain: dict, data: dict | None
              "data": data or {}}
     doc["entries"] = [e for e in doc["entries"] if not (isinstance(e, dict) and e.get("gate") == gate)] + [entry]
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.tmp")
-    tmp.write_text(json.dumps(doc, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
-    os.replace(tmp, path)
+    text = json.dumps(doc, indent=2, allow_nan=False) + "\n"
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="\n", dir=path.parent, prefix=f".{path.name}.",
+                                     suffix=".tmp", delete=False) as f:
+        f.write(text)
+    os.replace(f.name, path)
     return path

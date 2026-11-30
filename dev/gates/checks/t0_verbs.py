@@ -31,6 +31,7 @@ defined global symbols of an archive (xlib/t0.py, results.py, measure.py, artifa
 import contextlib
 import io
 import json
+import signal
 import subprocess
 import sys
 import tomllib
@@ -67,9 +68,9 @@ sys.exit(cli.main(sys.argv[5:]))
 def _rule(name: str, case: dict, repo: Path) -> list[str]:
     """Run `x <argv>` through cli.main in the case's repository, its verb replaced by the outcome (or the
     real verb on a host failing the preflight), on results files seeded with a passed entry of the gate
-    (`seed`: a file that is not JSON, or one with NaN in another gate's entry). Then x must exit 0 for passed, 1 otherwise (9 for a
-    kill); the entry written must have status `status` and, with `error`, an error naming it; the gate's
-    entry in the other file must be as seeded."""
+    (`seed`: a file that is not JSON, or one with NaN or 1e400 in another gate's entry). Then x must exit 0
+    for passed, 1 otherwise (9 for a kill); the entry written must have status `status` and, with
+    `error`, an error naming it; the gate's entry in the other file must be as seeded."""
     argv, scratch = case["argv"], "--scratch" in case["argv"]
     verb, gate, out = argv[0], case["gate"], case["outcome"]
     seeded = {"name": "T0", "entries": [{"gate": gate, "status": "passed", "exit_code": 0, "seeded": True}]}
@@ -78,16 +79,24 @@ def _rule(name: str, case: dict, repo: Path) -> list[str]:
         path.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(seeded)
         if s == scratch and case.get("seed"):
-            text = {"corrupt": "{not json", "nan": text[:-2] + ', {"gate": "other", "value": NaN}]}'}[case["seed"]]
+            text = {"corrupt": "{not json", "nan": text[:-2] + ', {"gate": "other", "value": NaN}]}',
+                    "huge": text[:-2] + ', {"gate": "other", "value": 1e400}]}'}[case["seed"]]
         path.write_text(text, encoding="utf-8")
     if out in ("killed", "terminated"):
         rc = subprocess.run([sys.executable, "-c", CHILD, str(GATES), str(repo), VERBS[verb], out, *argv],
                             capture_output=True, check=False, timeout=120).returncode
     else:
-        real = t0.REPO, getattr(t0, VERBS[verb]), t0.preflight.probe
+        real = t0.REPO, getattr(t0, VERBS[verb]), t0.preflight.probe, results.record
         t0.REPO = repo
         if out == "host refused":
             t0.preflight.probe = lambda: {"os": "Windows", "arch": "AMD64", "python": "3.12.3"}
+        elif out == "interrupt at start":
+            # Ctrl-C while the started entry is written, before any verb runs.
+            def record(*a, **k):
+                if a[2] == "started":
+                    signal.raise_signal(signal.SIGINT)
+                return real[3](*a, **k)
+            results.record = record
         else:
             setattr(t0, VERBS[verb], OUTCOMES[out])
         try:
@@ -98,7 +107,7 @@ def _rule(name: str, case: dict, repo: Path) -> list[str]:
         except BaseException as e:  # noqa: BLE001  an interrupt escaping cli.main would exit 130
             rc = f"{type(e).__name__} raised"
         finally:
-            t0.REPO, t0.preflight.probe = real[0], real[2]
+            t0.REPO, t0.preflight.probe, results.record = real[0], real[2], real[3]
             setattr(t0, VERBS[verb], real[1])
     want_rc = 9 if out == "killed" else 0 if case["status"] == "passed" else 1
     problems = [] if rc == want_rc else [f"rule {name}: x {verb} exited {rc}, not {want_rc}"]

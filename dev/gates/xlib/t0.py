@@ -88,9 +88,9 @@ SIGNALS = [getattr(signal, n) for n in ("SIGINT", "SIGTERM", "SIGHUP") if hasatt
 def run(args) -> int:
     """Run x build, x test or x bench under the one rule of this module's docstring."""
     gate, r, repo = gate_of(args), Run({"python": platform.python_version()}), REPO
-    results.record("T0", gate, "started", r.toolchain, {"state": STARTED}, args.scratch, repo)
     before = {s: signal.signal(s, _stop) for s in SIGNALS}
     try:
+        results.record("T0", gate, "started", r.toolchain, {"state": STARTED}, args.scratch, repo)
         code = {"build": build, "test": test, "bench": bench_cmd}[args.verb](args, r)
         path = results.record("T0", gate, "passed" if code == 0 else "failed", r.toolchain, r.data, args.scratch, repo)
     except BaseException as e:
