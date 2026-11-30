@@ -47,10 +47,10 @@ avx512 = "AVX512"
 isas = ["sse2", "avx2"]
 reason = "pending dispatcher fix"
 
-# Measured and reported, not part of the gate (A/A precision or A/B verdict): cells of these thread counts.
+# Measured and reported, not part of the gate (A/A precision or A/B verdict): cells of these classes.
 [reported]
-threads = []
 reason = ""
+class = []
 
 # numactl arguments per thread count: physical cores of socket 1, SMT siblings (288-383) idle.
 [runner]

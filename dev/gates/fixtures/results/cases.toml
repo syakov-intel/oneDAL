@@ -92,6 +92,14 @@ expect = ["dev/gates/results/T0.json: not JSON"]
 [case.fail_not_json.files]
 'tree/dev/gates/results/T0.json' = '{"name": "T0",'
 
+# Round 17 B4: NaN is not JSON, though Python's json reads it.
+[case.fail_nan]
+expect = ["dev/gates/results/T0.json: not JSON (NaN is not JSON)"]
+[case.fail_nan.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "bench", "status": "passed", "sha": "640281107da07b130babd9d949aa1a70ae84608c", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"median": NaN}}]}
+'''
+
 [case.fail_other_file]
 expect = ["dev/gates/results/notes.txt: only <tracer or slice>.json files belong in dev/gates/results"]
 [case.fail_other_file.files]

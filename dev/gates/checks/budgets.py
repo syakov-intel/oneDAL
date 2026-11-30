@@ -16,9 +16,10 @@
 """Budgets (E3; status T0): mode is set, red paths are listed, stage budgets are numbers, "n/a" or "unset" until frozen.
 
 Each stage and gate G table has a status: "unset" (no number yet), "proposed" (numbers pending owner
-approval; gates use and report them as proposed) or "frozen" (frozen = true, no value unset but those
-it lists in `deferred`, which a later tracer sets). A number has its kind: perf_repetitions a positive
-integer, perf_confidence in (0, 1), extra_* a non-negative integer, any other value at least 0.
+approval; gates use and report them as proposed) or "frozen" (frozen = true, no value unset but a
+stage's accuracy_rel_tol listed in `deferred`, in bring-up mode only; T4a sets it). A number has its
+kind: perf_repetitions a positive integer, perf_confidence in (0, 1), extra_* a non-negative integer,
+any other value at least 0.
 """
 
 from xlib.core import BUDGETS
@@ -30,6 +31,7 @@ UNSET = "unset"
 NA = "n/a"
 STATUSES = ("unset", "proposed", "frozen")
 META = ("frozen", "status", "deferred")
+DEFERRABLE = ("accuracy_rel_tol",)  # set per dtype at T4a
 
 
 def _kind(key: str, v) -> str | None:
@@ -72,6 +74,11 @@ def run(ctx):
         if not (isinstance(deferred, list) and all(k in values and values[k] == UNSET for k in deferred)):
             errors.append(f"{BUDGETS}: {name}.deferred must list keys of the table that are \"{UNSET}\", not {deferred!r}")
             deferred = []
+        late = [k for k in deferred if k not in DEFERRABLE or not name.startswith("stages.") or b.get("mode") == "enforced"]
+        if late:
+            errors.append(f"{BUDGETS}: {name} defers {', '.join(late)}: only a stage's {', '.join(DEFERRABLE)}, "
+                          "and only in bring-up mode, waits for a later tracer")
+            deferred = [k for k in deferred if k not in late]
         numbers = sorted(k for k, v in values.items() if v not in (UNSET, NA))
         if status not in STATUSES:
             errors.append(f"{BUDGETS}: {name}.status must be one of {STATUSES}, not {status!r}")

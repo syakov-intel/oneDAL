@@ -51,34 +51,38 @@ OUTCOMES = {
     "interrupt": lambda args, r: (_ for _ in ()).throw(KeyboardInterrupt()),
 }
 VERBS = {"build": "build", "test": "test", "bench": "bench_cmd"}
-# A child process whose verb exits at once, as a killed one stops: no handler runs.
-KILLED = """import os, sys
+# A child process for the outcomes no handler of the parent may see: a kill (the verb exits at once, as
+# a killed one stops) or SIGTERM (which t0.run turns into a failure, exit 1).
+CHILD = """import os, signal, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 from xlib import cli, t0
 t0.REPO = Path(sys.argv[2])
-setattr(t0, sys.argv[3], lambda args, r: os._exit(9))
-cli.main(sys.argv[4:])
+stop = {"killed": lambda args, r: os._exit(9), "terminated": lambda args, r: signal.raise_signal(signal.SIGTERM)}
+setattr(t0, sys.argv[3], stop[sys.argv[4]])
+sys.exit(cli.main(sys.argv[5:]))
 """
 
 
 def _rule(name: str, case: dict, repo: Path) -> list[str]:
     """Run `x <argv>` through cli.main in the case's repository, its verb replaced by the outcome (or the
-    real verb on a host failing the preflight), on a results file seeded with a passed entry of the gate
-    (or a file that is not JSON); the entry at `where` must then have status `status`, and the gate's
+    real verb on a host failing the preflight), on results files seeded with a passed entry of the gate
+    (`seed`: a file that is not JSON, or one with NaN in another gate's entry). Then x must exit 0 for passed, 1 otherwise (9 for a
+    kill); the entry written must have status `status` and, with `error`, an error naming it; the gate's
     entry in the other file must be as seeded."""
     argv, scratch = case["argv"], "--scratch" in case["argv"]
-    verb, gate = argv[0], case["gate"]
+    verb, gate, out = argv[0], case["gate"], case["outcome"]
+    seeded = {"name": "T0", "entries": [{"gate": gate, "status": "passed", "exit_code": 0, "seeded": True}]}
     for s in (False, True):
         path = results.location("T0", s, repo)
         path.parent.mkdir(parents=True, exist_ok=True)
-        seeded = {"name": "T0", "entries": [{"gate": gate, "status": "passed", "exit_code": 0, "seeded": True}]}
-        path.write_text("{not json" if case.get("seed") == "corrupt" and s == scratch else json.dumps(seeded),
-                        encoding="utf-8")
-    out = case["outcome"]
-    if out == "killed":
-        subprocess.run([sys.executable, "-c", KILLED, str(GATES), str(repo), VERBS[verb], *argv], capture_output=True,
-                       check=False, timeout=120)
+        text = json.dumps(seeded)
+        if s == scratch and case.get("seed"):
+            text = {"corrupt": "{not json", "nan": text[:-2] + ', {"gate": "other", "value": NaN}]}'}[case["seed"]]
+        path.write_text(text, encoding="utf-8")
+    if out in ("killed", "terminated"):
+        rc = subprocess.run([sys.executable, "-c", CHILD, str(GATES), str(repo), VERBS[verb], out, *argv],
+                            capture_output=True, check=False, timeout=120).returncode
     else:
         real = t0.REPO, getattr(t0, VERBS[verb]), t0.preflight.probe
         t0.REPO = repo
@@ -88,13 +92,16 @@ def _rule(name: str, case: dict, repo: Path) -> list[str]:
             setattr(t0, VERBS[verb], OUTCOMES[out])
         try:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                cli.main(argv)
-        except (Exception, KeyboardInterrupt):  # noqa: BLE001  the entry it left is what the case checks
-            pass
+                rc = cli.main(argv)
+        except Exception:  # noqa: BLE001  the interpreter exits 1 on an uncaught exception
+            rc = 1
+        except BaseException as e:  # noqa: BLE001  an interrupt escaping cli.main would exit 130
+            rc = f"{type(e).__name__} raised"
         finally:
             t0.REPO, t0.preflight.probe = real[0], real[2]
             setattr(t0, VERBS[verb], real[1])
-    problems = []
+    want_rc = 9 if out == "killed" else 0 if case["status"] == "passed" else 1
+    problems = [] if rc == want_rc else [f"rule {name}: x {verb} exited {rc}, not {want_rc}"]
     for s in (scratch, not scratch):
         entry = next((e for e in json.loads(results.location("T0", s, repo).read_text(encoding="utf-8"))["entries"]
                       if e.get("gate") == gate), {})
@@ -102,6 +109,9 @@ def _rule(name: str, case: dict, repo: Path) -> list[str]:
         want = (f"{case['status']}, exit {0 if case['status'] == 'passed' else 1}" if s == scratch else "seeded")
         if got != want:
             problems.append(f"rule {name}: {'scratch' if s else 'results'} entry {gate} is {got}, not {want}")
+        error = str(entry.get("data", {}).get("error", ""))
+        if s == scratch and case.get("error") and case["error"] not in error:
+            problems.append(f"rule {name}: the error is {error!r}, not one naming {case['error']!r}")
     return problems
 
 

@@ -495,3 +495,39 @@ run_problems = ["tall.f32.avx512.t96.cov: ran with 48 threads on 96 CPUs, not 96
 d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
 '''
 
+
+# Round 17 B3: the probes run at the grid's smallest thread count, so a grid without 1 thread needs no "1" pin.
+[case.pass_probe_eight_threads]
+[case.pass_probe_eight_threads.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[probe.config.protocol]
+seed = 1
+[probe.config.shapes]
+small = [1000, 16]
+[probe.config.isa]
+sse2 = "SSE4_2"
+avx512 = "AVX512"
+[probe.config.pending]
+isas = ["sse2"]
+reason = "pending dispatcher fix"
+[probe.config.runner.pinning]
+"8" = ["--physcpubind=96-103"]
+[[probe.config.grid]]
+shapes = ["small"]
+threads = [8]
+dtypes = ["f64"]
+isas = ["sse2", "avx512"]
+options = ["cov"]
+[probe.runs.avx512]
+code = 0
+out = "{\"threads\": 8, \"affinity\": 8, \"checksum\": \"ab\", \"maxrss_kib\": 1, \"loaded\": [\"/fixture/lib/libonedal_core.so.4\"], \"times_s\": [0.1]}\nisa_probe: CovarianceDenseBatchKernel<double, avx512>::compute\n"
+[probe.runs.sse2]
+code = 134
+out = "Aborted\n"
+'''

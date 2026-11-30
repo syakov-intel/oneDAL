@@ -18,10 +18,9 @@
 The status is passed (exit 0), failed or started (exit 1: a run that stopped before its outcome).
 """
 
-import json
 import re
 
-from xlib.results import RESULTS, STATUSES
+from xlib.results import RESULTS, STATUSES, load
 
 SHA = re.compile(r"[0-9a-f]{40}")
 
@@ -55,8 +54,8 @@ def run(ctx):
             errors.append(f"{f}: only <tracer or slice>.json files belong in {RESULTS}")
             continue
         try:
-            doc = json.loads(ctx.text(f))
-        except json.JSONDecodeError as e:
+            doc = load(ctx.text(f))
+        except ValueError as e:
             errors.append(f"{f}: not JSON ({e})")
             continue
         stem = f.rsplit("/", 1)[-1][:-5]

@@ -66,8 +66,16 @@ def pending(cfg: dict) -> tuple[set, str]:
 
 
 def gated(cfg: dict, cell: dict) -> bool:
-    """A measured cell's statistic is part of the gate unless its thread count is in `[reported]`."""
-    return cell["threads"] not in cfg["reported"]["threads"]
+    """A measured cell's statistic is part of the gate unless the cell matches a class of `[reported]`:
+    each attribute the class lists (shapes, threads, dtypes, options) holds one of its values."""
+    attr = {"shapes": cell["name"].split(".")[0], "threads": cell["threads"], "dtypes": cell["dtype"],
+            "options": cell["options"]}
+    return not any(all(attr[k] in c[k] for k in c) for c in cfg["reported"]["class"])
+
+
+def probe_threads(cfg: dict) -> int:
+    """The thread count of the probe runs (libraries, MKL ISA, kernel dispatch): the grid's smallest."""
+    return min(t for g in cfg["grid"] for t in g["threads"])
 
 
 def _int(x) -> bool:
@@ -107,8 +115,8 @@ def config_problems(cfg: dict) -> list[str]:
     """Every way cfg departs from the schema: a missing or unknown table or key, a protocol number out of
     its range (PROTOCOL), a shape that is not two positive integers, a grid naming an unknown shape, ISA,
     dtype or option or a thread count without pinning, pinning for no thread count of the grid, a pending
-    ISA or reported thread count the grid lacks or without a reason, min_iters above max_iters, or no
-    measured cell. Nothing else of the config is read before it has none."""
+    ISA or a reported class the grid cannot hold or without a reason, min_iters above max_iters, no
+    measured cell, or no gated one. Nothing else of the config is read before it has none."""
     errors = _keys("the config", cfg, TABLES)
     if errors:
         return errors
@@ -155,19 +163,55 @@ def config_problems(cfg: dict) -> list[str]:
     errors += [f"{CONFIG}: no pinning for {t} threads" for t in sorted(threads) if str(t) not in pins]
     errors += [f"{CONFIG}: pinning for {k} threads, which no grid table has" for k in sorted(pins)
                if k.isdigit() and int(k) not in threads]
-    for name, key, members in (("pending", "isas", {i for g in grid if isinstance(g, dict) for i in g.get("isas", [])}),
-                               ("reported", "threads", threads)):
-        t = cfg[name]
-        bad = _keys(f"[{name}]", t, (key, "reason"))
-        if not bad:
-            if not (isinstance(t[key], list) and all(v in members for v in t[key])):
-                bad.append(f"{CONFIG}: {name}.{key} must list {key} of the grid, not {t[key]!r}")
-            if not isinstance(t["reason"], str) or (t[key] and not t["reason"].strip()):
-                bad.append(f"{CONFIG}: [{name}] names {key} without a reason")
-        errors += bad
-    if not errors and all(c["isa"] in cfg["pending"]["isas"] for c in cells(cfg)):
+    errors += _pending_problems(cfg["pending"], {i for g in grid if isinstance(g, dict) and _strs(g.get("isas"))
+                                                 for i in g["isas"]})
+    errors += _reported_problems(cfg["reported"], shapes, threads)
+    if errors:
+        return errors
+    measured = [c for c in cells(cfg) if c["isa"] not in cfg["pending"]["isas"]]
+    if not measured:
         errors.append(f"{CONFIG}: every cell of the grid is pending; nothing is measured")
+    elif not any(gated(cfg, c) for c in measured):
+        errors.append(f"{CONFIG}: every measured cell is in a class of [reported]; nothing is gated")
     return errors
+
+
+def _pending_problems(t, isas: set) -> list[str]:
+    bad = _keys("[pending]", t, ("isas", "reason"))
+    if not bad:
+        if not (_strs(t["isas"]) and all(v in isas for v in t["isas"])):
+            bad.append(f"{CONFIG}: pending.isas must list isas of the grid, not {t['isas']!r}")
+        if not isinstance(t["reason"], str) or (t["isas"] and not t["reason"].strip()):
+            bad.append(f"{CONFIG}: [pending] names isas without a reason")
+    return bad
+
+
+CLASS_KEYS = ("shapes", "threads", "dtypes", "options")
+
+
+def _reported_problems(t, shapes: dict, threads: set) -> list[str]:
+    """[reported]: a reason and a list of classes, each a table of at least one of CLASS_KEYS, each a
+    non-empty list of values the grid can hold (thread counts as integers of the grid)."""
+    bad = _keys("[reported]", t, ("class", "reason"))
+    if bad:
+        return bad
+    classes = t["class"]
+    if not (isinstance(classes, list) and all(isinstance(c, dict) for c in classes)):
+        return [f"{CONFIG}: reported.class must be a list of tables, not {classes!r}"]
+    for i, c in enumerate(classes):
+        where = f"reported class {i + 1}"
+        if not c:
+            bad.append(f"{CONFIG}: {where} names no attribute")
+        bad += [f"{CONFIG}: {where} has an unknown key {k}" for k in c if k not in CLASS_KEYS]
+        for k, ok, what in (("shapes", lambda v: v in shapes, "shapes"), ("dtypes", lambda v: v in DTYPES, "dtypes"),
+                            ("options", lambda v: v in OPTIONS, "options"),
+                            ("threads", lambda v: _int(v) and v in threads, "thread counts")):
+            if k in c and not (isinstance(c[k], list) and c[k] and all((k == "threads" or isinstance(v, str)) and ok(v)
+                                                                       for v in c[k])):
+                bad.append(f"{CONFIG}: {where} {k} must be a non-empty list of {what} of the grid, not {c[k]!r}")
+    if not isinstance(t["reason"], str) or (classes and not t["reason"].strip()):
+        bad.append(f"{CONFIG}: [reported] names classes without a reason")
+    return bad
 
 
 def load_config(text: str) -> dict:
@@ -258,7 +302,7 @@ def arm_libraries(arm: dict, cfg: dict) -> list[str]:
     """The oneDAL library files one short run of the arm's driver maps, each a library file of the arm's
     release; every run of the arm must map exactly these (stats.run_problems)."""
     isa = next(c["isa"] for c in cells(cfg) if c["isa"] not in pending(cfg)[0])
-    cell = {"name": f"libraries-{arm['tag']}", "rows": 1000, "cols": 16, "threads": 1, "dtype": "f64",
+    cell = {"name": f"libraries-{arm['tag']}", "rows": 1000, "cols": 16, "threads": probe_threads(cfg), "dtype": "f64",
             "isa": isa, "options": "cov", "seed": 1}
     loaded = sorted(set(_run(arm, cfg, cell, 1, 0)["loaded"]))
     stray = [f for f in loaded if f not in arm["files"]]
@@ -291,7 +335,7 @@ def mkl_isa_lines(arm: dict, cfg: dict) -> dict:
     """The first MKL_VERBOSE line per ISA of the grid: the instruction set MKL reports it dispatched to."""
     out = {}
     for isa in sorted({c["isa"] for c in cells(cfg)}):
-        cell = {"name": f"mkl-{isa}", "rows": 1000, "cols": 16, "threads": 1, "dtype": "f64", "isa": isa,
+        cell = {"name": f"mkl-{isa}", "rows": 1000, "cols": 16, "threads": probe_threads(cfg), "dtype": "f64", "isa": isa,
                 "options": "cov", "seed": 1}
         run = _probe(arm, cfg, cell, {"MKL_VERBOSE": "1"})
         out[isa] = [run] if isinstance(run, str) else [s for s in run["other"] if "oneMKL" in s][:2] or ["no MKL_VERBOSE line"]
@@ -307,7 +351,8 @@ def dispatch_lines(arm: dict, cfg: dict) -> dict:
         key = f"{c['dtype']}.{c['isa']}"
         if key in out:
             continue
-        cell = {**c, "name": f"probe-{key}", "rows": 1000, "cols": 16, "threads": 1, "options": "cov", "seed": 1}
+        cell = {**c, "name": f"probe-{key}", "rows": 1000, "cols": 16, "threads": probe_threads(cfg), "options": "cov",
+                "seed": 1}
         run = _probe(arm, cfg, cell, {"LD_PRELOAD": str(probe)})
         out[key] = [run] if isinstance(run, str) else (
             sorted({s.split(": ", 1)[1] for s in run["other"] if s.startswith("isa_probe: ")}) or ["no probe line"])

@@ -6,6 +6,9 @@ __release*
 __work*
 __nuget*
 
+# A results write that was killed before its rename (dev/gates/xlib/results.py)
+dev/gates/results/.*.tmp
+
 # External dependencies
 __deps*
 

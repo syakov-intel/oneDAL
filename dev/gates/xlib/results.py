@@ -17,7 +17,8 @@
 its gate, status, SHA, toolchain and exit code (the results check reads these keys).
 
 A gate's entry has one place: the results file of its tracer, or with scratch the file of the same
-name under SCRATCH, which no gate or check reads. Every write replaces the gate's entry atomically.
+name under SCRATCH, which no gate or check reads. Every write replaces the gate's entry atomically,
+through `.<file>.tmp` beside it (ignored by git, so one a killed write leaves behind dirties nothing).
 """
 
 from __future__ import annotations
@@ -40,17 +41,26 @@ def location(name: str, scratch: bool = False, repo: Path = REPO) -> Path:
     return repo / (SCRATCH if scratch else RESULTS) / f"{name}.json"
 
 
+def _no_constant(name: str):
+    raise ValueError(f"{name} is not JSON")
+
+
+def load(text: str):
+    """Strict JSON: NaN and Infinity, which json reads by default, are refused like any other non-JSON."""
+    return json.loads(text, parse_constant=_no_constant)
+
+
 def record(name: str, gate: str, status: str, toolchain: dict, data: dict | None = None, scratch: bool = False,
            repo: Path = REPO) -> Path:
     """Replace the entry of gate in the results file of name with one of this status (exit 0 only for
-    passed), written as strict JSON to a temporary file renamed over it; an unreadable file is replaced
-    whole. The SHA is HEAD, `dirty` whether tracked files other than the gates' own outputs (results,
-    baselines) differ from it."""
+    passed), written as strict JSON to a temporary file renamed over it; a file that is not strict JSON
+    is replaced whole. The SHA is HEAD, `dirty` whether tracked files other than the gates' own outputs
+    (results, baselines) differ from it."""
     if status not in STATUSES:
         raise ValueError(f"status {status!r}")
     path = location(name, scratch, repo)
     try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc = load(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         doc = None
     if not (isinstance(doc, dict) and isinstance(doc.get("entries"), list)):
@@ -63,7 +73,7 @@ def record(name: str, gate: str, status: str, toolchain: dict, data: dict | None
              "data": data or {}}
     doc["entries"] = [e for e in doc["entries"] if not (isinstance(e, dict) and e.get("gate") == gate)] + [entry]
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp = path.with_name(f".{path.name}.tmp")
     tmp.write_text(json.dumps(doc, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
     os.replace(tmp, path)
     return path

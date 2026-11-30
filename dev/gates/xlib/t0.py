@@ -18,8 +18,9 @@
 They run in the environment they are given (T0.md: `source /opt/intel/oneapi/setvars.sh`) and share
 one rule (`run`): before anything else the gate's entry of dev/gates/results/T0.json (with
 --scratch: __work_t0/scratch/T0.json, which no gate reads) becomes `started`, exit 1; a verb that
-returns writes its outcome, one that raises writes `failed` with the error, one that is killed leaves
-`started`. So no older result of the gate outlives a run. Logs go to __work_t0/logs/. The decision
+returns writes its outcome, one that raises writes `failed` with the error (SIGINT, SIGTERM and SIGHUP
+raise too, and exit 1), one that is killed leaves `started`. So no older result of the gate outlives
+a run. Logs go to __work_t0/logs/. The decision
 rules (refusal, test counts, the comparison with the baseline, the benchmark statistics) are
 functions the fixtures of `t0_verbs`, `identity` and `bench_stats` run on recorded inputs.
 """
@@ -33,6 +34,7 @@ import platform
 import re
 import shlex
 import shutil
+import signal
 import statistics
 import sys
 import time
@@ -72,10 +74,22 @@ def gate_of(args) -> str:
     return args.verb
 
 
+class Stopped(Exception):
+    """A signal that ends a run: recorded as its failure, exit 1."""
+
+
+def _stop(signum, _frame):
+    raise Stopped(f"signal {signum}")
+
+
+SIGNALS = [getattr(signal, n) for n in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, n)]
+
+
 def run(args) -> int:
     """Run x build, x test or x bench under the one rule of this module's docstring."""
     gate, r, repo = gate_of(args), Run({"python": platform.python_version()}), REPO
     results.record("T0", gate, "started", r.toolchain, {"state": STARTED}, args.scratch, repo)
+    before = {s: signal.signal(s, _stop) for s in SIGNALS}
     try:
         code = {"build": build, "test": test, "bench": bench_cmd}[args.verb](args, r)
         path = results.record("T0", gate, "passed" if code == 0 else "failed", r.toolchain, r.data, args.scratch, repo)
@@ -86,7 +100,13 @@ def run(args) -> int:
             print(f"results: {path} (gate {gate}, failed)")
         except Exception as e2:  # noqa: BLE001
             print(f"x {args.verb}: no failure entry ({e2}); the started entry stays", file=sys.stderr)
-        raise
+        if not isinstance(e, (Stopped, KeyboardInterrupt)):
+            raise
+        print(f"x {args.verb}: stopped ({type(e).__name__}: {e})", file=sys.stderr)
+        return 1
+    finally:
+        for s, h in before.items():
+            signal.signal(s, h)
     print(f"results: {path} (gate {gate}, exit {code})")
     return code
 

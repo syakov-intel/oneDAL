@@ -525,3 +525,50 @@ status = "unset"
 frozen = false
 min_benefit_pct = "unset"
 '''
+
+# Round 17 B7: gate G defers nothing, and enforced mode (after gate G) no stage either.
+[case.fail_deferred_late]
+expect = ["gate_g defers max_perf_cost_pct: only a stage's accuracy_rel_tol, and only in bring-up mode, waits for a later tracer",
+          "stages.S2 defers size_growth_pct: only a stage's accuracy_rel_tol",
+          "stages.S3 defers accuracy_rel_tol: only a stage's accuracy_rel_tol, and only in bring-up mode",
+          "gate_g.max_perf_cost_pct is unset in a frozen table", "stages.S2.size_growth_pct is unset in a frozen table",
+          "stages.S3.accuracy_rel_tol is unset in a frozen table"]
+[case.fail_deferred_late.files]
+'tree/dev/gates/budgets.toml' = '''
+mode = "enforced"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+status = "frozen"
+frozen = true
+size_growth_pct = 0
+accuracy_rel_tol = "n/a"
+
+[stages.S2]
+status = "frozen"
+frozen = true
+deferred = ["size_growth_pct"]
+size_growth_pct = "unset"
+accuracy_rel_tol = 0.001
+
+[stages.S3]
+status = "frozen"
+frozen = true
+deferred = ["accuracy_rel_tol"]
+size_growth_pct = 1.0
+accuracy_rel_tol = "unset"
+
+[stages.S4]
+status = "frozen"
+frozen = true
+size_growth_pct = 0.5
+accuracy_rel_tol = 0.001
+
+[gate_g]
+status = "frozen"
+frozen = true
+deferred = ["max_perf_cost_pct"]
+max_perf_cost_pct = "unset"
+'''

@@ -22,8 +22,8 @@ avx512 = "AVX512"
 isas = ["avx2"]
 reason = "pending dispatcher fix"
 [reported]
-threads = []
 reason = ""
+class = []
 [runner]
 cpu_model = "Intel(R) Xeon(R) 6972P"
 [runner.pinning]
@@ -60,26 +60,34 @@ max_iters = 3
 seed = 0
 [shapes]
 tall = [1000000, 32]
+small = [1000, 16]
 [isa]
 avx512 = "AVX512"
 [pending]
 isas = []
 reason = ""
 [reported]
+reason = "the full socket and the tall shape on 8 threads do not reach the precision on this runner"
+[[reported.class]]
 threads = [96]
-reason = "the full socket does not reach the precision on this runner"
+[[reported.class]]
+shapes = ["tall"]
+threads = [8]
+dtypes = ["f64"]
+options = ["cov"]
 [runner]
 cpu_model = "Intel(R) Xeon(R) 6972P"
 [runner.pinning]
-"1" = ["--physcpubind=96", "--membind=3"]
+"8" = ["--physcpubind=96-103", "--membind=3"]
 "96" = ["--physcpubind=96-191", "--interleave=3-5"]
 [[grid]]
-shapes = ["tall"]
-threads = [1, 96]
+shapes = ["tall", "small"]
+threads = [8, 96]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
 '''
+
 
 # nan, inf, booleans, strings, floats where an integer belongs, and values out of range.
 [case.fail_protocol_values]
@@ -108,8 +116,8 @@ avx512 = "AVX512"
 isas = []
 reason = ""
 [reported]
-threads = []
 reason = ""
+class = []
 [runner]
 cpu_model = "Intel(R) Xeon(R) 6972P"
 [runner.pinning]
@@ -144,8 +152,8 @@ avx512 = "AVX512"
 isas = []
 reason = ""
 [reported]
-threads = []
 reason = ""
+class = []
 [runner]
 cpu_model = "Intel(R) Xeon(R) 6972P"
 [runner.pinning]
@@ -208,9 +216,9 @@ avx512 = "AVX512"
 [pending]
 isas = []
 [reported]
-threads = []
 shapes = []
 reason = ""
+class = []
 [runner]
 cpu_model = "Intel(R) Xeon(R) 6972P"
 pinned = true
@@ -255,8 +263,8 @@ avx512 = "AVX512"
 isas = []
 reason = ""
 [reported]
-threads = []
 reason = ""
+class = []
 [runner]
 cpu_model = "Intel(R) Xeon(R) 6972P"
 [runner.pinning]
@@ -276,9 +284,15 @@ isas = ["avx512"]
 options = ["cov"]
 '''
 
+# Round 17 B2: thread counts are integers of the grid; true and 1.0 compare equal to 1 in Python.
 [case.fail_pending_reported]
-expect = ["pending.isas must list isas of the grid, not ['sse2']", "reported.threads must list threads of the grid, not [8]",
-          "[reported] names threads without a reason"]
+expect = ["pending.isas must list isas of the grid, not ['sse2']",
+          "reported class 1 threads must be a non-empty list of thread counts of the grid, not [True]",
+          "reported class 2 threads must be a non-empty list of thread counts of the grid, not [1.0]",
+          "reported class 3 shapes must be a non-empty list of shapes of the grid, not ['wide']",
+          "reported class 4 names no attribute", "reported class 5 has an unknown key isas",
+          "reported class 6 dtypes must be a non-empty list of dtypes of the grid, not []",
+          "[reported] names classes without a reason"]
 [case.fail_pending_reported.files]
 'tree/dev/gates/bench/covariance.toml' = '''
 [protocol]
@@ -300,15 +314,68 @@ avx512 = "AVX512"
 isas = ["sse2"]
 reason = "pending dispatcher fix"
 [reported]
-threads = [8]
 reason = " "
+[[reported.class]]
+threads = [true]
+[[reported.class]]
+threads = [1.0]
+[[reported.class]]
+shapes = ["wide"]
+[[reported.class]]
+[[reported.class]]
+isas = ["avx512"]
+[[reported.class]]
+dtypes = []
 [runner]
 cpu_model = "Intel(R) Xeon(R) 6972P"
 [runner.pinning]
 "1" = ["--physcpubind=96"]
+"8" = ["--physcpubind=96-103"]
 [[grid]]
 shapes = ["tall"]
+threads = [1, 8]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+# Round 17 B1: a config that reports every measured cell would gate nothing.
+[case.fail_nothing_gated]
+expect = ["every measured cell is in a class of [reported]; nothing is gated"]
+[case.fail_nothing_gated.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+seed = 1
+[shapes]
+tall = [1000000, 32]
+[isa]
+sse2 = "SSE4_2"
+avx512 = "AVX512"
+[pending]
+isas = []
+reason = ""
+[reported]
+reason = "too noisy"
+[[reported.class]]
 threads = [1]
+[[reported.class]]
+threads = [8]
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96"]
+"8" = ["--physcpubind=96-103"]
+[[grid]]
+shapes = ["tall"]
+threads = [1, 8]
 dtypes = ["f64"]
 isas = ["avx512"]
 options = ["cov"]
@@ -336,8 +403,8 @@ avx512 = "AVX512"
 isas = ["avx512"]
 reason = "pending dispatcher fix"
 [reported]
-threads = []
 reason = ""
+class = []
 [runner]
 cpu_model = "Intel(R) Xeon(R) 6972P"
 [runner.pinning]
