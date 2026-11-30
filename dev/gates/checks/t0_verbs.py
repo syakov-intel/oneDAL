@@ -38,28 +38,41 @@ TREE_CHECK = False
 RUNS_IN = "x build, x test and x bench, on the T0 host"
 
 
+class _LoopPath(type(Path())):
+    """A path named `loop` resolves as a symlink loop does (RuntimeError, Python 3.12), on any OS."""
+
+    def resolve(self, strict=False):
+        if self.name == "loop":
+            raise RuntimeError(f"Symlink loop from {self}")
+        return super().resolve(strict)
+
+
 def _early_stop(name: str, case: dict) -> list[str]:
     """Run x test or x bench with the host check stubbed on a results file whose entry of `seeded` passed;
-    the verb stops before its work (x test: --logs is a file; x bench: --b is no release), and the
-    entry of `gate` must then be exit 1. x build is left out: its next step deletes the release."""
+    the verb stops before its work (`stop`: --logs is a file or in the tree, --b is no release, or --a
+    is a symlink loop, simulated by _LoopPath), and the entry of `gate` must then be exit 1. x build is
+    left out: its next step deletes the release."""
     with tempfile.TemporaryDirectory(prefix="x-early-stop-") as tmp:
         res, logs = Path(tmp) / "T0.json", Path(tmp) / "logs-is-a-file"
         logs.write_text("", encoding="utf-8")
         res.write_text(json.dumps({"name": "T0", "entries": [
             {"gate": case["seeded"], "sha": "0" * 40, "dirty": False, "toolchain": {"python": "x"}, "exit_code": 0}]}),
             encoding="utf-8")
-        args = argparse.Namespace(results=str(res), logs=str(logs) if case["verb"] == "test" else None, a=None,
-                                  b=str(Path(tmp) / "no-release") if case["verb"] == "bench" else None,
+        stop = case.get("stop", "logs is a file" if case["verb"] == "test" else "b is no release")
+        logs = {"logs is a file": str(logs), "logs in the tree": str(t0.REPO / "logs")}.get(stop)
+        args = argparse.Namespace(results=str(res), logs=logs,
+                                  a=str(Path(tmp) / "loop") if stop == "a is a symlink loop" else None,
+                                  b=str(Path(tmp) / "no-release") if stop == "b is no release" else None,
                                   stage="S2", cells=None)
-        real = t0._host, t0._toolchain
-        t0._host, t0._toolchain = (lambda: {}), (lambda host: {"python": "fixture"})
+        real = t0._host, t0._toolchain, t0.Path
+        t0._host, t0._toolchain, t0.Path = (lambda: {}), (lambda host: {"python": "fixture"}), _LoopPath
         try:
             {"test": t0.test, "bench": t0.bench_cmd}[case["verb"]](args)
             stopped = False
         except Exception:  # noqa: BLE001
             stopped = True
         finally:
-            t0._host, t0._toolchain = real
+            t0._host, t0._toolchain, t0.Path = real
         entries = {e["gate"]: e for e in json.loads(res.read_text(encoding="utf-8"))["entries"]}
     out = [] if stopped else [f"early_stop {name}: x {case['verb']} did not stop"]
     code = entries.get(case["gate"], {}).get("exit_code")
@@ -88,10 +101,10 @@ def run(ctx):
         out += _early_stop(name, case)
     for name, o in sorted(inputs.get("outputs", {}).items()):
         # @REPO@ stands for the work tree the verbs run in.
-        args = argparse.Namespace(**{k: o[k].replace("@REPO@", str(t0.REPO)) if o.get(k) else None
-                                     for k in ("results", "logs")})
-        m = t0._outputs_problem(args)
-        out += [f"outputs {name}: {m}"] if m else []
+        for opt, home in (("results", "dev/gates/results"), ("logs", "__work_t0")):
+            value = o[opt].replace("@REPO@", str(t0.REPO)) if o.get(opt) else None
+            m = t0._outputs_problem(f"--{opt}", value, home)
+            out += [f"outputs {name}: {m}"] if m else []
     for name, n in sorted(inputs.get("nm", {}).items()):
         got = artifacts.parse_nm_archive(n["text"])
         if got != n["symbols"]:

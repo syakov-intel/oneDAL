@@ -32,6 +32,16 @@ gate = "test"
 verb = "bench"
 seeded = "bench-ab-S2"
 gate = "bench-ab-S2"
+[early_stop.test_logs_in_tree]
+verb = "test"
+stop = "logs in the tree"
+seeded = "test"
+gate = "test"
+[early_stop.bench_aa_unresolvable]
+verb = "bench"
+stop = "a is a symlink loop"
+seeded = "bench"
+gate = "bench"
 [outputs.default_places]
 results = "@REPO@/dev/gates/results/T0.json"
 logs = "@REPO@/__work_t0/logs"

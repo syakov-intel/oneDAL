@@ -82,28 +82,31 @@ def _record(args, gate: str, code: int, host: dict, data: dict) -> None:
     print(f"results: {path} (gate {gate}, exit {code})")
 
 
-def _outputs_problem(args) -> str | None:
-    """A --results or --logs path inside the work tree but outside the places the release check ignores
-    (dev/gates/results/ for results, __work_t0/ for logs): it would make the tree differ from HEAD, and
-    the build's own outputs (__work, __release_lnx) are deleted by x build."""
-    for opt, value, home in (("--results", args.results, results.RESULTS), ("--logs", args.logs, "__work_t0")):
-        if not value:
-            continue
-        path, repo = Path(os.path.realpath(value)), Path(os.path.realpath(REPO))  # symlinks followed
+def _outputs_problem(opt: str, value: str | None, home: str) -> str | None:
+    """A --results or --logs path that lies in the work tree outside home (dev/gates/results/ for results,
+    __work_t0/ for logs), as given or with its symlinks followed: it would make the tree differ from
+    HEAD, or sit where x build deletes (__work, __release_lnx)."""
+    if not value:
+        return None
+    repo = Path(os.path.realpath(REPO))
+    for path in (Path(os.path.abspath(value)), Path(os.path.realpath(value))):
         if path.is_relative_to(repo) and not path.is_relative_to(repo / home):
             return f"{opt} {value} is in the work tree outside {home}/; give a path there or outside the tree"
     return None
 
 
 def _started(args, gate: str, host: dict) -> None:
-    """Refuse unusable --results and --logs paths, then replace the gate's entry with a failure before the
-    verb does anything else, so a verb that stops early, refused or broken, leaves exit 1 and no older
-    result; the verb's last step writes its outcome."""
-    bad = _outputs_problem(args)
+    """Replace the gate's entry with a failure before the verb does anything else (first refusing a
+    --results path it must not write), so a verb that stops early, refused or broken, leaves exit 1 and
+    no older result; then refuse an unusable --logs. The verb's last step writes its outcome."""
+    bad = _outputs_problem("--results", args.results, results.RESULTS)
     if bad:
         raise GateError(bad)
     results.record("T0", gate, 1, _toolchain(host), {"state": "started; this entry stays if the verb stops early"},
                    Path(args.results) if args.results else None)
+    bad = _outputs_problem("--logs", args.logs, "__work_t0")
+    if bad:
+        raise GateError(bad)
 
 
 def _stage(budgets: dict, stage: str) -> dict:
