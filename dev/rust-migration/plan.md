@@ -272,6 +272,26 @@ Raised by T0 (`dev/gates/results/T0.json`), each with options and a recommendati
 - D5, when to freeze `[gate_g]`: ADR 0003, with its values, is accepted, but the table stays
   proposed with S2 to S4, which ADR 0003's rule 1 judges against. Options: A, freeze it now;
   B, freeze it with S2 to S4. Recommendation: B.
+- D6, the A/A run still short of +-1 %, needed before T1 measures (kill criterion of T0). In the
+  benchmark window, with 0.5 s of warm-up and 40 pairs at 1 thread, 60 at 8, 32 and 96 (3 times
+  the predeclared 20 at most), the run at 7e743ffc1 reaches it in 39 of 60 gated cells: 18 of 20
+  at 1 thread, 8 of 10 at 8, 9 of 10 at 32, 4 of 20 at 96. Its first 20 pairs per cell (the `d`
+  lists in the results) reach 30 of 60 (17, 8, 3, 2); untuned, the results at 1c9d24d09 reached
+  25 of 60 (17, 3, 4, 1; `git show 884b2908d:dev/gates/results/T0.json`). 16 of the 21 misses are
+  at 96 threads; the widest are tall.f32.t96.cov (-13.2 % to +1.5 %), tall.f64.t96.cov_ac (-10.2
+  % to +7.7 %) and tall.f64.t8.cov (-3.6 % to +5.6 %): run medians of the memory-bound tall shape
+  vary between processes, which more pairs narrow only slowly. Options: A, restructure the grid,
+  for example gate 1 to 32 threads and report 96 threads until a host without other tenants; B,
+  more benchmark-window settings, which only the owner can allow: automatic NUMA balancing off
+  (`kernel.numa_balancing`, a runtime sysctl the window scripts would restore) and interrupts off
+  socket 1; C, harness changes such as DAAL's thread pinning in the driver or a longer measure;
+  D, more pairs than 3 times 20. Recommendation: B with C's thread pinning tried in the same window,
+  then A for the cells that still miss.
+- D7, repetitions of S2 to S4: an A/B run takes the stage's `perf_repetitions` (proposed 20) in
+  every cell, while the A/A run needed 40 to 60 pairs, so at 20 an A/B cell resolves less than its
+  margin there and an inconclusive cell fails. Options: A, perf_repetitions 60 in S2 to S4; B,
+  repetitions per thread count in the stage tables; C, keep 20. Recommendation: A, frozen with D1's
+  S2 to S4.
 
 Open follow-up: the dispatcher fix of D3, a separate C++ change with its own gate and review, after
 T0. It lets the host policy's CPU-extension limit reach the batch covariance kernel through the
@@ -286,7 +306,9 @@ Decided on 29 Nov 2026:
 - D2, host tuning: option B, then C for cells still short. Benchmark windows on `onedal-gnr` set
   the performance governor and a fixed uncore frequency on the benchmark socket, keep Kubernetes
   off it by cpuset and pause unattended upgrades, and restore all of it afterwards; `x bench`
-  records the state in its host conditions. Not taken: A, no tuning.
+  records the state in its host conditions. C: the warm-up of a run is 0.5 s and the A/A pairs
+  are raised per thread count (`dev/gates/bench/covariance.toml`); the result is D6. Not taken: A,
+  no tuning.
 - D3, ISA dimension: option B, the dispatcher fix above. Until it lands the sse2 and avx2 cells
   are not measured and no part of T0's gate, which says so. Not taken: A, accept MKL-only ISA
   cells; C, a runner without AVX-512.
