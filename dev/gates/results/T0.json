@@ -3,6 +3,7 @@
   "entries": [
     {
       "gate": "t0-preflight",
+      "status": "passed",
       "sha": "7e743ffc1b10dd6d4f2c6a7ba1713354d5c9c2ba",
       "dirty": false,
       "toolchain": {
@@ -423,6 +424,7 @@
     },
     {
       "gate": "baseline",
+      "status": "passed",
       "sha": "1c9d24d09a766a8e0985570d39cfeaf22a5fb804",
       "dirty": false,
       "toolchain": {
@@ -1001,6 +1003,7 @@
     },
     {
       "gate": "build",
+      "status": "passed",
       "sha": "7e743ffc1b10dd6d4f2c6a7ba1713354d5c9c2ba",
       "dirty": false,
       "toolchain": {
@@ -1584,6 +1587,7 @@
     },
     {
       "gate": "test",
+      "status": "passed",
       "sha": "7e743ffc1b10dd6d4f2c6a7ba1713354d5c9c2ba",
       "dirty": false,
       "toolchain": {
@@ -1969,6 +1973,7 @@
     },
     {
       "gate": "bench",
+      "status": "failed",
       "sha": "7e743ffc1b10dd6d4f2c6a7ba1713354d5c9c2ba",
       "dirty": false,
       "toolchain": {

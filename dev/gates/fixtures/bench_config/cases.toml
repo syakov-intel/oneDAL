@@ -1,0 +1,359 @@
+# Fixtures of `x check bench_config`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+seed = 20261129
+[shapes]
+small = [1000, 16]
+tall = [1000000, 32]
+[isa]
+avx2 = "AVX2"
+avx512 = "AVX512"
+[pending]
+isas = ["avx2"]
+reason = "pending dispatcher fix"
+[reported]
+threads = []
+reason = ""
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+"96" = ["--physcpubind=96-191", "--interleave=3-5"]
+[[grid]]
+shapes = ["small", "tall"]
+threads = [1, 96]
+dtypes = ["f32", "f64"]
+isas = ["avx2", "avx512"]
+options = ["cov"]
+[[grid]]
+shapes = ["tall"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov_ac", "cor"]
+'''
+
+[case.pass]
+
+[case.pass_reported]
+[case.pass_reported.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 0
+warmup_s = 0
+measure_s = 0.3
+min_iters = 3
+max_iters = 3
+seed = 0
+[shapes]
+tall = [1000000, 32]
+[isa]
+avx512 = "AVX512"
+[pending]
+isas = []
+reason = ""
+[reported]
+threads = [96]
+reason = "the full socket does not reach the precision on this runner"
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+"96" = ["--physcpubind=96-191", "--interleave=3-5"]
+[[grid]]
+shapes = ["tall"]
+threads = [1, 96]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+# nan, inf, booleans, strings, floats where an integer belongs, and values out of range.
+[case.fail_protocol_values]
+expect = ["protocol.pairs must be a positive integer, not 0", "protocol.confidence must be a number between 0 and 1, not nan",
+          "protocol.precision_pct must be a number above 0 and below 100, not 100", "protocol.warmup must be an integer of at least 0, not True",
+          "protocol.warmup_s must be a finite number of seconds, at least 0, not -1", "protocol.measure_s must be a finite number of seconds above 0, not inf",
+          "protocol.min_iters must be a positive integer, not 2.5", "protocol.max_iters must be a positive integer, not 'many'",
+          "protocol.seed must be an integer from 0 to 2^63 - 1, not -1"]
+[case.fail_protocol_values.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 0
+confidence = nan
+precision_pct = 100
+warmup = true
+warmup_s = -1
+measure_s = inf
+min_iters = 2.5
+max_iters = "many"
+seed = -1
+[shapes]
+tall = [1000000, 32]
+[isa]
+avx512 = "AVX512"
+[pending]
+isas = []
+reason = ""
+[reported]
+threads = []
+reason = ""
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[grid]]
+shapes = ["tall"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_min_above_max]
+expect = ["min_iters 30 is above max_iters 20"]
+[case.fail_min_above_max.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 30
+max_iters = 20
+seed = 1
+[shapes]
+tall = [1000000, 32]
+[isa]
+avx512 = "AVX512"
+[pending]
+isas = []
+reason = ""
+[reported]
+threads = []
+reason = ""
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96", "--membind=3"]
+[[grid]]
+shapes = ["tall"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+# A missing table stops the check before it reads any other.
+[case.fail_tables]
+expect = ["the config lacks reported", "the config has an unknown key extra"]
+[case.fail_tables.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+[shapes]
+tall = [1000000, 32]
+[isa]
+avx512 = "AVX512"
+[pending]
+isas = []
+reason = ""
+[extra]
+x = 1
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96"]
+[[grid]]
+shapes = ["tall"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_keys]
+expect = ["[protocol] lacks seed", "[protocol] has an unknown key pairs_by_threads", "[runner] has an unknown key pinned",
+          "grid 1 has an unknown key shape", "grid 1 lacks shapes", "[pending] lacks reason", "[reported] has an unknown key shapes"]
+[case.fail_keys.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+pairs_by_threads = { "1" = 40 }
+[shapes]
+tall = [1000000, 32]
+[isa]
+avx512 = "AVX512"
+[pending]
+isas = []
+[reported]
+threads = []
+shapes = []
+reason = ""
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+pinned = true
+[runner.pinning]
+"1" = ["--physcpubind=96"]
+[[grid]]
+shape = ["tall"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_grid_refs]
+expect = ["shapes.tiny must be [rows, columns], two positive integers, not [0, 16]",
+          "shapes.flat must be [rows, columns], two positive integers, not [1000]",
+          "grid 1 shapes must be a non-empty list of", "not ['tall', 'huge']",
+          "grid 1 dtypes must be a non-empty list of f32, f64, not ['f16']",
+          "grid 1 isas must be a non-empty list of avx512, not ['avx2']",
+          "grid 1 options must be a non-empty list of cov, cov_ac, cor, not ['cov', 'mean']",
+          "grid 2 threads must be a non-empty list of positive integers",
+          "no pinning for 8 threads", "pinning for 32 threads, which no grid table has"]
+[case.fail_grid_refs.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+seed = 1
+[shapes]
+tall = [1000000, 32]
+tiny = [0, 16]
+flat = [1000]
+[isa]
+avx512 = "AVX512"
+[pending]
+isas = []
+reason = ""
+[reported]
+threads = []
+reason = ""
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96"]
+"32" = ["--physcpubind=96-127"]
+[[grid]]
+shapes = ["tall", "huge"]
+threads = [1, 8]
+dtypes = ["f16"]
+isas = ["avx2"]
+options = ["cov", "mean"]
+[[grid]]
+shapes = ["tall"]
+threads = [0]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_pending_reported]
+expect = ["pending.isas must list isas of the grid, not ['sse2']", "reported.threads must list threads of the grid, not [8]",
+          "[reported] names threads without a reason"]
+[case.fail_pending_reported.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+seed = 1
+[shapes]
+tall = [1000000, 32]
+[isa]
+sse2 = "SSE4_2"
+avx512 = "AVX512"
+[pending]
+isas = ["sse2"]
+reason = "pending dispatcher fix"
+[reported]
+threads = [8]
+reason = " "
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96"]
+[[grid]]
+shapes = ["tall"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_all_pending]
+expect = ["every cell of the grid is pending; nothing is measured"]
+[case.fail_all_pending.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+seed = 1
+[shapes]
+tall = [1000000, 32]
+[isa]
+avx512 = "AVX512"
+[pending]
+isas = ["avx512"]
+reason = "pending dispatcher fix"
+[reported]
+threads = []
+reason = ""
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96"]
+[[grid]]
+shapes = ["tall"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+'''
+
+[case.fail_not_toml]
+expect = ["dev/gates/bench/covariance.toml: Expected"]
+[case.fail_not_toml.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol
+pairs = 60
+'''

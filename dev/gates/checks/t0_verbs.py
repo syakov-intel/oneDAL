@@ -13,70 +13,96 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""T0 verbs (T0): how x build, x test and x bench decide; fixtures replay recorded hosts and tool output.
+"""T0 verbs (T0): how x build, x test and x bench decide and record; fixtures replay hosts and tool output.
 
-They refuse a host that misses a T0 preflight row; a Bazel test step fails on a nonzero exit, no test
-or a test not PASSED (from --build_event_json_file); a package smoke test fails on a nonzero exit, a
-missing static or dynamic run, no passed example, a FAILED example or a failed CMake step
-(.ci/scripts/test.sh output); x test and x bench refuse a release x build did not make at this
-commit from a clean tree (`git status`: no change to a tracked file, no untracked file; ignored files
-and the gates' results and baselines do not count), a tree that is not clean now, or libraries whose
-content changed since; the GNU time record gives wall time and peak RSS and `nm` the defined global
-symbols of an archive (xlib/t0.py, measure.py, artifacts.py).
+One rule records every run (t0.run): the gate's entry becomes `started` (exit 1) first, then the
+outcome of a verb that returns, `failed` for one that raises (a refusal, a crash, an interrupt), and
+stays `started` for one that is killed; --scratch writes __work_t0/scratch/T0.json instead, so the
+gate's own entry stays. The verbs refuse a host that misses a T0 preflight row; a Bazel test step
+fails on a nonzero exit, no test or a test not PASSED (from --build_event_json_file); a package smoke
+test fails on a nonzero exit, a missing static or dynamic run, no passed example, a FAILED example or
+a failed CMake step (.ci/scripts/test.sh output); x test and x bench refuse a release x build did not
+make at this commit from a clean tree (`git status`: no change to a tracked file, no untracked file;
+ignored files and the gates' results and baselines do not count), a tree that is not clean now, or
+libraries whose content changed since; the GNU time record gives wall time and peak RSS and `nm` the
+defined global symbols of an archive (xlib/t0.py, results.py, measure.py, artifacts.py).
 """
 
-import argparse
+import contextlib
+import io
 import json
-import tempfile
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
-from xlib import artifacts, measure, t0
+from xlib import artifacts, cli, measure, results, t0
+from xlib.core import GATES, GateError
 
 # Inputs are a host and tool output, which only the verbs see; a fixture case records them in inputs.toml.
 TREE_CHECK = False
 RUNS_IN = "x build, x test and x bench, on the T0 host"
 
+OUTCOMES = {
+    "return 0": lambda args, r: 0,
+    "return 1": lambda args, r: 1,
+    "refused": lambda args, r: (_ for _ in ()).throw(GateError("refused by the fixture")),
+    "crash": lambda args, r: (_ for _ in ()).throw(RuntimeError("crash in the fixture")),
+    "interrupt": lambda args, r: (_ for _ in ()).throw(KeyboardInterrupt()),
+}
+VERBS = {"build": "build", "test": "test", "bench": "bench_cmd"}
+# A child process whose verb exits at once, as a killed one stops: no handler runs.
+KILLED = """import os, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from xlib import cli, t0
+t0.REPO = Path(sys.argv[2])
+setattr(t0, sys.argv[3], lambda args, r: os._exit(9))
+cli.main(sys.argv[4:])
+"""
 
-class _LoopPath(type(Path())):
-    """A path named `loop` resolves as a symlink loop does (RuntimeError, Python 3.12), on any OS."""
 
-    def resolve(self, strict=False):
-        if self.name == "loop":
-            raise RuntimeError(f"Symlink loop from {self}")
-        return super().resolve(strict)
-
-
-def _early_stop(name: str, case: dict) -> list[str]:
-    """Run x test or x bench with the host check stubbed on a results file whose entry of `seeded` passed;
-    the verb stops before its work (`stop`: --logs is a file or in the tree, --b is no release, or --a
-    is a symlink loop, simulated by _LoopPath), and the entry of `gate` must then be exit 1. x build is
-    left out: its next step deletes the release."""
-    with tempfile.TemporaryDirectory(prefix="x-early-stop-") as tmp:
-        res, logs = Path(tmp) / "T0.json", Path(tmp) / "logs-is-a-file"
-        logs.write_text("", encoding="utf-8")
-        res.write_text(json.dumps({"name": "T0", "entries": [
-            {"gate": case["seeded"], "sha": "0" * 40, "dirty": False, "toolchain": {"python": "x"}, "exit_code": 0}]}),
-            encoding="utf-8")
-        stop = case.get("stop", "logs is a file" if case["verb"] == "test" else "b is no release")
-        logs = {"logs is a file": str(logs), "logs in the tree": str(t0.REPO / "logs")}.get(stop)
-        args = argparse.Namespace(results=str(res), logs=logs,
-                                  a=str(Path(tmp) / "loop") if stop == "a is a symlink loop" else None,
-                                  b=str(Path(tmp) / "no-release") if stop == "b is no release" else None,
-                                  stage="S2", cells=None)
-        real = t0._host, t0._toolchain, t0.Path
-        t0._host, t0._toolchain, t0.Path = (lambda: {}), (lambda host: {"python": "fixture"}), _LoopPath
+def _rule(name: str, case: dict, repo: Path) -> list[str]:
+    """Run `x <argv>` through cli.main in the case's repository, its verb replaced by the outcome (or the
+    real verb on a host failing the preflight), on a results file seeded with a passed entry of the gate
+    (or a file that is not JSON); the entry at `where` must then have status `status`, and the gate's
+    entry in the other file must be as seeded."""
+    argv, scratch = case["argv"], "--scratch" in case["argv"]
+    verb, gate = argv[0], case["gate"]
+    for s in (False, True):
+        path = results.location("T0", s, repo)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        seeded = {"name": "T0", "entries": [{"gate": gate, "status": "passed", "exit_code": 0, "seeded": True}]}
+        path.write_text("{not json" if case.get("seed") == "corrupt" and s == scratch else json.dumps(seeded),
+                        encoding="utf-8")
+    out = case["outcome"]
+    if out == "killed":
+        subprocess.run([sys.executable, "-c", KILLED, str(GATES), str(repo), VERBS[verb], *argv], capture_output=True,
+                       check=False, timeout=120)
+    else:
+        real = t0.REPO, getattr(t0, VERBS[verb]), t0.preflight.probe
+        t0.REPO = repo
+        if out == "host refused":
+            t0.preflight.probe = lambda: {"os": "Windows", "arch": "AMD64", "python": "3.12.3"}
+        else:
+            setattr(t0, VERBS[verb], OUTCOMES[out])
         try:
-            {"test": t0.test, "bench": t0.bench_cmd}[case["verb"]](args)
-            stopped = False
-        except Exception:  # noqa: BLE001
-            stopped = True
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                cli.main(argv)
+        except (Exception, KeyboardInterrupt):  # noqa: BLE001  the entry it left is what the case checks
+            pass
         finally:
-            t0._host, t0._toolchain, t0.Path = real
-        entries = {e["gate"]: e for e in json.loads(res.read_text(encoding="utf-8"))["entries"]}
-    out = [] if stopped else [f"early_stop {name}: x {case['verb']} did not stop"]
-    code = entries.get(case["gate"], {}).get("exit_code")
-    return out + ([] if code == 1 else [f"early_stop {name}: entry {case['gate']} is exit {code} after x {case['verb']} stopped"])
+            t0.REPO, t0.preflight.probe = real[0], real[2]
+            setattr(t0, VERBS[verb], real[1])
+    problems = []
+    for s in (scratch, not scratch):
+        entry = next((e for e in json.loads(results.location("T0", s, repo).read_text(encoding="utf-8"))["entries"]
+                      if e.get("gate") == gate), {})
+        got = "seeded" if entry.get("seeded") else f"{entry.get('status')}, exit {entry.get('exit_code')}"
+        want = (f"{case['status']}, exit {0 if case['status'] == 'passed' else 1}" if s == scratch else "seeded")
+        if got != want:
+            problems.append(f"rule {name}: {'scratch' if s else 'results'} entry {gate} is {got}, not {want}")
+    return problems
 
 
 def run(ctx):
@@ -97,14 +123,8 @@ def run(ctx):
         if stamp and stamp.get("sha") == "HEAD":
             stamp = {**stamp, "sha": ctx.repo_head}
         out += [f"release {name}: {m}" for m in t0.release_problems(stamp, state, r["digests"])]
-    for name, case in sorted(inputs.get("early_stop", {}).items()):
-        out += _early_stop(name, case)
-    for name, o in sorted(inputs.get("outputs", {}).items()):
-        # @REPO@ stands for the work tree the verbs run in.
-        for opt, home in (("results", "dev/gates/results"), ("logs", "__work_t0")):
-            value = o[opt].replace("@REPO@", str(t0.REPO)) if o.get(opt) else None
-            m = t0._outputs_problem(f"--{opt}", value, home)
-            out += [f"outputs {name}: {m}"] if m else []
+    for name, case in sorted(inputs.get("rule", {}).items()):
+        out += _rule(name, case, ctx.repo)
     for name, n in sorted(inputs.get("nm", {}).items()):
         got = artifacts.parse_nm_archive(n["text"])
         if got != n["symbols"]:

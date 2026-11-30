@@ -14,41 +14,56 @@
 # limitations under the License.
 #===============================================================================
 """Results JSON (charter): one dev/gates/results/<tracer or slice>.json, one entry per gate, each with
-its gate, SHA, toolchain and exit code (the T0 results check reads these keys)."""
+its gate, status, SHA, toolchain and exit code (the results check reads these keys).
+
+A gate's entry has one place: the results file of its tracer, or with scratch the file of the same
+name under SCRATCH, which no gate or check reads. Every write replaces the gate's entry atomically.
+"""
 
 from __future__ import annotations
 
 import datetime
 import json
+import os
 from pathlib import Path
 
-from .core import REPO, GateError, git
+from .core import REPO, git
 
 RESULTS = "dev/gates/results"
 BASELINES = "dev/gates/baselines"
+SCRATCH = "__work_t0/scratch"
+# started: the verb has begun and not finished; an entry that stays so is a run that stopped (exit 1).
+STATUSES = ("passed", "failed", "started")
 
 
-def record(name: str, gate: str, exit_code: int, toolchain: dict, data: dict | None = None,
-           path: Path | None = None, repo: Path = REPO) -> Path:
-    """Write the entry of gate into the results file of name (default dev/gates/results/<name>.json),
-    replacing that gate's earlier entry; the SHA is HEAD, `dirty` whether tracked files other than the
-    gates' own outputs (results, baselines) differ from it."""
-    path = path or repo / RESULTS / f"{name}.json"
-    doc = {"name": name, "entries": []}
-    if path.is_file():
-        try:
-            doc = json.loads(path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as e:
-            raise GateError(f"{path}: not JSON ({e}); fix or remove it") from e
-        if not isinstance(doc, dict) or not isinstance(doc.get("entries"), list):
-            raise GateError(f"{path}: not a results file (an object with an entries list)")
+def location(name: str, scratch: bool = False, repo: Path = REPO) -> Path:
+    return repo / (SCRATCH if scratch else RESULTS) / f"{name}.json"
+
+
+def record(name: str, gate: str, status: str, toolchain: dict, data: dict | None = None, scratch: bool = False,
+           repo: Path = REPO) -> Path:
+    """Replace the entry of gate in the results file of name with one of this status (exit 0 only for
+    passed), written as strict JSON to a temporary file renamed over it; an unreadable file is replaced
+    whole. The SHA is HEAD, `dirty` whether tracked files other than the gates' own outputs (results,
+    baselines) differ from it."""
+    if status not in STATUSES:
+        raise ValueError(f"status {status!r}")
+    path = location(name, scratch, repo)
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        doc = None
+    if not (isinstance(doc, dict) and isinstance(doc.get("entries"), list)):
+        doc = {"name": name, "entries": []}
     dirty = bool(git("status", "--porcelain", "--untracked-files=no", "--", ".", f":(exclude){RESULTS}",
                      f":(exclude){BASELINES}", cwd=repo).strip())
-    entry = {"gate": gate, "sha": git("rev-parse", "HEAD", cwd=repo).strip(), "dirty": dirty,
-             "toolchain": toolchain, "exit_code": exit_code,
+    entry = {"gate": gate, "status": status, "sha": git("rev-parse", "HEAD", cwd=repo).strip(), "dirty": dirty,
+             "toolchain": toolchain, "exit_code": 0 if status == "passed" else 1,
              "created_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
              "data": data or {}}
     doc["entries"] = [e for e in doc["entries"] if not (isinstance(e, dict) and e.get("gate") == gate)] + [entry]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(doc, indent=2, allow_nan=False) + "\n", encoding="utf-8", newline="\n")
+    os.replace(tmp, path)
     return path

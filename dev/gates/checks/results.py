@@ -13,12 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Results JSON (T0): every dev/gates/results/*.json names, per entry, its gate, SHA, toolchain and exit code."""
+"""Results JSON (T0): every dev/gates/results/*.json names, per entry, its gate, status, SHA, toolchain and exit code.
+
+The status is passed (exit 0), failed or started (exit 1: a run that stopped before its outcome).
+"""
 
 import json
 import re
 
-from xlib.results import RESULTS
+from xlib.results import RESULTS, STATUSES
 
 SHA = re.compile(r"[0-9a-f]{40}")
 
@@ -38,6 +41,10 @@ def _entry_problems(where: str, e) -> list[str]:
         out.append(f"{where}: exit_code must be 0 or 1, not {e.get('exit_code')!r}")
     if not isinstance(e.get("dirty"), bool):
         out.append(f"{where}: dirty must be true or false")
+    if e.get("status") not in STATUSES:
+        out.append(f"{where}: status must be one of {', '.join(STATUSES)}, not {e.get('status')!r}")
+    elif e.get("exit_code") in (0, 1) and (e["exit_code"] == 0) != (e["status"] == "passed"):
+        out.append(f"{where}: status {e['status']} with exit_code {e['exit_code']}; exit 0 is passed and only passed")
     return out
 
 

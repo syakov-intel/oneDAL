@@ -17,7 +17,7 @@
 # Rules: dev/gates/xlib/stats.py; runs and pinning: dev/gates/xlib/bench.py.
 
 [protocol]
-pairs = 20              # A/B pairs per cell, each pair two processes in random order
+pairs = 60              # A/A pairs per cell, each two processes in random order; A/B: the stage's perf_repetitions
 confidence = 0.95       # least coverage of the median interval (20 pairs: d(6)..d(15), 95.9%)
 precision_pct = 1.0     # A/A: every cell's interval within +-1%, so a 2% difference is resolved
 warmup = 1              # least untimed calls per run
@@ -26,8 +26,6 @@ measure_s = 0.3         # timed calls per run: ceil(measure_s / calibrated call 
 min_iters = 3
 max_iters = 20000
 seed = 20261129         # data of a cell: seed + crc32 of its name; pair order: this seed
-# More pairs where the tuned A/A run at 20 missed +-1% (plan.md B6, D2 option C); 3x is the cap.
-pairs_by_threads = { "1" = 40, "8" = 60, "32" = 60, "96" = 60 }
 
 # rows, columns. Branch at the pin: non-batched if p >= 4096 or (n <= 10000 and p >= 1024).
 [shapes]
@@ -48,6 +46,11 @@ avx512 = "AVX512"
 [pending]
 isas = ["sse2", "avx2"]
 reason = "pending dispatcher fix"
+
+# Measured and reported, not part of the gate (A/A precision or A/B verdict): cells of these thread counts.
+[reported]
+threads = []
+reason = ""
 
 # numactl arguments per thread count: physical cores of socket 1, SMT siblings (288-383) idle.
 [runner]

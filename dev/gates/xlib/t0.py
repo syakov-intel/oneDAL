@@ -15,12 +15,13 @@
 #===============================================================================
 """`x build`, `x test`, `x bench` of tracer T0 (dev/rust-migration/tracers/T0.md).
 
-They run in the environment they are given (T0.md: `source /opt/intel/oneapi/setvars.sh`), refuse
-a host that fails the T0 preflight before running anything, write their entry of
-dev/gates/results/T0.json (first as a failure, at the end the outcome) and their logs under
-__work_t0/logs/. The decision rules (refusal, test
-counts, the comparison with the baseline, the benchmark statistics) are functions the fixtures of
-`t0_verbs`, `identity` and `bench_stats` run on recorded inputs.
+They run in the environment they are given (T0.md: `source /opt/intel/oneapi/setvars.sh`) and share
+one rule (`run`): before anything else the gate's entry of dev/gates/results/T0.json (with
+--scratch: __work_t0/scratch/T0.json, which no gate reads) becomes `started`, exit 1; a verb that
+returns writes its outcome, one that raises writes `failed` with the error, one that is killed leaves
+`started`. So no older result of the gate outlives a run. Logs go to __work_t0/logs/. The decision
+rules (refusal, test counts, the comparison with the baseline, the benchmark statistics) are
+functions the fixtures of `t0_verbs`, `identity` and `bench_stats` run on recorded inputs.
 """
 
 from __future__ import annotations
@@ -28,17 +29,19 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import platform
 import re
 import shlex
 import shutil
 import statistics
+import sys
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import artifacts, bench, preflight, results
 from .core import REPO, Ctx, GateError, sha256_text
 from .measure import capture, host_conditions, timed
-from .stats import number
 
 MAKE = ["make", "-f", "makefile", "daal", "oneapi_c", "PLAT=lnx32e"]
 BAZEL_RELEASE = ["bazel", "build", "//:release", "--release_dpc=false"]
@@ -49,6 +52,43 @@ SMOKE = [".ci/scripts/test.sh", "--test-kind", "examples", "--build-dir", "__rel
          "--build-system", "cmake"]
 INTERFACES = ("daal/cpp", "oneapi/cpp")
 LINK_MODES = ("static", "dynamic")
+LOGS = "__work_t0/logs"
+STARTED = "started; this entry stays if the run stops before it records its outcome"
+
+
+@dataclass
+class Run:
+    """What a verb leaves for its entry: the toolchain (the host's once probed) and its data so far."""
+    toolchain: dict
+    data: dict = field(default_factory=dict)
+
+
+def gate_of(args) -> str:
+    """The gate a verb's run is the entry of: baseline or build, test, bench (A/A) or bench-ab-<stage>."""
+    if args.verb == "build":
+        return "baseline" if args.record_baseline else "build"
+    if args.verb == "bench":
+        return f"bench-ab-{args.stage}" if args.b else "bench"
+    return args.verb
+
+
+def run(args) -> int:
+    """Run x build, x test or x bench under the one rule of this module's docstring."""
+    gate, r, repo = gate_of(args), Run({"python": platform.python_version()}), REPO
+    results.record("T0", gate, "started", r.toolchain, {"state": STARTED}, args.scratch, repo)
+    try:
+        code = {"build": build, "test": test, "bench": bench_cmd}[args.verb](args, r)
+        path = results.record("T0", gate, "passed" if code == 0 else "failed", r.toolchain, r.data, args.scratch, repo)
+    except BaseException as e:
+        try:
+            path = results.record("T0", gate, "failed", r.toolchain, {**r.data, "error": f"{type(e).__name__}: {e}"},
+                                  args.scratch, repo)
+            print(f"results: {path} (gate {gate}, failed)")
+        except Exception as e2:  # noqa: BLE001
+            print(f"x {args.verb}: no failure entry ({e2}); the started entry stays", file=sys.stderr)
+        raise
+    print(f"results: {path} (gate {gate}, exit {code})")
+    return code
 
 
 def refusal(host: dict) -> list[str]:
@@ -56,12 +96,13 @@ def refusal(host: dict) -> list[str]:
     return [f"missing: {r.item} ({r.found})" for r in preflight.evaluate(host) if r.need == "T0" and not r.ok]
 
 
-def _host() -> dict:
+def _host(r: Run) -> dict:
     host = preflight.probe()
     missing = refusal(host)
     if missing:
         raise GateError("this host fails the T0 preflight (python dev/gates/tools/t0_preflight.py), so nothing "
-                        "ran and no results were written:\n  " + "\n  ".join(missing))
+                        "ran:\n  " + "\n  ".join(missing))
+    r.toolchain = _toolchain(host)
     return host
 
 
@@ -70,43 +111,10 @@ def _toolchain(host: dict) -> dict:
     return preflight.results_entry(host, rows, preflight.exit_code(rows))["toolchain"]
 
 
-def _logs(args, verb: str) -> Path:
-    base = Path(args.logs) if args.logs else REPO / "__work_t0" / "logs"
-    d = base / f"{verb}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
+def _logs(verb: str) -> Path:
+    d = REPO / LOGS / f"{verb}-{time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())}"
     d.mkdir(parents=True, exist_ok=True)
     return d
-
-
-def _record(args, gate: str, code: int, host: dict, data: dict) -> None:
-    path = results.record("T0", gate, code, _toolchain(host), data, Path(args.results) if args.results else None)
-    print(f"results: {path} (gate {gate}, exit {code})")
-
-
-def _outputs_problem(opt: str, value: str | None, home: str) -> str | None:
-    """A --results or --logs path that lies in the work tree outside home (dev/gates/results/ for results,
-    __work_t0/ for logs), as given or with its symlinks followed: it would make the tree differ from
-    HEAD, or sit where x build deletes (__work, __release_lnx)."""
-    if not value:
-        return None
-    repo = Path(os.path.realpath(REPO))
-    for path in (Path(os.path.abspath(value)), Path(os.path.realpath(value))):
-        if path.is_relative_to(repo) and not path.is_relative_to(repo / home):
-            return f"{opt} {value} is in the work tree outside {home}/; give a path there or outside the tree"
-    return None
-
-
-def _started(args, gate: str, host: dict) -> None:
-    """Replace the gate's entry with a failure before the verb does anything else (first refusing a
-    --results path it must not write), so a verb that stops early, refused or broken, leaves exit 1 and
-    no older result; then refuse an unusable --logs. The verb's last step writes its outcome."""
-    bad = _outputs_problem("--results", args.results, results.RESULTS)
-    if bad:
-        raise GateError(bad)
-    results.record("T0", gate, 1, _toolchain(host), {"state": "started; this entry stays if the verb stops early"},
-                   Path(args.results) if args.results else None)
-    bad = _outputs_problem("--logs", args.logs, "__work_t0")
-    if bad:
-        raise GateError(bad)
 
 
 def _stage(budgets: dict, stage: str) -> dict:
@@ -269,55 +277,56 @@ def reproducibility_problems(name: str, first: tuple, later: tuple) -> tuple[lis
     return problems, notes
 
 
-def build(args) -> int:
-    host = _host()
-    gate = "baseline" if args.record_baseline else "build"
-    _started(args, gate, host)
-    logs = _logs(args, "build")
+def _timed(steps: list, data: dict, *args, **kwargs):
+    """measure.timed, the step also added to data["commands"] at once, so a run that raises records it."""
+    steps.append(timed(*args, **kwargs))
+    data.setdefault("commands", []).append(steps[-1].as_dict())
+    return steps[-1]
+
+
+def build(args, r: Run) -> int:
+    if args.repeat < 1:
+        raise GateError("--repeat must be at least 1")
+    host = _host(r)
+    logs = _logs("build")
     s1 = _stage(Ctx(root=REPO).budgets(), "S1")
     if not args.record_baseline and not (REPO / artifacts.BASELINE).is_file():
         raise GateError(f"no {artifacts.BASELINE}; record it with x build --record-baseline")
     jobs = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1  # $(nproc)
     steps, reps, abi = [], [], {"self": {}, "reproducible": {}, "baseline": {}}
     problems: list[str] = []
-    data: dict = {"jobs": jobs, "repeat": args.repeat, "budgets_S1": s1, "host_before": host_conditions()}
+    data = r.data
+    data.update(jobs=jobs, repeat=args.repeat, budgets_S1=s1, host_before=host_conditions(), abidiff_status=abi)
     baseline = None if args.record_baseline else artifacts.read_baseline(REPO)
-    try:
-        for i in range(1, args.repeat + 1):
-            for d in ("__work", "__release_lnx"):
-                shutil.rmtree(REPO / d, ignore_errors=True)
-            before = tree_state()
-            steps.append(timed(f"make-{i}", MAKE + [f"-j{jobs}"], REPO, logs / f"make-{i}.log"))
-            if steps[-1].exit_code != 0:
-                break
-            mk = artifacts.describe(REPO / artifacts.MAKE_LIBDIR)
-            (REPO / STAMP).parent.mkdir(parents=True, exist_ok=True)
-            stamp = {**before, "libraries": _lib_digests(REPO / artifacts.MAKE_LIBDIR)}
-            if tree_state() != before:
-                stamp["changes"] = before["changes"] + ["(the tree changed during the build)"]
-            (REPO / STAMP).write_text(json.dumps(stamp, indent=1) + "\n", encoding="utf-8")
-            if stamp["changes"]:
-                print(f"x build: the tree differs from HEAD ({_listed(stamp['changes'])}); x test and x bench "
-                      "will not take this release")
-            problems += _abi_checks(i, mk[0], logs, abi, baseline is not None)
-            # A clean Bazel build: no outputs and a new server; the downloaded repositories stay.
-            steps.append(timed(f"bazel-clean-{i}", ["bazel", "clean"], REPO, logs / f"bazel-{i}.log"))
-            steps.append(timed(f"bazel-shutdown-{i}", ["bazel", "shutdown"], REPO, logs / f"bazel-{i}.log"))
-            code, out = capture(["bazel", "info", "server_pid"], cwd=REPO, stdout_only=True)
-            pid = int(out.strip()) if code == 0 and out.strip().isdigit() else None
-            steps.append(timed(f"bazel-{i}", BAZEL_RELEASE, REPO, logs / f"bazel-{i}.log", roots=(pid,) if pid else ()))
-            if steps[-1].exit_code != 0:
-                break
-            reps.append({"make": mk, "bazel": artifacts.describe(REPO / artifacts.BAZEL_LIBDIR)})
-    except GateError as e:
-        data.update(error=str(e), commands=[s.as_dict() for s in steps], host_after=host_conditions())
-        _record(args, gate, 1, host, data)
-        raise
+    for i in range(1, args.repeat + 1):
+        for d in ("__work", "__release_lnx"):
+            shutil.rmtree(REPO / d, ignore_errors=True)
+        before = tree_state()
+        if _timed(steps, data, f"make-{i}", MAKE + [f"-j{jobs}"], REPO, logs / f"make-{i}.log").exit_code != 0:
+            break
+        mk = artifacts.describe(REPO / artifacts.MAKE_LIBDIR)
+        (REPO / STAMP).parent.mkdir(parents=True, exist_ok=True)
+        stamp = {**before, "libraries": _lib_digests(REPO / artifacts.MAKE_LIBDIR)}
+        if tree_state() != before:
+            stamp["changes"] = before["changes"] + ["(the tree changed during the build)"]
+        (REPO / STAMP).write_text(json.dumps(stamp, indent=1) + "\n", encoding="utf-8")
+        if stamp["changes"]:
+            print(f"x build: the tree differs from HEAD ({_listed(stamp['changes'])}); x test and x bench "
+                  "will not take this release")
+        problems += _abi_checks(i, mk[0], logs, abi, baseline is not None)
+        # A clean Bazel build: no outputs and a new server; the downloaded repositories stay.
+        _timed(steps, data, f"bazel-clean-{i}", ["bazel", "clean"], REPO, logs / f"bazel-{i}.log")
+        _timed(steps, data, f"bazel-shutdown-{i}", ["bazel", "shutdown"], REPO, logs / f"bazel-{i}.log")
+        code, out = capture(["bazel", "info", "server_pid"], cwd=REPO, stdout_only=True)
+        pid = int(out.strip()) if code == 0 and out.strip().isdigit() else None
+        if _timed(steps, data, f"bazel-{i}", BAZEL_RELEASE, REPO, logs / f"bazel-{i}.log",
+                  roots=(pid,) if pid else ()).exit_code != 0:
+            break
+        reps.append({"make": mk, "bazel": artifacts.describe(REPO / artifacts.BAZEL_LIBDIR)})
     problems = step_problems(steps) + problems
     walls = {t: [s.wall_s for s in steps if re.fullmatch(t + r"-\d+", s.name) and s.exit_code == 0]
              for t in ("make", "bazel")}
-    data.update(commands=[s.as_dict() for s in steps], wall_s={t: _stat(w) for t, w in walls.items()},
-                host_after=host_conditions(), abidiff_status=abi)
+    data.update(wall_s={t: _stat(w) for t, w in walls.items()}, host_after=host_conditions())
     if len(reps) == args.repeat:
         last = reps[-1]
         repro = {"problems": [], "notes": []}
@@ -350,9 +359,7 @@ def build(args) -> int:
     data["problems"] = problems
     for p in problems:
         print(f"FAIL {p}")
-    code = 1 if problems else 0
-    _record(args, gate, code, host, data)
-    return code
+    return 1 if problems else 0
 
 
 def _abi_checks(i: int, tree: dict, logs: Path, abi: dict, against_baseline: bool) -> list[str]:
@@ -411,17 +418,17 @@ def _compare_baseline(baseline: tuple, reps: list[dict], walls: dict, s1: dict) 
             "budget_status": s1["status"]}
 
 
-def test(args) -> int:
-    host = _host()
-    _started(args, "test", host)
-    logs = _logs(args, "test")
-    stamp = _release("test")
-    steps, problems, data = [], [], {"bazel": {}, "smoke": {}, "release": stamp}
-    before = host_conditions()
+
+
+def test(args, r: Run) -> int:
+    _host(r)
+    logs = _logs("test")
+    steps, problems, data = [], [], r.data
+    data.update(bazel={}, smoke={}, release=_release("test"), host_before=host_conditions())
     for name, target in BAZEL_TARGETS.items():
         bep = logs / f"bep-{name}.json"
-        steps.append(timed(f"bazel-test-{name}", BAZEL_TEST + [f"--build_event_json_file={bep}", target], REPO,
-                           logs / f"bazel-test-{name}.log"))
+        _timed(steps, data, f"bazel-test-{name}", BAZEL_TEST + [f"--build_event_json_file={bep}", target], REPO,
+               logs / f"bazel-test-{name}.log")
         summary = bep_summary(bep.read_text(encoding="utf-8") if bep.is_file() else "")
         data["bazel"][name] = {"tests": summary, "passed": sum(s == "PASSED" for s in summary.values())}
         problems += bep_problems(name, steps[-1].exit_code, summary)
@@ -429,58 +436,45 @@ def test(args) -> int:
     data["bazel_compilers"] = artifacts.parse_comment(out) if code == 0 else [f"readelf exit {code}"]
     for iface in INTERFACES:
         log = logs / f"smoke-{iface.replace('/', '-')}.log"
-        steps.append(timed(f"smoke-{iface}", SMOKE + ["--interface", iface], REPO, log))
+        _timed(steps, data, f"smoke-{iface}", SMOKE + ["--interface", iface], REPO, log)
         summary = smoke_summary(log.read_text(encoding="utf-8", errors="replace"))
         data["smoke"][iface] = {m: {"passed": len(s["passed"]), "failed": s["failed"], "build_failed": s["build_failed"]}
                                 for m, s in summary.items()}
         problems += smoke_problems(iface, steps[-1].exit_code, summary)
-    data.update(commands=[s.as_dict() for s in steps], host_before=before, host_after=host_conditions(),
-                problems=problems)
+    data.update(host_after=host_conditions(), problems=problems)
     for p in problems:
         print(f"FAIL {p}")
-    code = 1 if problems else 0
-    _record(args, "test", code, host, data)
-    return code
+    return 1 if problems else 0
 
 
 def _shown(path: Path) -> str:
     return path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else str(path)
 
 
-def bench_cmd(args) -> int:
-    host = _host()
-    if args.cells and not args.results:
-        raise GateError("--cells runs part of the grid; give --results FILE so the gate's entry is kept")
-    # A/A without --b; with --b an A/B run, refused below if both arms map the same libraries.
-    aa = not args.b
-    gate = "bench" if aa else f"bench-ab-{args.stage}"
-    _started(args, gate, host)
-    a = Path(args.a).resolve() if args.a else REPO / "__release_lnx"
-    b = Path(args.b).resolve() if args.b else a
+def bench_cmd(args, r: Run) -> int:
+    _host(r)
+    aa = not args.b  # A/A without --b; with --b an A/B run, refused below if both arms map the same libraries
     ctx = Ctx(root=REPO)
-    cfg = ctx.toml(bench.CONFIG)
-    errors = bench.config_problems(cfg)
-    if errors:
-        raise GateError("; ".join(errors))
+    cfg = bench.load_config(ctx.text(bench.CONFIG))
+    stage = _stage(ctx.budgets(), args.stage)
+    protocol = cfg["protocol"] if aa else bench.ab_protocol(cfg["protocol"], stage, args.stage)
+    data = r.data
+    data.update(mode="A/A" if aa else "A/B", config=bench.CONFIG, config_sha256=sha256_text(ctx.text(bench.CONFIG)),
+                protocol=protocol, stage={"name": args.stage, **stage} if not aa else None,
+                host_before=host_conditions())
+    if not aa:
+        print(f"x bench: A/B under [stages.{args.stage}], status {stage['status']}"
+              + ("" if stage["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
     if bench.host_model() != cfg["runner"]["cpu_model"]:
         raise GateError(f"the pinning in {bench.CONFIG} is for {cfg['runner']['cpu_model']}, this host is "
                         f"{bench.host_model() or 'unknown'}")
+    a = Path(args.a).resolve() if args.a else REPO / "__release_lnx"
+    b = Path(args.b).resolve() if args.b else a
     for tree in {a, b}:
         if not (tree / "daal/latest/lib/intel64/libonedal_core.so").exists():
             raise GateError(f"no release in {tree}; run x build first")
-    stage = _stage(ctx.budgets(), args.stage)
-    protocol = dict(cfg["protocol"])
-    if not aa:
-        # An A/B run takes repetitions (all of them: pairs_by_threads is the A/A's), confidence and margin
-        # from the stage; the A/A run checks the harness.
-        bad = [k for k in ("perf_repetitions", "perf_confidence", "perf_margin_pct") if not number(stage.get(k))]
-        if bad:
-            raise GateError(f"[stages.{args.stage}] {', '.join(bad)} must be finite numbers for an A/B run")
-        protocol = bench.ab_protocol(protocol, stage)
-        print(f"x bench: A/B under [stages.{args.stage}], status {stage['status']}"
-              + ("" if stage["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
     grid = bench.cells(cfg)
-    pend, reason = bench.pending(cfg)
+    pend, reason = cfg["pending"]["isas"], cfg["pending"]["reason"]
     skipped = [c["name"] for c in grid if c["isa"] in pend]
     todo = [c for c in grid if c["isa"] not in pend and (not args.cells or fnmatch.fnmatch(c["name"], args.cells))]
     if not todo:
@@ -488,54 +482,45 @@ def bench_cmd(args) -> int:
     if skipped:
         print(f"x bench: {len(skipped)} of {len(grid)} cells (ISA {', '.join(sorted(pend))}) not measured: {reason}; "
               "they are no part of this gate")
-    logs = _logs(args, "bench")
+    reported = [c["name"] for c in todo if not bench.gated(cfg, c)]
+    if reported:
+        print(f"x bench: {len(reported)} cells measured and reported, not gated: {cfg['reported']['reason']}")
+    logs = _logs("bench")
     start = time.monotonic()
-    data: dict = {"mode": "A/A" if aa else "A/B", "config": bench.CONFIG,
-                  "config_sha256": sha256_text(ctx.text(bench.CONFIG)), "protocol": protocol,
-                  "stage": {"name": args.stage, **stage} if not aa else None, "host_before": host_conditions(),
-                  "not_measured": {"isas": sorted(pend), "reason": reason, "cells": skipped, "dispatch": []}}
+    data.update(not_measured={"isas": sorted(pend), "reason": reason, "cells": skipped, "dispatch": []},
+                reported={**cfg["reported"], "cells": reported}, runs_log=_shown(logs / "runs.jsonl"))
+    data["release"] = _release("bench") if a == REPO / "__release_lnx" else None
+    data["trees"] = {k: {"path": _shown(t), "libraries": _lib_digests(t / "daal/latest/lib/intel64")}
+                     for k, t in (("a", a), ("b", b))}
+    arm_a, data["driver_build"] = bench.build_driver(a, REPO / "__work_t0" / "bench" / "a", logs, "a")
+    arm_b = arm_a
+    if not aa:
+        arm_b, more = bench.build_driver(b, REPO / "__work_t0" / "bench" / "b", logs, "b")
+        data["driver_build"] += more
+    for arm in [arm_a] if aa else [arm_a, arm_b]:
+        arm["files"] = bench.arm_libraries(arm, cfg)
+    data["loaded"] = {k: {f: artifacts.sha256_file(Path(f)) for f in arm["files"]} for k, arm in (("a", arm_a), ("b", arm_b))}
+    same = None if aa else bench.arms_problem(a, b, list(data["loaded"]["a"].values()),
+                                              list(data["loaded"]["b"].values()))
+    if same:
+        raise GateError(same)
+    print(f"x bench: {data['mode']}, {len(todo)} cells, {protocol['pairs']} pairs each; runs in {logs / 'runs.jsonl'}")
+    data["mkl_isa"] = bench.mkl_isa_lines(arm_a, cfg)
+    data["kernel_dispatch"] = {arm["tag"]: bench.dispatch_lines(arm, cfg) for arm in ([arm_a] if aa else [arm_a, arm_b])}
+    problems = []
+    for tag, lines in data["kernel_dispatch"].items():
+        bad, notes = bench.dispatch_problems(lines, set(pend))
+        problems += [f"ISA not honored ({tag}): {m}" for m in bad]
+        data["not_measured"]["dispatch"] += [f"({tag}) {m}" for m in notes]
+    for m in data["not_measured"]["dispatch"]:
+        print(f"note: not measured: {reason}: {m}")
     rec: dict = {}
-    try:
-        data["release"] = _release("bench") if a == REPO / "__release_lnx" else None
-        data["trees"] = {k: {"path": _shown(t), "libraries": _lib_digests(t / "daal/latest/lib/intel64")}
-                         for k, t in (("a", a), ("b", b))}
-        arm_a, data["driver_build"] = bench.build_driver(a, REPO / "__work_t0" / "bench" / "a", logs, "a")
-        arm_b = arm_a
-        if not aa:
-            arm_b, more = bench.build_driver(b, REPO / "__work_t0" / "bench" / "b", logs, "b")
-            data["driver_build"] += more
-        for arm in [arm_a] if aa else [arm_a, arm_b]:
-            arm["files"] = bench.arm_libraries(arm, cfg)
-        data["loaded"] = {k: {f: artifacts.sha256_file(Path(f)) for f in arm["files"]} for k, arm in (("a", arm_a), ("b", arm_b))}
-        same = None if aa else bench.arms_problem(a, b, list(data["loaded"]["a"].values()),
-                                                  list(data["loaded"]["b"].values()))
-        if same:
-            raise GateError(same)
-        print(f"x bench: {data['mode']}, {len(todo)} cells, {sum(bench.cell_pairs(protocol, c) for c in todo)} pairs "
-              f"({protocol['pairs']} per cell, pairs_by_threads {protocol.get('pairs_by_threads', {})}); "
-              f"runs in {logs / 'runs.jsonl'}")
-        data["mkl_isa"] = bench.mkl_isa_lines(arm_a, cfg)
-        data["kernel_dispatch"] = {arm["tag"]: bench.dispatch_lines(arm, cfg) for arm in ([arm_a] if aa else [arm_a, arm_b])}
-        problems = []
-        for tag, lines in data["kernel_dispatch"].items():
-            bad, notes = bench.dispatch_problems(lines, pend)
-            problems += [f"ISA not honored ({tag}): {m}" for m in bad]
-            data["not_measured"]["dispatch"] += [f"({tag}) {m}" for m in notes]
-        for m in data["not_measured"]["dispatch"]:
-            print(f"note: not measured: {reason}: {m}")
-        bench.run_pairs(arm_a, arm_b, cfg, todo, logs / "runs.jsonl", protocol, rec)
-    except GateError as e:
-        data.update(error=str(e), cells_started=len(rec), host_after=host_conditions(),
-                    wall_s=round(time.monotonic() - start, 1))
-        _record(args, gate, 1, host, data)
-        raise
-    summary, cell_problems = bench.summarize(rec, protocol, aa, stage.get("perf_margin_pct"))
+    bench.run_pairs(arm_a, arm_b, cfg, todo, logs / "runs.jsonl", protocol, rec)
+    summary, cell_problems = bench.summarize(rec, protocol, aa, None if aa else stage["perf_margin_pct"], set(reported))
     problems += cell_problems
     if args.cells:
         problems.append(f"--cells {args.cells}: {len(todo)} of {len(grid) - len(skipped)} measured cells, not the gate")
     for p in problems:
         print(f"FAIL {p}")
-    code = 1 if problems else 0
     data.update(host_after=host_conditions(), wall_s=round(time.monotonic() - start, 1), cells=summary, problems=problems)
-    _record(args, gate, code, host, data)
-    return code
+    return 1 if problems else 0

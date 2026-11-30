@@ -28,6 +28,7 @@ import json
 import math
 import os
 import random
+import tomllib
 import zlib
 from pathlib import Path
 
@@ -40,9 +41,9 @@ DRIVER_SRC = "dev/gates/bench/covariance"
 
 
 def cells(cfg: dict) -> list[dict]:
-    """Every cell of the grid tables, named shape.dtype.isa.tN.options, in grid order."""
+    """Every cell of the grid tables of a valid config, named shape.dtype.isa.tN.options, in grid order."""
     out, seen = [], set()
-    for g in cfg.get("grid", []):
+    for g in cfg["grid"]:
         for shape in g["shapes"]:
             rows, cols = cfg["shapes"][shape]
             for t in g["threads"]:
@@ -61,77 +62,135 @@ def cells(cfg: dict) -> list[dict]:
 
 def pending(cfg: dict) -> tuple[set, str]:
     """The ISAs whose cells x bench does not measure, and why (`[pending]` of the config)."""
-    p = cfg.get("pending", {})
-    return set(p.get("isas", [])), p.get("reason", "")
+    return set(cfg["pending"]["isas"]), cfg["pending"]["reason"]
 
 
-def cell_pairs(protocol: dict, cell: dict) -> int:
-    """Pairs of a cell: the protocol's, or more where `pairs_by_threads` (A/A only) names its thread count."""
-    return max(int(protocol["pairs"]), protocol.get("pairs_by_threads", {}).get(str(cell["threads"]), 0))
+def gated(cfg: dict, cell: dict) -> bool:
+    """A measured cell's statistic is part of the gate unless its thread count is in `[reported]`."""
+    return cell["threads"] not in cfg["reported"]["threads"]
 
 
-def ab_protocol(protocol: dict, stage: dict) -> dict:
-    """The protocol of an A/B run: every cell takes the stage's perf_repetitions pairs and its confidence."""
-    out = {k: v for k, v in protocol.items() if k != "pairs_by_threads"}
-    out.update(pairs=int(stage["perf_repetitions"]), confidence=stage["perf_confidence"])
-    return out
-
-
-def _count(x) -> bool:
+def _int(x) -> bool:
     return isinstance(x, int) and not isinstance(x, bool)
 
 
-# The protocol's numbers, each checked where the config names it (fixtures use a partial protocol).
-PROTOCOL = (
-    ("pairs", lambda x: _count(x) and x > 0, "a positive integer"),
-    ("confidence", lambda x: stats.number(x) and 0 < x < 1, "a number between 0 and 1"),
-    ("precision_pct", lambda x: stats.number(x) and 0 < x < 100, "a number above 0 and below 100"),
-    ("warmup", lambda x: _count(x) and x >= 0, "an integer of at least 0"),
-    ("warmup_s", lambda x: stats.number(x) and x >= 0, "a finite number of seconds, at least 0"),
-    ("measure_s", lambda x: stats.number(x) and x > 0, "a finite number of seconds above 0"),
-    ("min_iters", lambda x: _count(x) and x > 0, "a positive integer"),
-    ("max_iters", lambda x: _count(x) and x > 0, "a positive integer"),
-    ("seed", _count, "an integer"),
-)
+def _strs(x, allowed=None) -> bool:
+    return isinstance(x, list) and all(isinstance(v, str) and v and (allowed is None or v in allowed) for v in x)
+
+
+# The schema of the config: each table's keys, every one required, no other; (test, what it must be).
+PROTOCOL = {
+    "pairs": (lambda x: _int(x) and x > 0, "a positive integer"),
+    "confidence": (lambda x: stats.number(x) and 0 < x < 1, "a number between 0 and 1"),
+    "precision_pct": (lambda x: stats.number(x) and 0 < x < 100, "a number above 0 and below 100"),
+    "warmup": (lambda x: _int(x) and x >= 0, "an integer of at least 0"),
+    "warmup_s": (lambda x: stats.number(x) and x >= 0, "a finite number of seconds, at least 0"),
+    "measure_s": (lambda x: stats.number(x) and x > 0, "a finite number of seconds above 0"),
+    "min_iters": (lambda x: _int(x) and x > 0, "a positive integer"),
+    "max_iters": (lambda x: _int(x) and x > 0, "a positive integer"),
+    "seed": (lambda x: _int(x) and 0 <= x < 2 ** 63, "an integer from 0 to 2^63 - 1"),
+}
+DTYPES = ("f32", "f64")
+OPTIONS = ("cov", "cov_ac", "cor")  # the driver's --options
+TABLES = ("protocol", "shapes", "isa", "pending", "reported", "runner", "grid")
+GRID_KEYS = ("shapes", "threads", "dtypes", "isas", "options")
+
+
+def _keys(where: str, table, keys) -> list[str]:
+    if not isinstance(table, dict):
+        return [f"{CONFIG}: {where} must be a table"]
+    return ([f"{CONFIG}: {where} lacks {k}" for k in keys if k not in table]
+            + [f"{CONFIG}: {where} has an unknown key {k}" for k in table if k not in keys])
 
 
 def config_problems(cfg: dict) -> list[str]:
-    """A grid that names an unknown shape, ISA or thread count without pinning; a pending ISA the grid
-    does not have, or without a reason; a protocol number out of its range (PROTOCOL); pairs_by_threads
-    that is not a table, names a thread count the grid lacks, or gives one a value that is not a
-    positive integer."""
-    errors = []
-    proto = cfg.get("protocol", {})
-    for key, ok, what in PROTOCOL:
-        if key in proto and not ok(proto[key]):
-            errors.append(f"{CONFIG}: {key} must be {what}, not {proto[key]!r}")
-    if not _count(proto.get("seed", 0)):
-        return errors  # the cells' seeds derive from it, so there is no grid to check
-    pins = cfg.get("runner", {}).get("pinning", {})
-    grid = cells(cfg) if all(s in cfg.get("shapes", {}) for g in cfg.get("grid", []) for s in g["shapes"]) else []
-    isas, reason = pending(cfg)
-    errors += [f"{CONFIG}: pending ISA {i} is not an ISA of the grid" for i in sorted(isas - {c["isa"] for c in grid})]
-    if isas and not (isinstance(reason, str) and reason.strip()):
-        errors.append(f"{CONFIG}: [pending] names ISAs without a reason")
-    if all(_count(proto.get(k)) for k in ("min_iters", "max_iters")) and proto["min_iters"] > proto["max_iters"]:
+    """Every way cfg departs from the schema: a missing or unknown table or key, a protocol number out of
+    its range (PROTOCOL), a shape that is not two positive integers, a grid naming an unknown shape, ISA,
+    dtype or option or a thread count without pinning, pinning for no thread count of the grid, a pending
+    ISA or reported thread count the grid lacks or without a reason, min_iters above max_iters, or no
+    measured cell. Nothing else of the config is read before it has none."""
+    errors = _keys("the config", cfg, TABLES)
+    if errors:
+        return errors
+    proto = cfg["protocol"]
+    errors += _keys("[protocol]", proto, PROTOCOL)
+    errors += [f"{CONFIG}: protocol.{k} must be {what}, not {proto[k]!r}"
+               for k, (ok, what) in PROTOCOL.items() if isinstance(proto, dict) and k in proto and not ok(proto[k])]
+    if not errors and proto["min_iters"] > proto["max_iters"]:
         errors.append(f"{CONFIG}: min_iters {proto['min_iters']} is above max_iters {proto['max_iters']}")
-    by = proto.get("pairs_by_threads", {})
-    if not isinstance(by, dict):
-        errors.append(f"{CONFIG}: pairs_by_threads must be a table of thread count = pairs, not {by!r}")
-        by = {}
-    for t, n in by.items():
-        if t not in {str(c["threads"]) for c in grid}:
-            errors.append(f"{CONFIG}: pairs_by_threads names {t} threads, which no cell of the grid has")
-        if not (isinstance(n, int) and not isinstance(n, bool) and n > 0):
-            errors.append(f"{CONFIG}: pairs_by_threads.{t} must be a positive integer, not {n!r}")
-    for c in grid:
-        if str(c["threads"]) not in pins:
-            errors.append(f"{CONFIG}: no pinning for {c['threads']} threads ({c['name']})")
-        if c["isa"] not in cfg.get("isa", {}):
-            errors.append(f"{CONFIG}: no MKL_ENABLE_INSTRUCTIONS value for {c['isa']} ({c['name']})")
-    for g in cfg.get("grid", []):
-        errors += [f"{CONFIG}: unknown shape {s}" for s in g["shapes"] if s not in cfg.get("shapes", {})]
-    return sorted(set(errors))
+    shapes, isa = cfg["shapes"], cfg["isa"]
+    if not (isinstance(shapes, dict) and shapes):
+        errors.append(f"{CONFIG}: [shapes] must name at least one shape")
+        shapes = {}
+    errors += [f"{CONFIG}: shapes.{k} must be [rows, columns], two positive integers, not {v!r}"
+               for k, v in shapes.items() if not (isinstance(v, list) and len(v) == 2 and all(_int(n) and n > 0 for n in v))]
+    if not (isinstance(isa, dict) and isa and all(isinstance(v, str) and v for v in isa.values())):
+        errors.append(f"{CONFIG}: [isa] must map each ISA to its MKL_ENABLE_INSTRUCTIONS value")
+        isa = {}
+    runner = cfg["runner"]
+    errors += _keys("[runner]", runner, ("cpu_model", "pinning"))
+    pins = runner.get("pinning") if isinstance(runner, dict) else None
+    if isinstance(runner, dict) and not (isinstance(runner.get("cpu_model"), str) and runner["cpu_model"]):
+        errors.append(f"{CONFIG}: runner.cpu_model must be the CPU model name")
+    if not (isinstance(pins, dict) and all(k.isdigit() and _strs(v) and v for k, v in pins.items())):
+        errors.append(f"{CONFIG}: [runner.pinning] must map each thread count to its numactl arguments")
+        pins = {}
+    grid = cfg["grid"]
+    if not (isinstance(grid, list) and grid):
+        errors.append(f"{CONFIG}: [[grid]] must hold at least one table")
+        grid = []
+    threads = set()
+    for i, g in enumerate(grid):
+        bad = _keys(f"grid {i + 1}", g, GRID_KEYS)
+        if not bad:
+            for k, allowed in (("shapes", shapes), ("dtypes", DTYPES), ("isas", isa), ("options", OPTIONS)):
+                if not (_strs(g[k], allowed) and g[k]):
+                    bad.append(f"{CONFIG}: grid {i + 1} {k} must be a non-empty list of {', '.join(allowed) or k}, "
+                               f"not {g[k]!r}")
+            if not (isinstance(g["threads"], list) and g["threads"] and all(_int(t) and t > 0 for t in g["threads"])):
+                bad.append(f"{CONFIG}: grid {i + 1} threads must be a non-empty list of positive integers")
+            else:
+                threads |= set(g["threads"])
+        errors += bad
+    errors += [f"{CONFIG}: no pinning for {t} threads" for t in sorted(threads) if str(t) not in pins]
+    errors += [f"{CONFIG}: pinning for {k} threads, which no grid table has" for k in sorted(pins)
+               if k.isdigit() and int(k) not in threads]
+    for name, key, members in (("pending", "isas", {i for g in grid if isinstance(g, dict) for i in g.get("isas", [])}),
+                               ("reported", "threads", threads)):
+        t = cfg[name]
+        bad = _keys(f"[{name}]", t, (key, "reason"))
+        if not bad:
+            if not (isinstance(t[key], list) and all(v in members for v in t[key])):
+                bad.append(f"{CONFIG}: {name}.{key} must list {key} of the grid, not {t[key]!r}")
+            if not isinstance(t["reason"], str) or (t[key] and not t["reason"].strip()):
+                bad.append(f"{CONFIG}: [{name}] names {key} without a reason")
+        errors += bad
+    if not errors and all(c["isa"] in cfg["pending"]["isas"] for c in cells(cfg)):
+        errors.append(f"{CONFIG}: every cell of the grid is pending; nothing is measured")
+    return errors
+
+
+def load_config(text: str) -> dict:
+    """The config of x bench, parsed and checked against the schema once; GateError with every problem."""
+    try:
+        cfg = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as e:
+        raise GateError(f"{CONFIG}: {e}") from e
+    errors = config_problems(cfg)
+    if errors:
+        raise GateError("; ".join(errors))
+    return cfg
+
+
+def ab_protocol(protocol: dict, stage: dict, name: str) -> dict:
+    """The protocol of an A/B run: every cell takes the stage's perf_repetitions pairs and its confidence;
+    GateError unless the stage gives a positive integer, a confidence in (0, 1) and a finite margin >= 0."""
+    checks = (("perf_repetitions", PROTOCOL["pairs"]), ("perf_confidence", PROTOCOL["confidence"]),
+              ("perf_margin_pct", (lambda x: stats.number(x) and x >= 0, "a finite number of at least 0")))
+    bad = [f"{k} must be {what}, not {stage.get(k)!r}" for k, (ok, what) in checks if not ok(stage.get(k))]
+    if bad:
+        raise GateError(f"[stages.{name}] for an A/B run: " + "; ".join(bad))
+    return {**protocol, "pairs": stage["perf_repetitions"], "confidence": stage["perf_confidence"]}
 
 
 def build_driver(release: Path, build: Path, logs: Path, tag: str) -> tuple[dict, list[dict]]:
@@ -282,23 +341,21 @@ def _brief(run: dict) -> dict:
 
 def run_pairs(arm_a: dict, arm_b: dict, cfg: dict, todo: list[dict], log: Path, protocol: dict, rec: dict) -> None:
     """Calibrate every cell on A (timed and untimed calls per run from measure_s and warmup_s), then run
-    rounds, each cell in as many as cell_pairs gives it, filling rec (cell name -> its record) as it
-    goes, so a failure leaves what ran."""
-    p = cfg["protocol"]
-    pairs = {c["name"]: cell_pairs(protocol, c) for c in todo}
+    protocol["pairs"] rounds, cells in random order, filling rec (cell name -> its record) as it goes."""
+    p = protocol
     rng = random.Random(p["seed"])
     arms = {"A": arm_a, "B": arm_b}
     with open(log, "a", encoding="utf-8") as f:
         for c in todo:
             cal = _run(arm_a, cfg, c, 3, p["warmup"])
             iters = stats.calibrate_iters(cal["median_s"], p["measure_s"], p["min_iters"], p["max_iters"])
-            warm = stats.calibrate_iters(cal["median_s"], p.get("warmup_s", 0), p["warmup"], p["max_iters"])
+            warm = stats.calibrate_iters(cal["median_s"], p["warmup_s"], p["warmup"], p["max_iters"])
             rec[c["name"]] = {**c, "iters": iters, "warmup": warm, "calibration_s": cal["median_s"], "pairs": [],
                               "problems": stats.run_problems(c["name"], cal, c["threads"], arm_a["files"])}
             f.write(json.dumps({"calibrate": c["name"], "iters": iters, "warmup": warm, "run": _brief(cal)}) + "\n")
             f.flush()
-        for r in range(max(pairs.values())):
-            order = [c for c in todo if r < pairs[c["name"]]]
+        for r in range(p["pairs"]):
+            order = list(todo)
             rng.shuffle(order)
             for c in order:
                 first = rng.choice("AB")
@@ -315,21 +372,22 @@ def run_pairs(arm_a: dict, arm_b: dict, cfg: dict, todo: list[dict], log: Path, 
                 f.flush()
 
 
-def summarize(rec: dict, protocol: dict, aa: bool, margin_pct) -> tuple[list[dict], list[str]]:
-    """Per-cell summary and the problems the gate fails on: run problems, then the A/A precision or
-    the A/B verdict of each cell."""
+def summarize(rec: dict, protocol: dict, aa: bool, margin_pct, reported: set = frozenset()) -> tuple[list[dict], list[str]]:
+    """Per-cell summary and the problems the gate fails on: the run problems of every cell, then the A/A
+    precision or the A/B verdict of each cell not in reported; a reported cell's verdict stays in its
+    summary (`ok`, `problems`)."""
     out, problems = [], []
     for name, r in rec.items():
         d = [math.log(p["B_s"] / p["A_s"]) for p in r["pairs"]]
         ci = stats.median_interval(d, protocol["confidence"]) if d else None
-        cell_problems = sorted(set(r["problems"]))
-        cell_problems += (stats.aa_problems(name, d, protocol["confidence"], protocol["precision_pct"]) if aa
-                          else stats.ab_problems(name, d, protocol["confidence"], margin_pct))
-        problems += cell_problems
+        run_p = sorted(set(r["problems"]))
+        stat_p = (stats.aa_problems(name, d, protocol["confidence"], protocol["precision_pct"]) if aa
+                  else stats.ab_problems(name, d, protocol["confidence"], margin_pct))
+        problems += run_p + ([] if name in reported else stat_p)
         sums = {s: sorted({p[f"{s}_checksum"] for p in r["pairs"]}) for s in "AB"}
         out.append({
-            "cell": name, "iters": r["iters"], "warmup": r.get("warmup"), "calibration_s": r["calibration_s"],
-            "pairs": len(d),
+            "cell": name, "gated": name not in reported, "iters": r["iters"], "warmup": r["warmup"],
+            "calibration_s": r["calibration_s"], "pairs": len(d),
             "median_A_s": stats.median([p["A_s"] for p in r["pairs"]]) if d else None,
             "median_B_s": stats.median([p["B_s"] for p in r["pairs"]]) if d else None,
             "median_pct": round(stats.pct(stats.median(d)), 3) if d else None,
@@ -338,7 +396,7 @@ def summarize(rec: dict, protocol: dict, aa: bool, margin_pct) -> tuple[list[dic
             "d": [round(x, 6) for x in d], "first": "".join(p["first"] for p in r["pairs"]),
             "checksums_A": sums["A"], "checksums_B": sums["B"],
             "maxrss_kib": sorted({p[f"{s}_maxrss_kib"] for p in r["pairs"] for s in "AB"}),
-            "ok": not cell_problems,
+            "ok": not run_p and not stat_p, "problems": run_p + stat_p,
         })
     return out, problems
 

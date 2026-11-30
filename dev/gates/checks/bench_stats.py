@@ -17,17 +17,17 @@
 
 A/A: the median interval of d = ln(t_B / t_A) at the confidence lies within +-precision_pct. A/B: the
 cell passes if the interval's high end is at most +margin, fails if its low end is above it, and is
-inconclusive otherwise, which is not a pass. Too few pairs for the confidence, a run on the wrong
-number of threads or not mapping exactly the oneDAL library files of its arm, or a margin that is
-not a finite number fail (xlib/stats.py). The grid in dev/gates/bench/covariance.toml names pinning
-and an MKL ISA for every cell, each pending ISA (not measured) is an ISA of the grid with a reason,
-warmup_s is a finite number >= 0, and pairs_by_threads raises the A/A pairs of a thread count of the
-grid (an A/B run takes the stage's perf_repetitions in every cell); a request for a gated ISA is
-honored only if the probe saw that kernel instantiation run (a pending ISA's probe is a note); a
-driver whose output is not one complete JSON line fails the run, and distinct A and B must map
-oneDAL libraries of different content (xlib/bench.py).
+inconclusive otherwise, which is not a pass; an A/B run takes the stage's perf_repetitions, confidence
+and margin, refused unless they are a positive integer, a number in (0, 1) and a finite number >= 0.
+Too few pairs for the confidence, a run on the wrong number of threads or not mapping exactly the
+oneDAL library files of its arm fail (xlib/stats.py); a cell of a [reported] thread count keeps its
+A/A or A/B verdict out of the gate, not its run problems. A request for a gated ISA is honored only if
+the probe saw that kernel instantiation run (a pending ISA's probe is a note); a driver whose output
+is not one complete JSON line fails the run, and distinct A and B must map oneDAL libraries of
+different content (xlib/bench.py). The config's schema: check bench_config.
 """
 
+import math
 import tomllib
 from pathlib import Path
 
@@ -55,6 +55,17 @@ def _probe_problems(probe: dict) -> list[str]:
         bench.capture = real
 
 
+def _summarize_problems(cells: list, protocol: dict) -> list[str]:
+    """bench.summarize of an A/A run whose pairs are A = 1 s and B = exp(d) s; its gate problems, and any
+    cell whose `gated` flag is not the inverse of `reported`."""
+    rec = {c["name"]: {"iters": 1, "warmup": 1, "calibration_s": 1.0, "problems": list(c.get("run_problems", [])),
+                       "pairs": [{"A_s": 1.0, "B_s": math.exp(x), "first": "A", "A_checksum": "c", "B_checksum": "c",
+                                  "A_maxrss_kib": 1, "B_maxrss_kib": 1} for x in c["d"]]} for c in cells}
+    reported = {c["name"] for c in cells if c["reported"]}
+    summary, problems = bench.summarize(rec, protocol, True, None, reported)
+    return problems + [f"summarize {s['cell']}: gated is {s['gated']}" for s in summary if s["gated"] == (s["cell"] in reported)]
+
+
 def run(ctx):
     if not ctx.fixture:
         return []
@@ -71,13 +82,15 @@ def run(ctx):
         got = stats.calibrate_iters(c["t_iter"], c.get("measure_s", p["measure_s"]), p["min_iters"], p["max_iters"])
         if got != c["iters"]:
             out.append(f"calibrate {c['t_iter']} s: {got} timed calls, recorded {c['iters']}")
-    if "config" in inputs:
-        out += bench.config_problems(inputs["config"])
-    for c in inputs.get("cell_pairs", []):
-        protocol = bench.ab_protocol(c["protocol"], c["stage"]) if "stage" in c else c["protocol"]
-        got = bench.cell_pairs(protocol, {"threads": c["threads"]})
+    for c in inputs.get("ab_protocol", []):
+        try:
+            got = bench.ab_protocol(p, c["stage"], "S2")["pairs"]
+        except GateError as e:
+            out.append(str(e))
+            continue
         if got != c["pairs"]:
-            out.append(f"cell_pairs at {c['threads']} threads: {got}, recorded {c['pairs']}")
+            out.append(f"ab_protocol: {got} pairs, recorded {c['pairs']}")
+    out += _summarize_problems(inputs.get("summarize", []), p)
     out += bench.dispatch_problems(inputs.get("dispatch", {}), set())[0]
     if "probe" in inputs:
         out += _probe_problems(inputs["probe"])

@@ -170,9 +170,9 @@ def main(argv: list[str]) -> int:
     p.add_argument("--stage", default="S2", choices=("S2", "S3", "S4"), help="stage whose perf margin an A/B run uses")
     p.add_argument("--cells", metavar="GLOB", help="only these cells (shape.dtype.isa.tN.options); not the gate")
     for verb in ("build", "test", "bench"):
-        sp = sub.choices[verb]
-        sp.add_argument("--results", help="results file (default: dev/gates/results/T0.json; in the tree only there)")
-        sp.add_argument("--logs", help="log directory (default: __work_t0/logs; in the tree only under __work_t0/)")
+        sub.choices[verb].add_argument("--scratch", action="store_true",
+                                       help="write the entry to __work_t0/scratch/T0.json, which no gate reads, "
+                                       "not to dev/gates/results/T0.json")
     p = sub.add_parser("verify", help="check an algorithm spec and run its fast-tier evidence")
     p.add_argument("algo")
     p.add_argument("--slow", action="store_true", help="also run the slow tier (Lean, TLA+)")
@@ -204,10 +204,8 @@ def main(argv: list[str]) -> int:
                    "(full or verification) whose head is COMMIT; the record covers base..head (dev/gates/README.md)")
     args = ap.parse_args(argv)
     try:
-        if args.verb == "build" and args.repeat < 1:
-            raise GateError("--repeat must be at least 1")
-        return {"check": _check, "zone": _zone, "review": _review, "verify": _verify, "build": t0.build,
-                "test": t0.test, "bench": t0.bench_cmd}[args.verb](args)
+        return {"check": _check, "zone": _zone, "review": _review, "verify": _verify, "build": t0.run,
+                "test": t0.run, "bench": t0.run}[args.verb](args)
     except GateError as e:
         print(f"x {args.verb}: {e}", file=sys.stderr)
         return 1

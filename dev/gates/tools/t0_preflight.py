@@ -21,9 +21,8 @@ sysctl on macOS and, for the results entry, git HEAD and status. It lists the co
 does not validate the one Bazel takes: `x build` and `x test` record it from the .comment section of
 what Bazel built.
 
-    python dev/gates/tools/t0_preflight.py                    # table; entry in dev/gates/results/T0.json
-    python dev/gates/tools/t0_preflight.py --results FILE     # the entry goes to FILE instead
-    python dev/gates/tools/t0_preflight.py --no-results       # table only
+    python dev/gates/tools/t0_preflight.py              # table; entry in dev/gates/results/T0.json
+    python dev/gates/tools/t0_preflight.py --scratch    # the entry goes to __work_t0/scratch/T0.json
 """
 
 import argparse
@@ -42,20 +41,19 @@ from xlib.core import GateError  # noqa: E402
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    out = ap.add_mutually_exclusive_group()
-    out.add_argument("--results", type=Path, help="results file (default: dev/gates/results/T0.json)")
-    out.add_argument("--no-results", action="store_true", help="print the table only")
+    ap.add_argument("--scratch", action="store_true",
+                    help=f"write the entry to {results.SCRATCH}/T0.json, which no gate reads")
     args = ap.parse_args()
     host = preflight.probe()
     code, rows = preflight.report(host, sys.stdout)
-    if not args.no_results:
-        entry = preflight.results_entry(host, rows, code)
-        try:
-            path = results.record("T0", "t0-preflight", code, entry["toolchain"], entry["data"], args.results)
-        except GateError as e:
-            print(f"t0_preflight: {e}", file=sys.stderr)
-            return 1
-        print(f"results: {path}")
+    entry = preflight.results_entry(host, rows, code)
+    try:
+        path = results.record("T0", "t0-preflight", "passed" if code == 0 else "failed", entry["toolchain"],
+                              entry["data"], args.scratch)
+    except GateError as e:
+        print(f"t0_preflight: {e}", file=sys.stderr)
+        return 1
+    print(f"results: {path}")
     return code
 
 
