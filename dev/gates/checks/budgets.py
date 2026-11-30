@@ -16,7 +16,9 @@
 """Budgets (E3; status T0): mode is set, red paths are listed, stage budgets are numbers, "n/a" or "unset" until frozen.
 
 Each stage and gate G table has a status: "unset" (no number yet), "proposed" (numbers pending owner
-approval; gates use and report them as proposed) or "frozen" (frozen = true, no value unset).
+approval; gates use and report them as proposed) or "frozen" (frozen = true, no value unset but those
+it lists in `deferred`, which a later tracer sets). A number has its kind: perf_repetitions a positive
+integer, perf_confidence in (0, 1), extra_* a non-negative integer, any other value at least 0.
 """
 
 from xlib.core import BUDGETS
@@ -27,6 +29,21 @@ STAGES = ("S1", "S2", "S3", "S4")
 UNSET = "unset"
 NA = "n/a"
 STATUSES = ("unset", "proposed", "frozen")
+META = ("frozen", "status", "deferred")
+
+
+def _kind(key: str, v) -> str | None:
+    """What a number under key must be, if v is not one."""
+    count = isinstance(v, int) and not isinstance(v, bool)
+    if key == "perf_repetitions" and not (count and v > 0):
+        return "a positive integer"
+    if key == "perf_confidence" and not 0 < v < 1:
+        return "a number between 0 and 1"
+    if key.startswith("extra_") and not (count and v >= 0):
+        return "a non-negative integer"
+    if v < 0:
+        return "at least 0"
+    return None
 
 
 def run(ctx):
@@ -50,7 +67,11 @@ def run(ctx):
         if not isinstance(frozen, bool):
             errors.append(f"{BUDGETS}: {name}.frozen must be true or false")
         status = st.get("status")
-        values = {k: v for k, v in st.items() if k not in ("frozen", "status")}
+        values = {k: v for k, v in st.items() if k not in META}
+        deferred = st.get("deferred", [])
+        if not (isinstance(deferred, list) and all(k in values and values[k] == UNSET for k in deferred)):
+            errors.append(f"{BUDGETS}: {name}.deferred must list keys of the table that are \"{UNSET}\", not {deferred!r}")
+            deferred = []
         numbers = sorted(k for k, v in values.items() if v not in (UNSET, NA))
         if status not in STATUSES:
             errors.append(f"{BUDGETS}: {name}.status must be one of {STATUSES}, not {status!r}")
@@ -70,10 +91,12 @@ def run(ctx):
                 errors.append(f"{BUDGETS}: {name} keys differ from stages.{STAGES[0]}: {sorted(set(values) ^ keys)}")
         for k, v in values.items():
             if v == UNSET:
-                if frozen:
+                if frozen and k not in deferred:
                     errors.append(f"{BUDGETS}: {name}.{k} is unset in a frozen table")
             elif v != NA and not number(v):
                 errors.append(f"{BUDGETS}: {name}.{k} must be a finite number, \"{UNSET}\" or \"{NA}\", not {v!r}")
+            elif v != NA and (kind := _kind(k, v)):
+                errors.append(f"{BUDGETS}: {name}.{k} must be {kind}, not {v!r}")
     if b.get("mode") == "enforced" and not all(isinstance(st, dict) and st.get("frozen") for _, st in tables):
         errors.append(f"{BUDGETS}: enforced mode needs every stage budget and gate G threshold frozen")
     return errors

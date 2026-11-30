@@ -188,8 +188,9 @@ APT_TIMERS = ("apt-daily.timer", "apt-daily-upgrade.timer")
 
 def host_conditions() -> dict:
     """Host state recorded with each measurement (read only): frequency policy and uncore limits per CPU
-    or domain, SMT, load, the CPUs Kubernetes processes may run on and last ran on, and whether the apt
-    timers that start unattended upgrades are active. The tuning of a benchmark window shows here."""
+    or domain, SMT, load, the CPUs Kubernetes processes may run on and last ran on, whether the apt
+    timers that start unattended upgrades are active, automatic NUMA balancing and the default IRQ
+    affinity. The tuning of a benchmark window shows here."""
     cpu = Path("/sys/devices/system/cpu")
 
     def per_cpu(leaf: str) -> dict:
@@ -222,6 +223,8 @@ def host_conditions() -> dict:
             "smt_active": _read(str(cpu / "smt/active")), "loadavg": _read("/proc/loadavg"),
             "uptime_s": float(uptime.split()[0]) if uptime else None, "kernel": os.uname().release if hasattr(os, "uname") else None,
             "kubernetes_cpus": cpu_list(kube), "apt_timers": timers,
+            "numa_balancing": _read("/proc/sys/kernel/numa_balancing"),
+            "irq_default_affinity": _read("/proc/irq/default_smp_affinity"),
             "services_last_cpu": {k: sorted(v) for k, v in sorted(services.items())},
             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 

@@ -387,3 +387,141 @@ status = "unset"
 frozen = false
 min_benefit_pct = "unset"
 '''
+
+# A frozen table may leave unset only what it defers to a later tracer (accuracy: T4a).
+[case.pass_frozen_deferred]
+[case.pass_frozen_deferred.files]
+'tree/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+status = "frozen"
+frozen = true
+size_growth_pct = 0
+perf_repetitions = "n/a"
+accuracy_rel_tol = "n/a"
+
+[stages.S2]
+status = "frozen"
+frozen = true
+deferred = ["accuracy_rel_tol"]
+size_growth_pct = 1.0
+perf_repetitions = 60
+accuracy_rel_tol = "unset"
+
+[stages.S3]
+status = "frozen"
+frozen = true
+deferred = ["accuracy_rel_tol"]
+size_growth_pct = 1.0
+perf_repetitions = 60
+accuracy_rel_tol = "unset"
+
+[stages.S4]
+status = "frozen"
+frozen = true
+deferred = ["accuracy_rel_tol"]
+size_growth_pct = 0.5
+perf_repetitions = 60
+accuracy_rel_tol = "unset"
+
+[gate_g]
+status = "frozen"
+frozen = true
+min_benefit_pct = 25
+'''
+
+[case.fail_deferred]
+expect = ["stages.S2.deferred must list keys of the table that are \"unset\", not ['size_growth_pct']",
+          "stages.S3.accuracy_rel_tol is unset in a frozen table",
+          "stages.S4.deferred must list keys of the table that are \"unset\", not ['speed']"]
+[case.fail_deferred.files]
+'tree/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+accuracy_rel_tol = "n/a"
+
+[stages.S2]
+status = "frozen"
+frozen = true
+deferred = ["size_growth_pct"]
+size_growth_pct = 1.0
+accuracy_rel_tol = 0.001
+
+[stages.S3]
+status = "frozen"
+frozen = true
+size_growth_pct = 1.0
+accuracy_rel_tol = "unset"
+
+[stages.S4]
+status = "proposed"
+frozen = false
+deferred = ["speed"]
+size_growth_pct = 0.5
+accuracy_rel_tol = "unset"
+
+[gate_g]
+status = "unset"
+frozen = false
+min_benefit_pct = "unset"
+'''
+
+[case.fail_kinds]
+expect = ["stages.S2.perf_repetitions must be a positive integer, not 20.5", "stages.S2.perf_confidence must be a number between 0 and 1, not 1.5",
+          "stages.S2.extra_copies must be a non-negative integer, not -1", "stages.S2.size_growth_pct must be at least 0, not -1",
+          "stages.S3.perf_repetitions must be a positive integer, not 0"]
+[case.fail_kinds.files]
+'tree/dev/gates/budgets.toml' = '''
+mode = "bring-up"
+
+[zones]
+red = ["dev/gates/budgets.toml"]
+
+[stages.S1]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_repetitions = "n/a"
+perf_confidence = "n/a"
+extra_copies = "n/a"
+
+[stages.S2]
+status = "proposed"
+frozen = false
+size_growth_pct = -1
+perf_repetitions = 20.5
+perf_confidence = 1.5
+extra_copies = -1
+
+[stages.S3]
+status = "proposed"
+frozen = false
+size_growth_pct = 1
+perf_repetitions = 0
+perf_confidence = 0.95
+extra_copies = 0
+
+[stages.S4]
+status = "unset"
+frozen = false
+size_growth_pct = "unset"
+perf_repetitions = "unset"
+perf_confidence = "unset"
+extra_copies = "unset"
+
+[gate_g]
+status = "unset"
+frozen = false
+min_benefit_pct = "unset"
+'''
