@@ -244,7 +244,7 @@ invocation with exit code 0 or 1 and one results JSON.
 | T1 Link | Can a Rust staticlib live inside `libonedal_core`? | S1 equals baseline; flag on: no unexpected public symbols or dependencies, no unwinding across ABI, static and shared link, size within budget; same source list and flags in Make and Bazel | Cannot hide the runtime: stop |
 | T2 ISA probe | Which specialization strategy? | Non-BLAS loops: covariance's column sums and row-block centering, sums of squares, min/max; candidates: per-ISA recompilation, function-level `target_feature` with runtime dispatch, explicit `core::arch` intrinsics; SSE2/AVX2/AVX-512 by f32/f64; intrinsics compile-probed at the pinned Rust; reachable baseline code audited; run on real or VM-limited feature tiers; strict-order and explicit-SIMD variants measured separately against the icx C++ loop | Rust cannot match on stable: SIMD kernels stay C++, including covariance's default-mode passes in T4 |
 | T3 Services | Can Rust reuse threading, BLAS, VML and VSL? | `_onedal_threader_*` entry points and a static deterministic reduction shim (ownership, callback lifetime, exception containment) that reproduces the legacy partition and join order bitwise; DAAL-free shims over the `service_*` layer for every service covariance uses (`xsyrk`, `xscal`, `vSub`, `vAdd`, `vInvSqrtI`, `xmeansOnePass`), MKL and reference variants, both BLAS integer widths; thread limits 1, N and nested; the shim allocates per-instance scratch, the kernel nothing; no extra allocations or copies, peak memory equal; large-index case | Needs a new runtime: stop |
-| T4a Covariance batch | End to end, batch | Dense batch covariance through the public oneDAL API at S2, called from the oneDAL backend without `interop::call_daal_kernel`; DAAL class forwards to the same kernel, also for an input flagged `standardScoreNormalized`; no new `daal/` include; `x verify covariance`; both-mode tests; per-cell benchmark with fixed result options; the five hyperparameters keep their effect, the block-size override checked on a shape that takes the batched branch; `csr_table` input through the new path, with a both-mode test; peak memory equal | Any cell regresses: fix or revert |
+| T4a Covariance batch | End to end, batch | Dense batch covariance through the public oneDAL API at S2, called from the oneDAL backend without `interop::call_daal_kernel`; DAAL class forwards to the same kernel, also for an input flagged `standardScoreNormalized`; no new `daal/` include; `x verify covariance`; both-mode tests; per-cell benchmark with fixed result options (cells of the reported classes reported, not gated: B6, D6); the five hyperparameters keep their effect, the block-size override checked on a shape that takes the batched branch; `csr_table` input through the new path, with a both-mode test; peak memory equal | Any gated cell regresses: fix or revert |
 | T4b Covariance online | End to end, partial results | Online merge at S2; CPU partial states (count, sums, centered cross-product as the spec states them) interchange both ways between legacy and new kernels, through the oneDAL and DAAL public types, also from a DAAL input flagged `standardScoreNormalized`; `csr_table` input to `partial_compute` and host SPMD batch through the new path, with both-mode tests; Lean and TLA+ tier exercised once | Interchange fails: online stays legacy |
 | T4c Control arm | Is Rust better than C++? | Same kernel, same C ABI, in modern C++; speed, size, build time, lines, defects found by gates and review. Result is provisional | feeds gate G |
 | **Gate G** | Go or no-go on Linux x86-64 | Evidence against the thresholds frozen at T0. Rust must show the predeclared minimum benefit at no performance or size cost; **a tie favors C++** | No-go: C++ track only |
@@ -267,37 +267,27 @@ Reordered reductions are a numerical-contract choice, recorded in the spec.
 
 ## B6. Open decisions (owner)
 
-Raised by T0 (`dev/gates/results/T0.json`), each with options and a recommendation:
-
-- D5, when to freeze `[gate_g]`: ADR 0003, with its values, is accepted, but the table stays
-  proposed with S2 to S4, which ADR 0003's rule 1 judges against. Options: A, freeze it now;
-  B, freeze it with S2 to S4. Recommendation: B.
-- D6, the A/A run still short of +-1 %, needed before T1 measures (kill criterion of T0). In the
-  benchmark window, with 0.5 s of warm-up and 40 pairs at 1 thread, 60 at 8, 32 and 96 (3 times
-  the predeclared 20 at most), the run at 7e743ffc1 reaches it in 39 of 60 gated cells: 18 of 20
-  at 1 thread, 8 of 10 at 8, 9 of 10 at 32, 4 of 20 at 96. Its first 20 pairs per cell (the `d`
-  lists in the results) reach 30 of 60 (17, 8, 3, 2); untuned, the results at 1c9d24d09 reached
-  25 of 60 (17, 3, 4, 1; `git show 884b2908d:dev/gates/results/T0.json`). 16 of the 21 misses are
-  at 96 threads; the widest are tall.f32.t96.cov (-13.2 % to +1.5 %), tall.f64.t96.cov_ac (-10.2
-  % to +7.7 %) and tall.f64.t8.cov (-3.6 % to +5.6 %): run medians of the memory-bound tall shape
-  vary between processes, which more pairs narrow only slowly. Options: A, restructure the grid,
-  for example gate 1 to 32 threads and report 96 threads until a host without other tenants; B,
-  more benchmark-window settings, which only the owner can allow: automatic NUMA balancing off
-  (`kernel.numa_balancing`, a runtime sysctl the window scripts would restore) and interrupts off
-  socket 1; C, harness changes such as DAAL's thread pinning in the driver or a longer measure;
-  D, more pairs than 3 times 20. Recommendation: B with C's thread pinning tried in the same window,
-  then A for the cells that still miss.
-- D7, repetitions of S2 to S4: an A/B run takes the stage's `perf_repetitions` (proposed 20) in
-  every cell and judges it against the margin, +2 %, not against +-1 %. On this run's first 20
-  pairs, of the 30 cells that miss +-1 %, 15 would still pass at +2 % and 15 be inconclusive, which
-  fails; on all its pairs 16 of the 21 misses would pass and 5 be inconclusive. Options: A,
-  perf_repetitions 60 in S2 to S4; B, repetitions per thread count in the stage tables; C, keep 20.
-  Recommendation: A, frozen with D1's S2 to S4.
+Raised by T0 (`dev/gates/results/T0.json`): none open; D5 to D7 are decided below.
 
 Open follow-up: the dispatcher fix of D3, a separate C++ change with its own gate and review, after
 T0. It lets the host policy's CPU-extension limit reach the batch covariance kernel through the
 universal-SPMD dispatcher (T0.md, Commands); the sse2 and avx2 cells then leave `[pending]` in
 `dev/gates/bench/covariance.toml` and the A/A run is repeated. Gate G needs those cells.
+
+Decided on 30 Nov 2026:
+
+- D6, the A/A run short of +-1 % (at 7e743ffc1: 39 of 60 gated cells, 4 of 20 at 96 threads; in
+  git history, `git show 2e49ae682:dev/gates/results/T0.json`): option B, then A. The benchmark
+  window also turns automatic NUMA balancing off and moves the IRQs it can off socket 1 (the
+  kernel keeps its managed ones), and DAAL's thread pinning in the driver is tried. Cells that still
+  miss move into reported classes of `dev/gates/bench/covariance.toml`, a rule by thread count and
+  shape fixed in the config before the confirming A/A run, which must then pass in every gated
+  cell; the +-1 % target is unchanged. Accepted limit: S2 to S4 gate no regression in a reported
+  class; gate G still counts those cells (ADR 0003, rule 1). Not taken: C and D alone.
+- D7, repetitions of S2 to S4: option A, `perf_repetitions = 60`, the A/A run's pairs too. Not
+  taken: B, C.
+- D5, `[gate_g]`: option B, frozen with S2 to S4 once `x bench` passes its gate (`budgets.toml`;
+  S2 to S4 defer `accuracy_rel_tol` to T4a). Not taken: A.
 
 Decided on 29 Nov 2026:
 

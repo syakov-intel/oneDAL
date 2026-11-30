@@ -124,6 +124,34 @@ def _rule(name: str, case: dict, repo: Path) -> list[str]:
     return problems
 
 
+# A child that writes an entry of gate `child` to the results file of the repository given.
+WRITER = """import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from xlib import results
+print("ready", flush=True)
+results.record("T0", "child", "passed", {"python": "fixture"}, {}, False, Path(sys.argv[2]))
+"""
+
+
+def _lock(repo: Path) -> list[str]:
+    """While this process holds the results file's lock, a child's write waits; it lands once released."""
+    path = results.location("T0", False, repo)
+    with results.locked(path):
+        child = subprocess.Popen([sys.executable, "-c", WRITER, str(GATES), str(repo)], stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE)
+        child.stdout.readline()  # imported; its write takes well under the 5 s it is given
+        try:
+            child.wait(timeout=5)
+            waited = False
+        except subprocess.TimeoutExpired:
+            waited = True
+    err = child.communicate(timeout=60)[1].decode("utf-8", "replace")
+    entries = results.load(path.read_text(encoding="utf-8"))["entries"] if path.is_file() else []
+    out = [] if waited else ["lock: a child wrote the results file while the lock was held"]
+    return out + ([] if any(e.get("gate") == "child" for e in entries) else [f"lock: the child's entry is missing ({err[-200:]})"])
+
+
 def run(ctx):
     if not ctx.fixture:
         return []
@@ -144,6 +172,8 @@ def run(ctx):
         out += [f"release {name}: {m}" for m in t0.release_problems(stamp, state, r["digests"])]
     for name, case in sorted(inputs.get("rule", {}).items()):
         out += _rule(name, case, ctx.repo)
+    if inputs.get("lock"):
+        out += _lock(ctx.repo)
     for name, n in sorted(inputs.get("nm", {}).items()):
         got = artifacts.parse_nm_archive(n["text"])
         if got != n["symbols"]:

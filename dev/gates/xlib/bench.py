@@ -117,7 +117,8 @@ def config_problems(cfg: dict) -> list[str]:
     its range (PROTOCOL), a shape that is not two positive integers, a grid naming an unknown shape, ISA,
     dtype or option or a thread count without pinning, pinning for no thread count of the grid, a pending
     ISA or a reported class the grid cannot hold or without a reason, min_iters above max_iters, no
-    measured cell, or no gated one. Nothing else of the config is read before it has none."""
+    measured cell, no gated one, or a reported class of fewer than two measured cells. Nothing else of
+    the config is read before it has none."""
     errors = _keys("the config", cfg, TABLES)
     if errors:
         return errors
@@ -133,7 +134,8 @@ def config_problems(cfg: dict) -> list[str]:
         shapes = {}
     errors += [f"{CONFIG}: shapes.{k} must be [rows, columns], two positive integers, not {v!r}"
                for k, v in shapes.items() if not (isinstance(v, list) and len(v) == 2 and all(_int(n) and n > 0 for n in v))]
-    errors += [f"{CONFIG}: {kind} name {k!r} must be lower-case letters, digits and _ (it is part of cell names)"
+    errors += [f"{CONFIG}: {kind} name {k!r} must start with a lower-case letter and hold only lower-case letters, "
+               "digits and _ (it is part of cell names)"
                for kind, table in (("shape", shapes), ("ISA", isa if isinstance(isa, dict) else {}))
                for k in table if not NAME.fullmatch(k)]
     if not (isinstance(isa, dict) and isa and all(isinstance(v, str) and v for v in isa.values())):
@@ -177,6 +179,11 @@ def config_problems(cfg: dict) -> list[str]:
         errors.append(f"{CONFIG}: every cell of the grid is pending; nothing is measured")
     elif not any(gated(cfg, c) for c in measured):
         errors.append(f"{CONFIG}: every measured cell is in a class of [reported]; nothing is gated")
+    for i, c in enumerate(cfg["reported"]["class"]):
+        n = sum(not gated({"reported": {"class": [c]}}, m) for m in measured)
+        if n < 2:
+            errors.append(f"{CONFIG}: reported class {i + 1} holds {n} measured cell(s); a class is a regime "
+                          "of the runner, at least two cells, never a single cell's exemption")
     return errors
 
 

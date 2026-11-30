@@ -81,7 +81,7 @@ cpu_model = "Intel(R) Xeon(R) 6972P"
 [[grid]]
 shapes = ["tall", "small"]
 threads = [8, 96]
-dtypes = ["f64"]
+dtypes = ["f32", "f64"]
 isas = ["avx512"]
 options = ["cov"]
 '''
@@ -425,8 +425,8 @@ options = ["cov"]
 
 # Round 18 B5: names are parts of the dot-separated cell names.
 [case.fail_names]
-expect = ["shape name 'small.wide' must be lower-case letters, digits and _ (it is part of cell names)",
-          "ISA name 'AVX.512' must be lower-case letters, digits and _ (it is part of cell names)"]
+expect = ["shape name 'small.wide' must start with a lower-case letter and hold only lower-case letters, digits and _",
+          "ISA name 'AVX.512' must start with a lower-case letter", "shape name '1024x32' must start with a lower-case letter"]
 [case.fail_names.files]
 'tree/dev/gates/bench/covariance.toml' = '''
 [protocol]
@@ -441,6 +441,7 @@ max_iters = 20000
 seed = 1
 [shapes]
 "small.wide" = [1000, 16]
+1024x32 = [1024, 32]
 [isa]
 "AVX.512" = "AVX512"
 [pending]
@@ -458,6 +459,47 @@ shapes = ["small.wide"]
 threads = [1]
 dtypes = ["f64"]
 isas = ["AVX.512"]
+options = ["cov"]
+'''
+
+# Round 19 B1: a class that holds one measured cell would exempt that cell alone.
+[case.fail_singleton_class]
+expect = ["reported class 1 holds 1 measured cell(s); a class is a regime of the runner, at least two cells"]
+[case.fail_singleton_class.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+seed = 1
+[shapes]
+tall = [1000000, 32]
+wide = [20000, 1024]
+[isa]
+avx512 = "AVX512"
+[pending]
+isas = []
+reason = ""
+[reported]
+reason = "too noisy"
+[[reported.class]]
+threads = [96]
+shapes = ["wide"]
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96"]
+"96" = ["--physcpubind=96-191"]
+[[grid]]
+shapes = ["tall", "wide"]
+threads = [1, 96]
+dtypes = ["f64"]
+isas = ["avx512"]
 options = ["cov"]
 '''
 

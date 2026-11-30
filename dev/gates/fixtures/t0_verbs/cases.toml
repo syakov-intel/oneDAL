@@ -4,6 +4,8 @@
 [common.files]
 'git/README.md' = 'fixture repository of the rule cases'
 'inputs.toml' = '''
+# Round 19 B3: a writer holding the results file's lock makes another wait (t0_verbs._lock).
+lock = true
 [bazel.covariance]
 exit_code = 0
 bep = "{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_badargs_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"targetCompleted\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}, \"children\": [{\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\"}}]}\n{\"id\": {\"testSummary\": {\"label\": \"//cpp/oneapi/dal/algo/covariance:test_batch_host\", \"configuration\": {\"id\": \"c\"}}}, \"testSummary\": {\"totalRunCount\": 1, \"overallStatus\": \"PASSED\"}}\n{\"id\": {\"buildFinished\": {}}, \"finished\": {\"exitCode\": {\"name\": \"SUCCESS\"}}}\n"
