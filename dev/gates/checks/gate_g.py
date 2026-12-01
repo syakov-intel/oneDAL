@@ -30,6 +30,7 @@ Every message is a reason for a no-go.
 
 import json
 import math
+import sys
 
 from xlib import bench, stats
 from xlib.core import BUDGETS, GateError
@@ -90,12 +91,13 @@ def _verdict(v) -> str:
     return str(v.get("verdict", "no verdict")) if isinstance(v, dict) else "no verdict"
 
 
+# ln of the smallest and largest positive finite quotients of two positive finite doubles.
+LOG_RATIO = (math.log(5e-324), math.log(sys.float_info.max))
+
+
 def _ratio(x) -> bool:
-    """x is ln(t_b / t_a) of two positive finite times: exp(x) is a positive finite number."""
-    try:
-        return number(x) and 0 < math.exp(x) < math.inf
-    except OverflowError:
-        return False
+    """x can be ln(t_b / t_a) of two positive finite times, as x bench computes it."""
+    return number(x) and LOG_RATIO[0] <= x <= LOG_RATIO[1]
 
 
 def _pairs(v) -> list | None:
