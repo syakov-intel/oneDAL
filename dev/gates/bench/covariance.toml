@@ -19,7 +19,7 @@
 [protocol]
 pairs = 60              # A/A pairs per cell, each two processes in random order; A/B: the stage's perf_repetitions
 confidence = 0.95       # least coverage of the median interval (60 pairs: d(22)..d(39), 97.3%)
-precision_pct = 1.0     # A/A: every cell's interval within +-1%, so a 2% difference is resolved
+precision_pct = 1.0     # A/A: every gated cell's interval within +-1%, so a 2% difference is resolved
 warmup = 1              # least untimed calls per run
 warmup_s = 0.5          # untimed calls per run: ceil(warmup_s / calibrated call time), at least warmup
 measure_s = 0.3         # timed calls per run: ceil(measure_s / calibrated call time)
@@ -48,9 +48,9 @@ isas = ["sse2", "avx2"]
 reason = "pending dispatcher fix"
 
 # Measured and reported, not part of the gate (A/A precision or A/B verdict): cells of these classes,
-# fixed from the tuning runs before the confirming A/A run (plan.md B6, D6).
+# fixed from the tuning runs before the confirming A/A run (plan.md B6, D6; basis: commit 362d357fe).
 [reported]
-reason = "short of +-1 % at 60 pairs in the tuning runs on onedal-gnr"
+reason = "on onedal-gnr each class has a cell that missed +-1 % in the A/A run at 7e743ffc1 (40 or 60 pairs) or in a paired tuning rehearsal (30 pairs)"
 [[reported.class]]
 threads = [96]
 [[reported.class]]
