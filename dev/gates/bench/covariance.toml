@@ -18,7 +18,7 @@
 
 [protocol]
 pairs = 60              # A/A pairs per cell, each two processes in random order; A/B: the stage's perf_repetitions
-confidence = 0.95       # least coverage of the median interval (20 pairs: d(6)..d(15), 95.9%)
+confidence = 0.95       # least coverage of the median interval (60 pairs: d(22)..d(39), 97.3%)
 precision_pct = 1.0     # A/A: every cell's interval within +-1%, so a 2% difference is resolved
 warmup = 1              # least untimed calls per run
 warmup_s = 0.5          # untimed calls per run: ceil(warmup_s / calibrated call time), at least warmup
@@ -47,10 +47,21 @@ avx512 = "AVX512"
 isas = ["sse2", "avx2"]
 reason = "pending dispatcher fix"
 
-# Measured and reported, not part of the gate (A/A precision or A/B verdict): cells of these classes.
+# Measured and reported, not part of the gate (A/A precision or A/B verdict): cells of these classes,
+# fixed from the tuning runs before the confirming A/A run (plan.md B6, D6).
 [reported]
-reason = ""
-class = []
+reason = "short of +-1 % at 60 pairs in the tuning runs on onedal-gnr"
+[[reported.class]]
+threads = [96]
+[[reported.class]]
+threads = [32]
+shapes = ["tall", "medium", "wide"]
+[[reported.class]]
+threads = [8]
+shapes = ["tall", "wide"]
+[[reported.class]]
+threads = [1]
+shapes = ["small", "tall"]
 
 # numactl arguments per thread count: physical cores of socket 1, SMT siblings (288-383) idle.
 [runner]
