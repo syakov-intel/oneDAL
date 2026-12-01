@@ -92,20 +92,21 @@ def _verdict(v) -> str:
 
 
 def _time(x) -> bool:
-    """A per-run median time as bench.parse_run accepts one: a positive finite number."""
-    try:
-        return isinstance(x, (int, float)) and not isinstance(x, bool) and 0 < float(x) < math.inf
-    except OverflowError:
-        return False
+    """A per-run median time as bench.parse_run accepts one: a positive finite int or float."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 and (isinstance(x, int) or math.isfinite(x))
 
 
 def _pairs(v) -> list | None:
-    """d = ln(B_s / A_s) per pair, as bench.summarize computes it, if the cell holds as many valid times of
-    each arm and every quotient is a positive finite number; else None."""
+    """d = math.log(B_s / A_s) per pair, the expression of bench.summarize on the values as recorded (no
+    cast), if the cell holds as many valid times of each arm and every quotient is a positive finite
+    float; else None, as for a quotient that would raise there."""
     a, b = (v.get(k) if isinstance(v, dict) else None for k in ("A_s", "B_s"))
     if not (isinstance(a, list) and isinstance(b, list) and a and len(a) == len(b) and all(map(_time, a + b))):
         return None
-    q = [float(y) / float(x) for x, y in zip(a, b)]
+    try:
+        q = [y / x for x, y in zip(a, b)]
+    except OverflowError:
+        return None
     return [math.log(r) for r in q] if all(0 < r < math.inf for r in q) else None
 
 
