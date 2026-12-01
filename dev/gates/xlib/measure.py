@@ -151,8 +151,9 @@ def timed(name: str, cmd: list[str], cwd: Path, log: Path, env: dict | None = No
 
 
 def _read(path: str) -> str | None:
+    """A file's text, stripped; bytes that are not UTF-8 (a thread name may hold any) become U+FFFD."""
     try:
-        return Path(path).read_text().strip()
+        return Path(path).read_bytes().decode("utf-8", "replace").strip()
     except OSError:
         return None
 
@@ -170,6 +171,12 @@ def cpu_list(cpus) -> str:
     if run:
         out.append(f"{run[0]}-{run[-1]}" if len(run) > 1 else str(run[0]))
     return ",".join(out)
+
+
+def _cgroup(proc: str) -> str:
+    """The cgroup v2 path of /proc/<pid> or /proc/<pid>/task/<tid>: the rest of its `0::` line, colons kept."""
+    line = next((s for s in (_read(f"{proc}/cgroup") or "").splitlines() if s.startswith("0::")), "0::")
+    return line[3:]
 
 
 def _cgroup_cpus(group: str) -> str | None:
@@ -225,7 +232,7 @@ def host_conditions() -> dict:
         return {v: cpu_list(c) for v, c in sorted(by.items())}
     services: dict[str, list[int]] = {}
     kube: set[int] = set()
-    own = (_read("/proc/self/cgroup") or "").rpartition(":")[2]
+    own = _cgroup("/proc/self")
     foreign: set[int] = set()
     for comm in Path("/proc").glob("[0-9]*/comm"):
         name = _read(str(comm)) or ""
@@ -233,7 +240,7 @@ def host_conditions() -> dict:
         if stat:
             # Field 39 of /proc/<pid>/stat: the CPU the process last ran on.
             services.setdefault(name, []).append(int(stat[stat.rfind(")") + 2:].split()[36]))
-        group = (_read(str(comm.parent / "cgroup")) or "").rpartition(":")[2]
+        group = _cgroup(str(comm.parent))
         if group.startswith(KUBE_CGROUPS):
             kube |= _allowed(comm.parent)
         pstat = _read(str(comm.parent / "stat")) or ""
@@ -241,7 +248,7 @@ def host_conditions() -> dict:
         # Field 9 of /proc/<pid>/stat: the flags; kernel threads stay where the kernel puts them.
         if len(fields) > 6 and not int(fields[6]) & PF_KTHREAD:
             for task in comm.parent.glob("task/[0-9]*"):
-                if (_read(str(task / "cgroup")) or "").rpartition(":")[2] != own:
+                if _cgroup(str(task)) != own:
                     foreign |= _allowed(task)
     uncore = {d.name: [_read(str(d / "min_freq_khz")), _read(str(d / "max_freq_khz"))]
               for d in sorted((cpu / "intel_uncore_frequency").glob("uncore[0-9]*"))}
