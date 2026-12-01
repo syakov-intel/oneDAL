@@ -29,6 +29,7 @@ Every message is a reason for a no-go.
 """
 
 import json
+import math
 
 from xlib import bench, stats
 from xlib.core import BUDGETS, GateError
@@ -48,15 +49,17 @@ def _benefit(metric: str, counts: dict, pct: float) -> tuple[bool, bool]:
 
 
 def _entry(ctx, path: str, gate: str) -> dict | None:
-    """The first entry of a results file whose gate is `gate`, if the file is readable and has one."""
+    """The entry of a results file whose gate is `gate`; None unless the file is JSON with an entries list
+    of objects only (x check results) holding exactly one such entry."""
     try:
         doc = json.loads(ctx.text(path)) if ctx.exists(path) else {}
     except json.JSONDecodeError:
         return None
     entries = doc.get("entries") if isinstance(doc, dict) else None
-    if not isinstance(entries, list):
+    if not (isinstance(entries, list) and all(isinstance(e, dict) for e in entries)):
         return None
-    return next((e for e in entries if isinstance(e, dict) and e.get("gate") == gate), None)
+    found = [e for e in entries if e.get("gate") == gate]
+    return found[0] if len(found) == 1 else None
 
 
 def _classes(ctx) -> tuple[dict, str, str] | str:
@@ -87,9 +90,17 @@ def _verdict(v) -> str:
     return str(v.get("verdict", "no verdict")) if isinstance(v, dict) else "no verdict"
 
 
+def _ratio(x) -> bool:
+    """x is ln(t_b / t_a) of two positive finite times: exp(x) is a positive finite number."""
+    try:
+        return number(x) and 0 < math.exp(x) < math.inf
+    except OverflowError:
+        return False
+
+
 def _pairs(v) -> list | None:
     d = v.get("d") if isinstance(v, dict) else None
-    return d if isinstance(d, list) and d and all(number(x) for x in d) else None
+    return d if isinstance(d, list) and d and all(_ratio(x) for x in d) else None
 
 
 def _cost(name: str, v, margin, protocol: tuple[int, float]) -> str | None:

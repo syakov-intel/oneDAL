@@ -461,7 +461,7 @@ def summarize(rec: dict, protocol: dict, aa: bool, margin_pct, reported: set = f
             "median_pct": round(stats.pct(stats.median(d)), 3) if d else None,
             "interval_pct": [round(stats.pct(ci[0]), 3), round(stats.pct(ci[1]), 3)] if ci else None,
             "coverage": round(ci[2], 4) if ci else None,
-            "d": [round(x, 6) for x in d], "first": "".join(p["first"] for p in r["pairs"]),
+            "d": d, "first": "".join(p["first"] for p in r["pairs"]),
             "checksums_A": sums["A"], "checksums_B": sums["B"],
             "maxrss_kib": sorted({p[f"{s}_maxrss_kib"] for p in r["pairs"] for s in "AB"}),
             "ok": not run_p and not stat_p, "problems": run_p + stat_p,
