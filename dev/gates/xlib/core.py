@@ -408,14 +408,17 @@ def run_fixtures(checks: list[Check], only: set[str] | None = None) -> int:
                 print(f"FAIL {label}: a fail case, and only a fail case, names its expected messages in expect")
                 bad += 1
                 continue
-            want_notes, notes = cases[name]["notes"], []
+            want_notes, notes, notes_error = cases[name]["notes"], [], None
             tmp = Path(tempfile.mkdtemp(prefix="x-case-"))
             try:
                 write_case(cases[name], tmp / name)
                 ctx, cleanup = fixture_ctx(tmp / name)
                 try:
                     msgs = chk.run(ctx)
-                    notes = chk.notes(ctx) if chk.notes else []
+                    try:
+                        notes = chk.notes(ctx) if chk.notes else []
+                    except Exception as e:  # noqa: BLE001
+                        notes_error = f"notes raised {type(e).__name__}: {e}"
                 finally:
                     cleanup()
             except Exception as e:  # noqa: BLE001
@@ -430,7 +433,9 @@ def run_fixtures(checks: list[Check], only: set[str] | None = None) -> int:
                 ok = not missing and not joined.startswith("error:")
                 why = "check passed" if not msgs else f"missing expected {missing}; got: {joined}"
             unseen = [n for n in want_notes if n not in "\n".join(notes)]
-            if ok and (unseen or (want_notes and not chk.notes)):
+            if ok and notes_error:
+                ok, why = False, notes_error
+            elif ok and (unseen or (want_notes and not chk.notes)):
                 ok, why = False, (f"missing expected notes {unseen}; notes: {' | '.join(notes)}" if chk.notes
                                   else "notes expected, but the check has no notes()")
             print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {why}"))

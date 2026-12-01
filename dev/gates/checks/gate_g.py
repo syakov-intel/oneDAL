@@ -21,8 +21,9 @@ the C++ arm: `margin_pct`, `config_sha256`, per measured cell of the grid in dev
 (`stage_s2`), the normalized bytes of `libonedal_core.so` and `libonedal_core.a` per arm
 (`normalized_bytes`), the defects and lines per arm, and `unsafe_outside_ffi_isa`. The A/A entry `bench`
 of dev/gates/results/T0.json must have passed with that config at a precision of at most half the
-margin, every gated cell within it. Only gated cells decide: notes() shows the cells of [reported]
-classes with their numbers and lists the cells of [pending] ISAs; neither blocks a go.
+margin, every gated cell within it; a gated cell is a pass only if its interval gives one at the margin.
+Only gated cells decide: notes() shows the cells of [reported] classes with their numbers and lists the
+cells of [pending] ISAs; neither blocks a go.
 Every message is a reason for a no-go.
 """
 
@@ -76,15 +77,38 @@ def _compare(ctx) -> dict:
 
 
 def _verdict(v) -> str:
-    return v.get("verdict", "no verdict") if isinstance(v, dict) else "no verdict"
+    return str(v.get("verdict", "no verdict")) if isinstance(v, dict) else "no verdict"
+
+
+def _interval(v) -> tuple[float, float] | None:
+    ci = v.get("interval_pct") if isinstance(v, dict) else None
+    ok = isinstance(ci, list) and len(ci) == 2 and all(number(x) for x in ci) and ci[0] <= ci[1]
+    return (ci[0], ci[1]) if ok else None
+
+
+def _from_interval(ci: tuple[float, float], margin) -> str:
+    """The verdict stats.ab_verdict gives an interval at margin, both in percent (exp(x) - 1 is monotonic)."""
+    return "pass" if ci[1] <= margin else "fail" if ci[0] > margin else "inconclusive"
+
+
+def _cost(name: str, v, margin) -> str | None:
+    """Why a gated cell's record is a cost: its verdict is not a pass, or its interval does not back one."""
+    verdict, ci = _verdict(v), _interval(v)
+    if verdict != "pass":
+        return f"no-go: performance cost in gated cell {name} ({verdict}; an inconclusive gated cell counts)"
+    if ci is None:
+        return f"no-go: performance cost in gated cell {name} (a pass without an interval)"
+    if _from_interval(ci, margin) != "pass":
+        return (f"no-go: performance cost in gated cell {name} (a pass, but its interval [{ci[0]:+.2f}%, {ci[1]:+.2f}%] "
+                f"gives {_from_interval(ci, margin)} at the margin +{margin}%)")
+    return None
 
 
 def _numbers(v) -> str:
-    v = v if isinstance(v, dict) else {}
-    m, ci = v.get("median_pct"), v.get("interval_pct")
-    shown = f"median {m:+.2f}%" if number(m) else "no median"
-    ok = isinstance(ci, list) and len(ci) == 2 and all(number(x) for x in ci)
-    return shown + (f", interval [{ci[0]:+.2f}%, {ci[1]:+.2f}%]" if ok else ", no interval")
+    m = v.get("median_pct") if isinstance(v, dict) else None
+    ci = _interval(v)
+    return (f"median {m:+.2f}%" if number(m) else "no median") + (
+        f", interval [{ci[0]:+.2f}%, {ci[1]:+.2f}%]" if ci else ", no interval")
 
 
 def run(ctx):
@@ -120,8 +144,7 @@ def run(ctx):
     missing = [c for c in gated if c not in cells]
     if missing:
         out.append(f"no-go: {len(missing)} of {len(gated)} gated cells have no verdict: {', '.join(missing)}")
-    out += [f"no-go: performance cost in gated cell {c} ({_verdict(cells[c])}; an inconclusive gated cell counts)"
-            for c in gated if c in cells and _verdict(cells[c]) != "pass"]
+    out += [m for c in gated if c in cells and (m := _cost(c, cells[c], g["max_perf_cost_pct"]))]
     if data.get("config_sha256") != config_sha:
         out.append(f"no-go: the cells were measured with another {CONFIG} (sha256 {data.get('config_sha256')})")
     aa = _aa_entry(ctx) or {}
@@ -164,31 +187,35 @@ def run(ctx):
 
 def notes(ctx):
     """The breadth of the decision, then each reported cell with its A/B numbers and A/A interval and each
-    pending cell; nothing while the check is inactive or the config is unreadable."""
+    pending cell; numbers recorded with another config are not shown. Nothing while the check is inactive
+    or the config is unreadable."""
     if not ctx.exists(INPUT):
         return []
     classes = _classes(ctx)
     if isinstance(classes, str):
         return []
-    split, _, reason = classes
+    split, sha, reason = classes
     try:
-        cells = _compare(ctx).get("cells")
-    except (json.JSONDecodeError, KeyError, StopIteration, TypeError, AttributeError):
-        cells = None
+        data = _compare(ctx)
+    except (json.JSONDecodeError, KeyError, StopIteration, TypeError):
+        data = None
+    cells = data.get("cells") if isinstance(data, dict) and data.get("config_sha256") == sha else None
     cells = cells if isinstance(cells, dict) else {}
-    aa_data = (_aa_entry(ctx) or {}).get("data")
-    aa_cells = aa_data.get("cells") if isinstance(aa_data, dict) and isinstance(aa_data.get("cells"), list) else []
-    aa = {c.get("cell"): c for c in aa_cells if isinstance(c, dict)}
+    aa = _aa_entry(ctx) or {}
+    aa_data = aa.get("data") if isinstance(aa.get("data"), dict) else {}
+    this_config = aa.get("exit_code") == 0 and aa_data.get("config_sha256") == sha
+    aa_cells = aa_data.get("cells") if this_config and isinstance(aa_data.get("cells"), list) else []
+    aa_by = {c["cell"]: c for c in aa_cells if isinstance(c, dict) and isinstance(c.get("cell"), str)}
     total = sum(len(v) for v in split.values())
     out = [f"breadth: {len(split['gated'])} of the {total} cells of the grid are gated and decide; "
            f"{len(split['reported'])} reported and {len(split['pending'])} not measured cells cannot block, "
            "and a go is no evidence about them"]
     for c in split["reported"]:
-        ab = f"A/B {_verdict(cells[c])}, {_numbers(cells[c])}" if c in cells else f"no verdict in {INPUT}"
-        ci = (aa.get(c) or {}).get("interval_pct")
-        shown = (f"[{ci[0]:+.2f}%, {ci[1]:+.2f}%]" if isinstance(ci, list) and len(ci) == 2 and all(number(x) for x in ci)
-                 else "none")
-        out.append(f"reported, cannot block: {c}: {ab}; A/A interval {shown}")
+        ab = (f"A/B {_verdict(cells[c])}, {_numbers(cells[c])}" if c in cells
+              else f"no verdict for this config in {INPUT}")
+        ci = _interval(aa_by.get(c))
+        out.append(f"reported, cannot block: {c}: {ab}; A/A interval "
+                   + (f"[{ci[0]:+.2f}%, {ci[1]:+.2f}%]" if ci else "none for this config"))
     out += [f"not measured, cannot block: {c} ({reason})" + (f"; its verdict in {INPUT} is ignored" if c in cells else "")
             for c in split["pending"]]
     return out

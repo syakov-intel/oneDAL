@@ -48,12 +48,14 @@ def _check(args) -> int:
         if not c.tree:
             print(f"--   {c.name}: runs in {c.runs_in or 'its own command'}, not in x check")
             continue
-        notes = []
         try:
             msgs = c.run(ctx)
-            notes = c.notes(ctx) if c.notes else []
         except Exception as e:  # noqa: BLE001
             msgs = [f"error: {type(e).__name__}: {e}"]
+        try:
+            notes = c.notes(ctx) if c.notes else []
+        except Exception as e:  # noqa: BLE001
+            notes = [f"error: {type(e).__name__}: {e} (in the notes only; the verdict above stands)"]
         print(f"{'ok  ' if not msgs else 'FAIL'} {c.name}")
         for m in msgs:
             print(f"       {m}")

@@ -74,11 +74,21 @@ notes = [
 
 [case.pass_reported_cell_left_out]
 notes = [
-    "reported, cannot block: tall.f64.avx512.t96.cov: no verdict in dev/gates/results/T4c.json; A/A interval [-2.28%, +2.62%]",
+    "reported, cannot block: tall.f64.avx512.t96.cov: no verdict for this config in dev/gates/results/T4c.json; A/A interval [-2.28%, +2.62%]",
 ]
 [case.pass_reported_cell_left_out.files]
 'tree/dev/gates/results/T4c.json' = '''
 {"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+# A malformed A/A row of no gated cell neither decides nor breaks the notes.
+[case.pass_malformed_aa_row]
+notes = [
+    "breadth: 2 of the 8 cells of the grid are gated and decide",
+]
+[case.pass_malformed_aa_row.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "protocol": {"precision_pct": 1.0}, "cells": [{"cell": "small.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.3, 0.4]}, {"cell": "small.f64.avx512.t96.cov", "gated": false, "ok": true, "interval_pct": [-0.6, 0.9]}, {"cell": "tall.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.5, 0.6]}, {"cell": "tall.f64.avx512.t96.cov", "gated": false, "ok": false, "interval_pct": [-2.28, 2.62]}, {"cell": ["x"], "ok": false}], "not_measured": {"cells": ["small.f64.sse2.t1.cov", "small.f64.sse2.t96.cov", "tall.f64.sse2.t1.cov", "tall.f64.sse2.t96.cov"]}}}]}
 '''
 
 [case.pass_pending_verdict_ignored]
@@ -106,6 +116,20 @@ expect = ["no-go: performance cost in gated cell small.f64.avx512.t1.cov (fail;"
 [case.fail_gated_cost.files]
 'tree/dev/gates/results/T4c.json' = '''
 {"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "fail", "median_pct": 3.0, "interval_pct": [2.4, 3.7]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_pass_contradicts_interval]
+expect = ["no-go: performance cost in gated cell small.f64.avx512.t1.cov (a pass, but its interval [+3.10%, +5.20%] gives fail at the margin +2%)"]
+[case.fail_pass_contradicts_interval.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 4.0, "interval_pct": [3.1, 5.2]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_pass_without_interval]
+expect = ["no-go: performance cost in gated cell small.f64.avx512.t1.cov (a pass without an interval)"]
+[case.fail_pass_without_interval.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_gated_cell_left_out]
@@ -147,6 +171,9 @@ expect = ["no-go: the A/A run reached its precision in 1 of 2 gated cells; not m
 # Any change to the config, a [reported] class included, unbinds both runs.
 [case.fail_config_changed_after_aa]
 expect = ["no-go: the cells were measured with another dev/gates/bench/covariance.toml", "no-go: no passing A/A run of this grid in dev/gates/results/T0.json"]
+notes = [
+    "reported, cannot block: tall.f64.avx512.t96.cov: no verdict for this config in dev/gates/results/T4c.json; A/A interval none for this config",
+]
 [case.fail_config_changed_after_aa.files]
 'tree/dev/gates/bench/covariance.toml' = '''
 [protocol]
