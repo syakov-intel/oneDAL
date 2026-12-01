@@ -92,8 +92,14 @@ def _verdict(v) -> str:
 
 
 def _time(x) -> bool:
-    """A per-run median time as bench.parse_run accepts one: a positive finite int or float."""
-    return isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0 and (isinstance(x, int) or math.isfinite(x))
+    """A per-run median time as bench.parse_run accepts one (stats.number and above 0): an int or float, finite
+    as a float, so an int beyond the float range is no time; the value itself is divided uncast."""
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return False
+    try:
+        return math.isfinite(x) and x > 0
+    except OverflowError:
+        return False
 
 
 def _pairs(v) -> list | None:
