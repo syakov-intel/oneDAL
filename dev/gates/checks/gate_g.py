@@ -17,20 +17,21 @@
 
 Inactive until dev/gates/results/T4c.json exists. Its `compare` entry holds, for the Rust arm against
 the C++ arm: `margin_pct`, `config_sha256`, per measured cell of the grid in dev/gates/bench/covariance.toml
-(`cells`) the A/B `verdict` with `median_pct` and `interval_pct`, whether each arm passes [stages.S2]
-(`stage_s2`), the normalized bytes of `libonedal_core.so` and `libonedal_core.a` per arm
-(`normalized_bytes`), the defects and lines per arm, and `unsafe_outside_ffi_isa`. The A/A entry `bench`
-of dev/gates/results/T0.json must have passed with that config at a precision of at most half the
-margin, every gated cell within it; a gated cell is a pass only if its interval gives one at the margin.
-Only gated cells decide: notes() shows the cells of [reported] classes with their numbers and lists the
-cells of [pending] ISAs; neither blocks a go.
+(`cells`) the A/B `verdict` and the pair statistics `d` it came from (ln(t_rust / t_cpp) per pair, as
+x bench records them), whether each arm passes [stages.S2] (`stage_s2`), the normalized bytes of
+`libonedal_core.so` and `libonedal_core.a` per arm (`normalized_bytes`), the defects and lines per arm,
+and `unsafe_outside_ffi_isa`. A gated cell decides by the A/B rule of stats.ab_verdict on its d, with
+[stages.S2] perf_repetitions pairs and perf_confidence, at the margin; its recorded verdict must agree.
+The A/A entry `bench` of dev/gates/results/T0.json must have passed with that config at a precision of
+at most half the margin, every gated cell within it. Only gated cells decide: notes() shows the cells of
+[reported] classes with their numbers and lists the cells of [pending] ISAs; neither blocks a go.
 Every message is a reason for a no-go.
 """
 
 import json
 
-from xlib import bench
-from xlib.core import BUDGETS, GateError, sha256_text
+from xlib import bench, stats
+from xlib.core import BUDGETS, GateError
 from xlib.stats import number
 
 INPUT = "dev/gates/results/T4c.json"
@@ -46,12 +47,16 @@ def _benefit(metric: str, counts: dict, pct: float) -> tuple[bool, bool]:
     return cpp - rust >= max(3, cpp * pct / 100), rust - cpp >= max(3, cpp * pct / 100)
 
 
-def _aa_entry(ctx) -> dict | None:
+def _entry(ctx, path: str, gate: str) -> dict | None:
+    """The first entry of a results file whose gate is `gate`, if the file is readable and has one."""
     try:
-        doc = json.loads(ctx.text(AA)) if ctx.exists(AA) else {}
+        doc = json.loads(ctx.text(path)) if ctx.exists(path) else {}
     except json.JSONDecodeError:
         return None
-    return next((e for e in doc.get("entries", []) if isinstance(e, dict) and e.get("gate") == "bench"), None)
+    entries = doc.get("entries") if isinstance(doc, dict) else None
+    if not isinstance(entries, list):
+        return None
+    return next((e for e in entries if isinstance(e, dict) and e.get("gate") == gate), None)
 
 
 def _classes(ctx) -> tuple[dict, str, str] | str:
@@ -70,45 +75,48 @@ def _classes(ctx) -> tuple[dict, str, str] | str:
     return out, sha, reason
 
 
-def _compare(ctx) -> dict:
-    """The `compare` entry's data; KeyError, StopIteration, TypeError or JSONDecodeError if there is none."""
-    doc = json.loads(ctx.text(INPUT))
-    return next(e["data"] for e in doc["entries"] if e.get("gate") == "compare")
+def _protocol(ctx) -> tuple[int, float] | None:
+    """(pairs, confidence) of the A/B rule: [stages.S2] perf_repetitions and perf_confidence, if valid."""
+    s2 = ctx.budgets().get("stages", {}).get("S2", {})
+    n, conf = s2.get("perf_repetitions"), s2.get("perf_confidence")
+    ok = isinstance(n, int) and not isinstance(n, bool) and n > 0 and number(conf) and 0 < conf < 1
+    return (n, conf) if ok else None
 
 
 def _verdict(v) -> str:
     return str(v.get("verdict", "no verdict")) if isinstance(v, dict) else "no verdict"
 
 
-def _interval(v) -> tuple[float, float] | None:
-    ci = v.get("interval_pct") if isinstance(v, dict) else None
-    ok = isinstance(ci, list) and len(ci) == 2 and all(number(x) for x in ci) and ci[0] <= ci[1]
-    return (ci[0], ci[1]) if ok else None
+def _pairs(v) -> list | None:
+    d = v.get("d") if isinstance(v, dict) else None
+    return d if isinstance(d, list) and d and all(number(x) for x in d) else None
 
 
-def _from_interval(ci: tuple[float, float], margin) -> str:
-    """The verdict stats.ab_verdict gives an interval at margin, both in percent (exp(x) - 1 is monotonic)."""
-    return "pass" if ci[1] <= margin else "fail" if ci[0] > margin else "inconclusive"
-
-
-def _cost(name: str, v, margin) -> str | None:
-    """Why a gated cell's record is a cost: its verdict is not a pass, or its interval does not back one."""
-    verdict, ci = _verdict(v), _interval(v)
-    if verdict != "pass":
-        return f"no-go: performance cost in gated cell {name} ({verdict}; an inconclusive gated cell counts)"
-    if ci is None:
-        return f"no-go: performance cost in gated cell {name} (a pass without an interval)"
-    if _from_interval(ci, margin) != "pass":
-        return (f"no-go: performance cost in gated cell {name} (a pass, but its interval [{ci[0]:+.2f}%, {ci[1]:+.2f}%] "
-                f"gives {_from_interval(ci, margin)} at the margin +{margin}%)")
+def _cost(name: str, v, margin, protocol: tuple[int, float]) -> str | None:
+    """Why a gated cell is a cost: its pairs are missing or not the protocol's count, the A/B rule on them
+    is not a pass, or its recorded verdict disagrees with them."""
+    d, (n, conf) = _pairs(v), protocol
+    where = f"no-go: performance cost in gated cell {name}"
+    if d is None:
+        return f"{where} (no pair statistics d)"
+    if len(d) != n:
+        return f"{where} ({len(d)} pairs, [stages.S2] perf_repetitions is {n})"
+    got = stats.ab_verdict(d, conf, margin)
+    if got != "pass":
+        return f"{where} ({got}; an inconclusive gated cell counts)"
+    if _verdict(v) != got:
+        return f"{where} (recorded verdict {_verdict(v)}, but its pairs give {got})"
     return None
 
 
-def _numbers(v) -> str:
-    m = v.get("median_pct") if isinstance(v, dict) else None
-    ci = _interval(v)
-    return (f"median {m:+.2f}%" if number(m) else "no median") + (
-        f", interval [{ci[0]:+.2f}%, {ci[1]:+.2f}%]" if ci else ", no interval")
+def _numbers(v, protocol, margin) -> str:
+    d = _pairs(v)
+    if d is None or protocol is None:
+        return f"recorded {_verdict(v)}, no pair statistics"
+    ci = stats.median_interval(d, protocol[1])
+    shown = f"[{stats.pct(ci[0]):+.2f}%, {stats.pct(ci[1]):+.2f}%]" if ci else "none"
+    return (f"{stats.ab_verdict(d, protocol[1], margin)} (recorded {_verdict(v)}), median "
+            f"{stats.pct(stats.median(d)):+.2f}%, interval {shown}, {len(d)} pairs")
 
 
 def run(ctx):
@@ -121,14 +129,12 @@ def run(ctx):
     keys = ("min_benefit_pct", "max_perf_cost_pct", "max_size_cost_pct")
     if not all(number(g.get(k)) for k in keys):
         return out + [f"no-go: [gate_g] {', '.join(k for k in keys if not number(g.get(k)))} not finite numbers"]
-    try:
-        data = _compare(ctx)
-        cells, s2, size = data["cells"], data["stage_s2"], data["normalized_bytes"]
-        defects, lines, unsafe = data["defects"], data["lines"], data["unsafe_outside_ffi_isa"]
-        if not isinstance(cells, dict):
-            raise TypeError("cells is not an object")
-    except (json.JSONDecodeError, KeyError, StopIteration, TypeError) as e:
-        return out + [f"no-go: {INPUT} has no complete `compare` entry ({type(e).__name__}: {e})"]
+    data = (_entry(ctx, INPUT, "compare") or {}).get("data")
+    keys = ("cells", "stage_s2", "normalized_bytes", "defects", "lines", "unsafe_outside_ffi_isa")
+    if not (isinstance(data, dict) and all(k in data for k in keys) and isinstance(data["cells"], dict)):
+        return out + [f"no-go: {INPUT} has no complete `compare` entry (data with {', '.join(keys)}; cells an object)"]
+    cells, s2, size = data["cells"], data["stage_s2"], data["normalized_bytes"]
+    defects, lines, unsafe = data["defects"], data["lines"], data["unsafe_outside_ffi_isa"]
     if data.get("margin_pct") != g["max_perf_cost_pct"]:
         out.append(f"no-go: cells judged at margin {data.get('margin_pct')}, [gate_g] max_perf_cost_pct is "
                    f"{g['max_perf_cost_pct']}")
@@ -144,10 +150,15 @@ def run(ctx):
     missing = [c for c in gated if c not in cells]
     if missing:
         out.append(f"no-go: {len(missing)} of {len(gated)} gated cells have no verdict: {', '.join(missing)}")
-    out += [m for c in gated if c in cells and (m := _cost(c, cells[c], g["max_perf_cost_pct"]))]
+    protocol = _protocol(ctx)
+    if protocol is None:
+        out.append(f"no-go: {BUDGETS} [stages.S2] has no A/B protocol (perf_repetitions a positive integer, "
+                   "perf_confidence between 0 and 1)")
+    else:
+        out += [m for c in gated if c in cells and (m := _cost(c, cells[c], g["max_perf_cost_pct"], protocol))]
     if data.get("config_sha256") != config_sha:
         out.append(f"no-go: the cells were measured with another {CONFIG} (sha256 {data.get('config_sha256')})")
-    aa = _aa_entry(ctx) or {}
+    aa = _entry(ctx, AA, "bench") or {}
     aa_data = aa.get("data") if isinstance(aa.get("data"), dict) else {}
     proto = aa_data.get("protocol")
     precision = proto.get("precision_pct") if isinstance(proto, dict) else None
@@ -157,7 +168,8 @@ def run(ctx):
         out.append(f"no-go: the A/A precision +-{precision}% cannot resolve a margin of {g['max_perf_cost_pct']}% "
                    "(it must be at most half of it)")
     else:
-        held = {c.get("cell") for c in aa_data.get("cells") or [] if isinstance(c, dict) and c.get("ok") is True}
+        rows = aa_data.get("cells") if isinstance(aa_data.get("cells"), list) else []
+        held = {c["cell"] for c in rows if isinstance(c, dict) and isinstance(c.get("cell"), str) and c.get("ok") is True}
         short = [c for c in gated if c not in held]
         if short:
             out.append(f"no-go: the A/A run reached its precision in {len(gated) - len(short)} of {len(gated)} gated "
@@ -186,22 +198,22 @@ def run(ctx):
 
 
 def notes(ctx):
-    """The breadth of the decision, then each reported cell with its A/B numbers and A/A interval and each
-    pending cell; numbers recorded with another config are not shown. Nothing while the check is inactive
-    or the config is unreadable."""
+    """The breadth of the decision, then each reported cell with the A/B rule on its pairs and its A/A
+    interval, and each pending cell; numbers recorded with another config are not shown. Nothing while
+    the check is inactive or the config is unreadable."""
     if not ctx.exists(INPUT):
         return []
     classes = _classes(ctx)
     if isinstance(classes, str):
         return []
     split, sha, reason = classes
-    try:
-        data = _compare(ctx)
-    except (json.JSONDecodeError, KeyError, StopIteration, TypeError):
-        data = None
+    g = ctx.budgets().get("gate_g", {})
+    margin = g.get("max_perf_cost_pct") if number(g.get("max_perf_cost_pct")) else None
+    protocol = _protocol(ctx) if margin is not None else None
+    data = (_entry(ctx, INPUT, "compare") or {}).get("data")
     cells = data.get("cells") if isinstance(data, dict) and data.get("config_sha256") == sha else None
     cells = cells if isinstance(cells, dict) else {}
-    aa = _aa_entry(ctx) or {}
+    aa = _entry(ctx, AA, "bench") or {}
     aa_data = aa.get("data") if isinstance(aa.get("data"), dict) else {}
     this_config = aa.get("exit_code") == 0 and aa_data.get("config_sha256") == sha
     aa_cells = aa_data.get("cells") if this_config and isinstance(aa_data.get("cells"), list) else []
@@ -211,11 +223,11 @@ def notes(ctx):
            f"{len(split['reported'])} reported and {len(split['pending'])} not measured cells cannot block, "
            "and a go is no evidence about them"]
     for c in split["reported"]:
-        ab = (f"A/B {_verdict(cells[c])}, {_numbers(cells[c])}" if c in cells
-              else f"no verdict for this config in {INPUT}")
-        ci = _interval(aa_by.get(c))
+        ab = f"A/B {_numbers(cells[c], protocol, margin)}" if c in cells else f"no verdict for this config in {INPUT}"
+        ci = (aa_by.get(c) or {}).get("interval_pct")
+        ok = isinstance(ci, list) and len(ci) == 2 and all(number(x) and x > -100 for x in ci) and ci[0] <= ci[1]
         out.append(f"reported, cannot block: {c}: {ab}; A/A interval "
-                   + (f"[{ci[0]:+.2f}%, {ci[1]:+.2f}%]" if ci else "none for this config"))
+                   + (f"[{ci[0]:+.2f}%, {ci[1]:+.2f}%]" if ok else "none for this config"))
     out += [f"not measured, cannot block: {c} ({reason})" + (f"; its verdict in {INPUT} is ignored" if c in cells else "")
             for c in split["pending"]]
     return out
