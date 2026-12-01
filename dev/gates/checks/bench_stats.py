@@ -118,10 +118,11 @@ def run(ctx):
     for c in inputs.get("proc", []):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "status").write_bytes(bytes.fromhex(c["status_hex"]))
-            (Path(d) / "cgroup").write_bytes(c["cgroup"].encode("utf-8"))
-            got = [measure.cpu_list(measure._allowed(Path(d))), measure._cgroup(d)]
-        if got != [c["cpus"], c["group"]]:
-            out.append(f"proc {c['name']}: read {got}, recorded {[c['cpus'], c['group']]}")
+            (Path(d) / "cgroup").write_bytes(bytes.fromhex(c["cgroup_hex"]) if "cgroup_hex" in c else c["cgroup"].encode())
+            got = [measure.cpu_list(measure._allowed(Path(d))), measure._cgroup(d).encode("utf-8", "surrogateescape").hex()]
+        want = [c["cpus"], c["group_hex"] if "group_hex" in c else c["group"].encode().hex()]
+        if got != want:
+            out.append(f"proc {c['name']}: read {got}, recorded {want} (cgroup paths as hex bytes)")
     for c in inputs.get("arms", []):
         m = bench.arms_problem(Path(c["a"]), Path(c["b"]), c["sums_a"], c["sums_b"])
         out += [m] if m else []

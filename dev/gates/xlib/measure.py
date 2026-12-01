@@ -174,10 +174,15 @@ def cpu_list(cpus) -> str:
 
 
 def _cgroup(proc: str) -> str:
-    """The cgroup v2 path of /proc/<pid> or /proc/<pid>/task/<tid>: the rest of its `0::` line, colons and any
-    character but LF kept (str.splitlines would also break at U+2028 and others)."""
-    line = next((s for s in (_read(f"{proc}/cgroup") or "").split("\n") if s.startswith("0::")), "0::")
-    return line[3:]
+    """The cgroup v2 path of /proc/<pid> or /proc/<pid>/task/<tid>: the bytes after `0::` up to LF, as UTF-8
+    with surrogateescape (os.fsdecode on Linux), so no byte is lost or merged (colons, U+2028, trailing
+    spaces, bytes not UTF-8)."""
+    try:
+        raw = Path(proc, "cgroup").read_bytes()
+    except OSError:
+        return ""
+    line = next((s for s in raw.split(b"\n") if s.startswith(b"0::")), b"0::")
+    return line[3:].decode("utf-8", "surrogateescape")
 
 
 def _cgroup_cpus(group: str) -> str | None:

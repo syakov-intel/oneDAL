@@ -143,12 +143,24 @@ status_hex = "4e616d653a09776f726b65720a437075735f616c6c6f7765645f6c6973743a0930
 cgroup = "0::/user.slice/a\u2028b.scope\n"
 cpus = "0-95,192-287"
 group = "/user.slice/a\u2028b.scope"
+[[proc]]
+name = "trailing U+2028 and space in the cgroup path"
+status_hex = "4e616d653a09776f726b65720a437075735f616c6c6f7765645f6c6973743a09302d39352c3139322d3238370a"
+cgroup = "0::/user.slice/job\u2028 \n"
+cpus = "0-95,192-287"
+group = "/user.slice/job\u2028 "
+[[proc]]
+name = "a byte that is not UTF-8 in the cgroup path"
+status_hex = "4e616d653a09776f726b65720a437075735f616c6c6f7765645f6c6973743a09302d39352c3139322d3238370a"
+cgroup_hex = "303a3a2f757365722e736c6963652f61ff622e73636f70650a"
+cpus = "0-95,192-287"
+group_hex = "2f757365722e736c6963652f61ff622e73636f7065"
 '''
 
 [case.pass]
 
 [case.fail_proc_mismatch]
-expect = ["proc wrong mask: read ['96-191', '/user.slice/my:job.scope'], recorded ['0-1', '/user.slice/my:job.scope']"]
+expect = ["proc wrong mask: read ['96-191', '2f757365722e736c6963652f6d793a6a6f622e73636f7065'], recorded ['0-1', '2f757365722e736c6963652f6d793a6a6f622e73636f7065'] (cgroup paths as hex bytes)"]
 [case.fail_proc_mismatch.files]
 'inputs.toml' = '''
 [protocol]
