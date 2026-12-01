@@ -15,7 +15,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A3 | ADR template, when-to-write rule, immutability of accepted ADRs | gate | `docs/adr/README.md`; `x check adr_index` (base comparison) |
 | A3 | At most one ADR per tracer or slice | invariant | charter, slice template; review |
 | A3 | ADRs 0001, 0002, 0004 at E4; 0009 drafted at E6; 0010 supersedes 0001; 0011 supersedes 0010 | ADR | `docs/adr/` |
-| A3 | ADR 0003 (Accepted at T0); 0005, 0006, 0007, 0008; 0009 final | ADR; deferred | `docs/adr/`; T1, T2, T3, G and T6, T5 |
+| A3 | ADR 0012 (Accepted at T0, supersedes 0003); 0005, 0006, 0007, 0008; 0009 final | ADR; deferred | `docs/adr/`; T1, T2, T3, G and T6, T5 |
 | A3 | Reuse versus invent, from an inventory regenerated at the pin | ADR, gate | ADR 0002; `x check inventory`; `dev/gates/tools/reuse_inventory.py` |
 | A3 | IPP use confirmed at the pin | gate | `dev/gates/reuse-inventory.md` (IPP section), `x check inventory` |
 | A3 | Shims wrap `service_*`, MKL and reference variants | invariant, gate | ADR 0002; T3 gate (MKL and OpenBLAS) |
@@ -57,12 +57,12 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | B2 | Stages S1 to S4 with rollback; done only at S4; deletion per platform | invariant, gate | charter "Stages"; slice template; T5, T6 |
 | B3 | Acceptance criteria per stage | gate | charter table; `[stages.*]` in `budgets.toml`; T0 checks |
 | B3 | Public symbols: the full export list, exported kernel classes kept as adapters (C8) | ADR, gate | ADR 0004; `dev/gates/baselines/T0.json`; `x build` and `x check identity`, `baseline`; T5 gate |
-| B3 | Budgets frozen per stage before measuring; A/A shows precision only | gate | `x check budgets` (`status`: S1 frozen, S2 to S4 proposed); `x bench`, `x check bench_stats` |
+| B3 | Budgets frozen per stage before measuring; A/A shows precision only | gate | `x check budgets` (`status`: S1 to S4 frozen); `x bench`, `x check bench_stats`, `bench_config` |
 | B3 | Every gate is one `x` invocation, exit 0 or 1, one results JSON | invariant | ADR 0011; charter |
 | B4 | Tracer ladder with questions, gates and kill criteria | gate | `dev/rust-migration/tracers/` |
 | B4 | T2 and T3 standalone; Make and Bazel share sources and flags from T1 | invariant | T1, T2, T3 |
 | B4 | Each tracer: results JSON, at most one ADR, review, no net growth of `AGENTS.md` | invariant | charter "How to work" |
-| B4 | Rust versus C++ decided by evidence; a tie favors C++ | gate, ADR | T4c, gate G; `x check gate_g`; `[gate_g]` (proposed); ADR 0003, 0008 |
+| B4 | Rust versus C++ decided by evidence; a tie favors C++ | gate, ADR | T4c, gate G; `x check gate_g`; `[gate_g]` (frozen); ADR 0012, 0008 |
 | B4 | Reordered reductions recorded in the spec | invariant | spec template; `rust/AGENTS.md` |
 | B4 | Reduce shim keeps the legacy partition and join order | deferred | T3 gate; covariance spec P13 |
 | B4 | Shims for every service the kernel uses; known legacy behaviours fixed only as a separate gated change | invariant; deferred | plan.md B2; T3, T4a; slice template |

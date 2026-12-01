@@ -61,7 +61,7 @@ check. At most one per tracer or slice.
 |---|---|
 | 0001 Agentic-first process, budgets, cross-vendor review | E4 |
 | 0002 Reuse versus invent | E4 |
-| 0003 Go/no-go thresholds for Rust versus C++ (predeclared) | T0 |
+| 0003 Go/no-go thresholds for Rust versus C++ (predeclared); superseded at 60 pairs by 0012 | T0 |
 | 0004 Interface direction: oneDAL interfaces first, DAAL as a thin adapter | E4, confirmed T0 |
 | 0005 Rust runtime, panic policy and link model | T1 |
 | 0006 ISA specialization strategy | T2 |
@@ -283,7 +283,11 @@ Decided on 30 Nov 2026:
   miss move into reported classes of `dev/gates/bench/covariance.toml`, a rule by thread count and
   shape fixed in the config before the confirming A/A run, which must then pass in every gated
   cell; the +-1 % target is unchanged. Accepted limit: S2 to S4 gate no regression in a reported
-  class; gate G still counts those cells (ADR 0003, rule 1). Not taken: C and D alone.
+  class; gate G still counts those cells (ADR 0012, rule 1). Not taken: C and D alone. Applied:
+  pinning and huge pages helped some cells and hurt others, so neither is used; the classes are 96
+  threads, tall, medium and wide at 32, tall and wide at 8, small and tall at 1 (commit 362d357fe
+  gives the tuning runs); the A/A run at 3ac4d87d6 reaches +-1 % in all 22 gated cells and in 21 of
+  the 38 reported ones (`dev/gates/results/T0.json`).
 - D7, repetitions of S2 to S4: option A, `perf_repetitions = 60`, the A/A run's pairs too. Not
   taken: B, C.
 - D5, `[gate_g]`: option B, frozen with S2 to S4 once `x bench` passes its gate (`budgets.toml`;

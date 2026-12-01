@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Gate G (T0, ADR 0003): Rust is a go only if T4c's comparison meets the frozen [gate_g]; a tie favors C++.
+"""Gate G (T0, ADR 0012): Rust is a go only if T4c's comparison meets the frozen [gate_g]; a tie favors C++.
 
 Inactive until dev/gates/results/T4c.json exists. Its `compare` entry holds, for the Rust arm against
 the C++ arm: `margin_pct`, `config_sha256` and the A/B verdict of every cell of the grid in
