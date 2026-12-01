@@ -15,7 +15,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A3 | ADR template, when-to-write rule, immutability of accepted ADRs | gate | `docs/adr/README.md`; `x check adr_index` (base comparison) |
 | A3 | At most one ADR per tracer or slice | invariant | charter, slice template; review |
 | A3 | ADRs 0001, 0002, 0004 at E4; 0009 drafted at E6; 0010 supersedes 0001; 0011 supersedes 0010 | ADR | `docs/adr/` |
-| A3 | ADR 0012 (Accepted at T0, supersedes 0003); 0005, 0006, 0007, 0008; 0009 final | ADR; deferred | `docs/adr/`; T1, T2, T3, G and T6, T5 |
+| A3 | ADR 0013 (Accepted, supersedes 0012, which superseded 0003 at T0); 0005, 0006, 0007, 0008; 0009 final | ADR; deferred | `docs/adr/`; T1, T2, T3, G and T6, T5 |
 | A3 | Reuse versus invent, from an inventory regenerated at the pin | ADR, gate | ADR 0002; `x check inventory`; `dev/gates/tools/reuse_inventory.py` |
 | A3 | IPP use confirmed at the pin | gate | `dev/gates/reuse-inventory.md` (IPP section), `x check inventory` |
 | A3 | Shims wrap `service_*`, MKL and reference variants | invariant, gate | ADR 0002; T3 gate (MKL and OpenBLAS) |
@@ -62,7 +62,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | B4 | Tracer ladder with questions, gates and kill criteria | gate | `dev/rust-migration/tracers/` |
 | B4 | T2 and T3 standalone; Make and Bazel share sources and flags from T1 | invariant | T1, T2, T3 |
 | B4 | Each tracer: results JSON, at most one ADR, review, no net growth of `AGENTS.md` | invariant | charter "How to work" |
-| B4 | Rust versus C++ decided by evidence; a tie favors C++ | gate, ADR | T4c, gate G; `x check gate_g`; `[gate_g]` (frozen); ADR 0012, 0008 |
+| B4 | Rust versus C++ decided by evidence on the gated cells; a tie favors C++ | gate, ADR | T4c, gate G; `x check gate_g` (reported and pending cells as notes); `[gate_g]` (frozen); ADR 0013, 0008 |
 | B4 | Reordered reductions recorded in the spec | invariant | spec template; `rust/AGENTS.md` |
 | B4 | Reduce shim keeps the legacy partition and join order | deferred | T3 gate; covariance spec P13 |
 | B4 | Shims for every service the kernel uses; known legacy behaviours fixed only as a separate gated change | invariant; deferred | plan.md B2; T3, T4a; slice template |

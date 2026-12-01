@@ -1,5 +1,5 @@
-# Fixtures of `x check gate_g`, run by `x check --fixtures` (format: dev/gates/README.md).
-# T4c.json is the comparison of the Rust and C++ arms as ADR 0003 names its inputs.
+# Fixtures of `x check gate_g` (format: dev/gates/README.md); T4c.json as ADR 0013 names its inputs.
+# Grid: 2 gated cells (t1), 2 reported (t96, one short of +-1 % in the A/A run), 4 pending (sse2).
 
 [common.files]
 'tree/dev/gates/budgets.toml' = '''
@@ -11,27 +11,215 @@ max_perf_cost_pct = 2
 max_size_cost_pct = 0.1
 '''
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 'tree/dev/gates/bench/covariance.toml' = '''
 [protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
 seed = 1
 [shapes]
+small = [1000, 16]
 tall = [1000000, 32]
 [isa]
+sse2 = "SSE4_2"
 avx512 = "AVX512"
+[pending]
+isas = ["sse2"]
+reason = "pending dispatcher fix"
+[reported]
+reason = "a regime the runner does not resolve to +-1 %"
+[[reported.class]]
+threads = [96]
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
 [runner.pinning]
 "1" = ["--physcpubind=96"]
 "96" = ["--physcpubind=96-191"]
 [[grid]]
-shapes = ["tall"]
+shapes = ["small", "tall"]
 threads = [1, 96]
 dtypes = ["f64"]
-isas = ["avx512"]
+isas = ["sse2", "avx512"]
 options = ["cov"]
 '''
 'tree/dev/gates/results/T0.json' = '''
-{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "protocol": {"precision_pct": 1.0}, "cells": [{"cell": "tall.f64.avx512.t1.cov", "ok": true}, {"cell": "tall.f64.avx512.t96.cov", "ok": true}]}}]}
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "protocol": {"precision_pct": 1.0}, "cells": [{"cell": "small.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.3, 0.4]}, {"cell": "small.f64.avx512.t96.cov", "gated": false, "ok": true, "interval_pct": [-0.6, 0.9]}, {"cell": "tall.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.5, 0.6]}, {"cell": "tall.f64.avx512.t96.cov", "gated": false, "ok": false, "interval_pct": [-2.28, 2.62]}], "not_measured": {"cells": ["small.f64.sse2.t1.cov", "small.f64.sse2.t96.cov", "tall.f64.sse2.t1.cov", "tall.f64.sse2.t96.cov"]}}}]}
+'''
+
+# A reported cell short of +-1 % in the A/A run and the pending cells do not block a go.
+[case.pass_go]
+notes = [
+    "breadth: 2 of the 8 cells of the grid are gated and decide; 2 reported and 4 not measured cells cannot block, and a go is no evidence about them",
+    "reported, cannot block: tall.f64.avx512.t96.cov: A/B pass, median +0.10%, interval [-0.50%, +0.70%]; A/A interval [-2.28%, +2.62%]",
+    "not measured, cannot block: small.f64.sse2.t1.cov (pending dispatcher fix)",
+]
+
+# A reported cell's cost is shown with its numbers and cannot block.
+[case.pass_reported_cost]
+notes = [
+    "reported, cannot block: small.f64.avx512.t96.cov: A/B fail, median +4.00%, interval [+3.10%, +5.20%]",
+    "reported, cannot block: tall.f64.avx512.t96.cov: A/B inconclusive, median +1.50%, interval [-0.40%, +3.90%]",
+]
+[case.pass_reported_cost.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "fail", "median_pct": 4.0, "interval_pct": [3.1, 5.2]}, "tall.f64.avx512.t96.cov": {"verdict": "inconclusive", "median_pct": 1.5, "interval_pct": [-0.4, 3.9]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.pass_reported_cell_left_out]
+notes = [
+    "reported, cannot block: tall.f64.avx512.t96.cov: no verdict in dev/gates/results/T4c.json; A/A interval [-2.28%, +2.62%]",
+]
+[case.pass_reported_cell_left_out.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.pass_pending_verdict_ignored]
+notes = [
+    "not measured, cannot block: small.f64.sse2.t1.cov (pending dispatcher fix); its verdict in dev/gates/results/T4c.json is ignored",
+]
+[case.pass_pending_verdict_ignored.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}, "small.f64.sse2.t1.cov": {"verdict": "fail", "median_pct": 9.0, "interval_pct": [8.0, 10.0]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.pass_inactive]
+[case.pass_inactive.files]
+'tree/dev/gates/results/T4c.json' = false
+
+[case.fail_inconclusive_cell]
+expect = ["no-go: performance cost in gated cell tall.f64.avx512.t1.cov (inconclusive; an inconclusive gated cell counts)"]
+[case.fail_inconclusive_cell.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "inconclusive", "median_pct": 1.2, "interval_pct": [-0.3, 2.6]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_gated_cost]
+expect = ["no-go: performance cost in gated cell small.f64.avx512.t1.cov (fail;"]
+[case.fail_gated_cost.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "fail", "median_pct": 3.0, "interval_pct": [2.4, 3.7]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_gated_cell_left_out]
+expect = ["no-go: 1 of 2 gated cells have no verdict: tall.f64.avx512.t1.cov"]
+[case.fail_gated_cell_left_out.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+# A bare verdict string carries no numbers and is not a verdict.
+[case.fail_verdict_not_an_object]
+expect = ["no-go: performance cost in gated cell small.f64.avx512.t1.cov (no verdict; an inconclusive gated cell counts)"]
+[case.fail_verdict_not_an_object.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_unknown_cell]
+expect = ["no-go: dev/gates/results/T4c.json judges 1 cells the grid of dev/gates/bench/covariance.toml does not have: wide.f64.avx512.t1.cov"]
+[case.fail_unknown_cell.files]
+'tree/dev/gates/results/T4c.json' = '''
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}, "wide.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0, "interval_pct": [-1, 1]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+'''
+
+[case.fail_aa_gated_imprecise]
+expect = ["no-go: the A/A run reached its precision in 1 of 2 gated cells; not measured or imprecise: tall.f64.avx512.t1.cov"]
+[case.fail_aa_gated_imprecise.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "protocol": {"precision_pct": 1.0}, "cells": [{"cell": "small.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.3, 0.4]}, {"cell": "tall.f64.avx512.t1.cov", "gated": true, "ok": false, "interval_pct": [-1.4, 0.6]}], "not_measured": {"cells": ["small.f64.sse2.t1.cov", "small.f64.sse2.t96.cov", "tall.f64.sse2.t1.cov", "tall.f64.sse2.t96.cov"]}}}]}
+'''
+
+[case.fail_aa_gated_not_measured]
+expect = ["no-go: the A/A run reached its precision in 1 of 2 gated cells; not measured or imprecise: small.f64.avx512.t1.cov"]
+[case.fail_aa_gated_not_measured.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "protocol": {"precision_pct": 1.0}, "cells": [{"cell": "tall.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.5, 0.6]}], "not_measured": {"cells": ["small.f64.sse2.t1.cov", "small.f64.sse2.t96.cov", "tall.f64.sse2.t1.cov", "tall.f64.sse2.t96.cov"]}}}]}
+'''
+
+# Any change to the config, a [reported] class included, unbinds both runs.
+[case.fail_config_changed_after_aa]
+expect = ["no-go: the cells were measured with another dev/gates/bench/covariance.toml", "no-go: no passing A/A run of this grid in dev/gates/results/T0.json"]
+[case.fail_config_changed_after_aa.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+seed = 1
+[shapes]
+small = [1000, 16]
+tall = [1000000, 32]
+[isa]
+sse2 = "SSE4_2"
+avx512 = "AVX512"
+[pending]
+isas = ["sse2"]
+reason = "pending dispatcher fix"
+[reported]
+reason = "a regime the runner does not resolve to +-1 %"
+[[reported.class]]
+threads = [96]
+shapes = ["small", "tall"]
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96"]
+"96" = ["--physcpubind=96-191"]
+[[grid]]
+shapes = ["small", "tall"]
+threads = [1, 96]
+dtypes = ["f64"]
+isas = ["sse2", "avx512"]
+options = ["cov"]
+'''
+
+[case.fail_invalid_config]
+expect = ["no-go: no gated cells: dev/gates/bench/covariance.toml is not a valid bench config"]
+[case.fail_invalid_config.files]
+'tree/dev/gates/bench/covariance.toml' = '''
+[protocol]
+pairs = 60
+confidence = 0.95
+precision_pct = 1.0
+warmup = 1
+warmup_s = 0.5
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+seed = 1
+[shapes]
+small = [1000, 16]
+tall = [1000000, 32]
+[isa]
+sse2 = "SSE4_2"
+avx512 = "AVX512"
+[pending]
+isas = ["sse2"]
+reason = "pending dispatcher fix"
+[runner]
+cpu_model = "Intel(R) Xeon(R) 6972P"
+[runner.pinning]
+"1" = ["--physcpubind=96"]
+"96" = ["--physcpubind=96-191"]
+[[grid]]
+shapes = ["small", "tall"]
+threads = [1, 96]
+dtypes = ["f64"]
+isas = ["sse2", "avx512"]
+options = ["cov"]
 '''
 
 [case.fail_no_aa]
@@ -39,33 +227,26 @@ expect = ["no-go: no passing A/A run of this grid in dev/gates/results/T0.json"]
 [case.fail_no_aa.files]
 'tree/dev/gates/results/T0.json' = false
 
+[case.fail_failed_aa]
+expect = ["no-go: no passing A/A run of this grid in dev/gates/results/T0.json"]
+[case.fail_failed_aa.files]
+'tree/dev/gates/results/T0.json' = '''
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 1, "data": {"config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "protocol": {"precision_pct": 1.0}, "cells": [{"cell": "small.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.3, 0.4]}, {"cell": "small.f64.avx512.t96.cov", "gated": false, "ok": true, "interval_pct": [-0.6, 0.9]}, {"cell": "tall.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.5, 0.6]}, {"cell": "tall.f64.avx512.t96.cov", "gated": false, "ok": false, "interval_pct": [-2.28, 2.62]}], "not_measured": {"cells": ["small.f64.sse2.t1.cov", "small.f64.sse2.t96.cov", "tall.f64.sse2.t1.cov", "tall.f64.sse2.t96.cov"]}}}]}
+'''
+
 [case.fail_negative_precision]
 expect = ["no-go: the A/A precision +--1.0% cannot resolve a margin of 2%"]
 [case.fail_negative_precision.files]
 'tree/dev/gates/results/T0.json' = '''
-{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "protocol": {"precision_pct": -1.0}}}]}
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "protocol": {"precision_pct": -1.0}, "cells": [{"cell": "small.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.3, 0.4]}, {"cell": "small.f64.avx512.t96.cov", "gated": false, "ok": true, "interval_pct": [-0.6, 0.9]}, {"cell": "tall.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.5, 0.6]}, {"cell": "tall.f64.avx512.t96.cov", "gated": false, "ok": false, "interval_pct": [-2.28, 2.62]}], "not_measured": {"cells": ["small.f64.sse2.t1.cov", "small.f64.sse2.t96.cov", "tall.f64.sse2.t1.cov", "tall.f64.sse2.t96.cov"]}}}]}
 '''
 
 [case.fail_coarse_aa]
 expect = ["no-go: the A/A precision +-5.0% cannot resolve a margin of 2%"]
 [case.fail_coarse_aa.files]
 'tree/dev/gates/results/T0.json' = '''
-{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "protocol": {"precision_pct": 5.0}}}]}
+{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "protocol": {"precision_pct": 5.0}, "cells": [{"cell": "small.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.3, 0.4]}, {"cell": "small.f64.avx512.t96.cov", "gated": false, "ok": true, "interval_pct": [-0.6, 0.9]}, {"cell": "tall.f64.avx512.t1.cov", "gated": true, "ok": true, "interval_pct": [-0.5, 0.6]}, {"cell": "tall.f64.avx512.t96.cov", "gated": false, "ok": false, "interval_pct": [-2.28, 2.62]}], "not_measured": {"cells": ["small.f64.sse2.t1.cov", "small.f64.sse2.t96.cov", "tall.f64.sse2.t1.cov", "tall.f64.sse2.t96.cov"]}}}]}
 '''
-
-# T0's A/A run may pass with pending cells left out; gate G still needs every cell of the grid.
-[case.fail_aa_cells_pending]
-expect = ["no-go: the A/A run reached its precision in 1 of 2 cells of the grid; 1 not measured or imprecise"]
-[case.fail_aa_cells_pending.files]
-'tree/dev/gates/results/T0.json' = '''
-{"name": "T0", "entries": [{"gate": "bench", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"icx": "2026.2.1"}, "exit_code": 0, "data": {"config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "protocol": {"precision_pct": 1.0}, "cells": [{"cell": "tall.f64.avx512.t1.cov", "ok": true}], "not_measured": {"cells": ["tall.f64.avx512.t96.cov"]}}}]}
-'''
-
-[case.pass_inactive]
-[case.pass_inactive.files]
-'tree/dev/gates/results/T4c.json' = false
-
-[case.pass_go]
 
 [case.fail_not_frozen]
 expect = ["no-go: dev/gates/budgets.toml [gate_g] is 'proposed', not frozen: no approved thresholds"]
@@ -83,98 +264,84 @@ max_size_cost_pct = 0.1
 expect = ["no-go: Rust is not better by 25% and 3 in defects or lines (a tie favors C++)"]
 [case.fail_tie.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 8, "cpp": 9}, "lines": {"rust": 990, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 8, "cpp": 9}, "lines": {"rust": 990, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_small_counts]
 expect = ["no-go: Rust is not better by 25% and 3 in defects or lines"]
 [case.fail_small_counts.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 0, "cpp": 2}, "lines": {"rust": 1000, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 0, "cpp": 2}, "lines": {"rust": 1000, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_worse_lines]
 expect = ["no-go: Rust is worse in lines by 25% and 3"]
 [case.fail_worse_lines.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 1400, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
-'''
-
-[case.fail_inconclusive_cell]
-expect = ["no-go: performance cost in tall.f64.avx512.t96.cov (inconclusive; an inconclusive cell counts)"]
-[case.fail_inconclusive_cell.files]
-'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "inconclusive"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
-'''
-
-[case.fail_cell_left_out]
-expect = ["no-go: the cells are not the grid of dev/gates/bench/covariance.toml (1 missing, 0 unknown)"]
-[case.fail_cell_left_out.files]
-'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 1400, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_static_size_left_out]
 expect = ["no-go: no size of libonedal_core.a for both arms"]
 [case.fail_static_size_left_out.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100000}, "cpp": {"libonedal_core.so": 100000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100000}, "cpp": {"libonedal_core.so": 100000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_margin]
 expect = ["no-go: cells judged at margin 5, [gate_g] max_perf_cost_pct is 2"]
 [case.fail_margin.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 5, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 5, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_s2]
 expect = ["no-go: the cpp arm does not pass [stages.S2]"]
 [case.fail_s2.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": false}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": false}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_size]
 expect = ["no-go: size cost in libonedal_core.so: 100200 bytes against 100000, above +0.1%"]
 [case.fail_size.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100200, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100200, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_stale_config]
 expect = ["no-go: the cells were measured with another dev/gates/bench/covariance.toml (sha256 old)"]
 [case.fail_stale_config.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "old", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "old", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_negative_size]
 expect = ["no-go: no size of libonedal_core.so for both arms"]
 [case.fail_negative_size.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": -1, "libonedal_core.a": 60000}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": -1, "libonedal_core.a": 60000}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_fraction_size]
 expect = ["no-go: no size of libonedal_core.so for both arms"]
 [case.fail_fraction_size.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 0.5, "libonedal_core.a": 60000}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 0.5, "libonedal_core.a": 60000}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_negative_defects]
 expect = ["no-go: defects and lines must be non-negative integers for both arms"]
 [case.fail_negative_defects.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": -3, "cpp": 0}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": -3, "cpp": 0}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 0}}]}
 '''
 
 [case.fail_unsafe]
 expect = ["no-go: 12 unsafe lines outside rust/ffi and rust/isa"]
 [case.fail_unsafe.files]
 'tree/dev/gates/results/T4c.json' = '''
-{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "88e55b6b7ebab14af0155cd1b606ff06b985d22c13713b97c4d5ca33b01900cd", "cells": {"tall.f64.avx512.t1.cov": "pass", "tall.f64.avx512.t96.cov": "pass"}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 12}}]}
+{"name": "T4c", "entries": [{"gate": "compare", "sha": "0000000000000000000000000000000000000000", "dirty": false, "toolchain": {"rustc": "1.100.1"}, "exit_code": 0, "data": {"margin_pct": 2, "config_sha256": "ca0c4bca66f41974a8247a585ce13ef089c28a382c57fa6c08eee225263440a1", "cells": {"small.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": -0.2, "interval_pct": [-0.6, 0.3]}, "tall.f64.avx512.t1.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.4, 0.5]}, "small.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.3, "interval_pct": [-0.9, 1.2]}, "tall.f64.avx512.t96.cov": {"verdict": "pass", "median_pct": 0.1, "interval_pct": [-0.5, 0.7]}}, "stage_s2": {"rust": true, "cpp": true}, "normalized_bytes": {"rust": {"libonedal_core.so": 100050, "libonedal_core.a": 60030}, "cpp": {"libonedal_core.so": 100000, "libonedal_core.a": 60000}}, "defects": {"rust": 4, "cpp": 9}, "lines": {"rust": 900, "cpp": 1000}, "unsafe_outside_ffi_isa": 12}}]}
 '''
 
 [case.fail_no_compare]

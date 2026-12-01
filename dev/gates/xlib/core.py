@@ -269,6 +269,7 @@ class Check:
     run: Callable[[Ctx], list[str]]
     tree: bool
     runs_in: str = ""
+    notes: Callable[[Ctx], list[str]] | None = None  # lines shown beside the verdict; they never fail it
 
 
 def discover() -> list[Check]:
@@ -280,12 +281,13 @@ def discover() -> list[Check]:
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         doc = (mod.__doc__ or "").strip().splitlines()[0] if mod.__doc__ else ""
-        checks.append(Check(path.stem, doc, mod.run, getattr(mod, "TREE_CHECK", True), getattr(mod, "RUNS_IN", "")))
+        checks.append(Check(path.stem, doc, mod.run, getattr(mod, "TREE_CHECK", True), getattr(mod, "RUNS_IN", ""),
+                            getattr(mod, "notes", None)))
     return checks
 
 
 CASE_NAME = re.compile(r"^(pass|fail)(_[a-z0-9]+)*$")
-CASE_KEYS = {"expect", "changes", "files"}
+CASE_KEYS = {"expect", "notes", "changes", "files"}
 
 
 def _case_path(p: str) -> bool:
@@ -294,7 +296,7 @@ def _case_path(p: str) -> bool:
 
 
 def load_cases(path: Path) -> dict[str, dict]:
-    """fixtures/<check>/cases.toml -> {name: {"expect": [...], "files": {path: text}}}.
+    """fixtures/<check>/cases.toml -> {name: {"expect": [...], "notes": [...], "files": {path: text}}}.
 
     A case is [common] plus its own keys: `files` adds or replaces files (false drops a common
     one), `changes` replaces the common list and becomes changes.txt.
@@ -319,10 +321,12 @@ def load_cases(path: Path) -> dict[str, dict]:
         for p, t in files.items():
             if not _case_path(p) or not (isinstance(t, str) or t is False):
                 raise GateError(f"{rel}: case {name}: {p!r} must be a relative path to a string or false")
-        expect = case.get("expect", [])
-        if not isinstance(expect, list) or not all(isinstance(e, str) and e.strip() for e in expect):
-            raise GateError(f"{rel}: case {name}: expect is a list of non-empty strings")
-        out[name] = {"expect": expect, "files": {p: t for p, t in files.items() if t is not False}}
+        for key in ("expect", "notes"):
+            v = case.get(key, [])
+            if not isinstance(v, list) or not all(isinstance(e, str) and e.strip() for e in v):
+                raise GateError(f"{rel}: case {name}: {key} is a list of non-empty strings")
+        out[name] = {"expect": case.get("expect", []), "notes": case.get("notes", []),
+                     "files": {p: t for p, t in files.items() if t is not False}}
     return out
 
 
@@ -373,7 +377,8 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
 
 def run_fixtures(checks: list[Check], only: set[str] | None = None) -> int:
     """Run each check on the cases of fixtures/<check>/cases.toml, each written to a scratch
-    directory; a pass case must report nothing, a fail case every line of its expect."""
+    directory; a pass case must report nothing, a fail case every line of its expect, and the
+    check's notes every line of the case's notes."""
     bad = 0
     names = {c.name for c in checks}
     for entry in sorted(FIXTURES_DIR.iterdir()):
@@ -403,12 +408,14 @@ def run_fixtures(checks: list[Check], only: set[str] | None = None) -> int:
                 print(f"FAIL {label}: a fail case, and only a fail case, names its expected messages in expect")
                 bad += 1
                 continue
+            want_notes, notes = cases[name]["notes"], []
             tmp = Path(tempfile.mkdtemp(prefix="x-case-"))
             try:
                 write_case(cases[name], tmp / name)
                 ctx, cleanup = fixture_ctx(tmp / name)
                 try:
                     msgs = chk.run(ctx)
+                    notes = chk.notes(ctx) if chk.notes else []
                 finally:
                     cleanup()
             except Exception as e:  # noqa: BLE001
@@ -422,6 +429,10 @@ def run_fixtures(checks: list[Check], only: set[str] | None = None) -> int:
                 missing = [e for e in expect if e not in joined]
                 ok = not missing and not joined.startswith("error:")
                 why = "check passed" if not msgs else f"missing expected {missing}; got: {joined}"
+            unseen = [n for n in want_notes if n not in "\n".join(notes)]
+            if ok and (unseen or (want_notes and not chk.notes)):
+                ok, why = False, (f"missing expected notes {unseen}; notes: {' | '.join(notes)}" if chk.notes
+                                  else "notes expected, but the check has no notes()")
             print(f"{'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f": {why}"))
             bad += 0 if ok else 1
     return bad

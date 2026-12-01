@@ -61,7 +61,7 @@ check. At most one per tracer or slice.
 |---|---|
 | 0001 Agentic-first process, budgets, cross-vendor review | E4 |
 | 0002 Reuse versus invent | E4 |
-| 0003 Go/no-go thresholds for Rust versus C++ (predeclared); superseded at 60 pairs by 0012 | T0 |
+| 0003 Go/no-go thresholds for Rust versus C++ (predeclared); superseded at 60 pairs by 0012, then by 0013 (gated cells decide) | T0 |
 | 0004 Interface direction: oneDAL interfaces first, DAAL as a thin adapter | E4, confirmed T0 |
 | 0005 Rust runtime, panic policy and link model | T1 |
 | 0006 ISA specialization strategy | T2 |
@@ -267,12 +267,26 @@ Reordered reductions are a numerical-contract choice, recorded in the spec.
 
 ## B6. Open decisions (owner)
 
-Raised by T0 (`dev/gates/results/T0.json`): none open; D5 to D7 are decided below.
+Raised by T0 (`dev/gates/results/T0.json`): none open; D5 to D9 are decided below.
 
 Open follow-up: the dispatcher fix of D3, a separate C++ change with its own gate and review, after
 T0. It lets the host policy's CPU-extension limit reach the batch covariance kernel through the
 universal-SPMD dispatcher (T0.md, Commands); the sse2 and avx2 cells then leave `[pending]` in
-`dev/gates/bench/covariance.toml` and the A/A run is repeated. Gate G needs those cells.
+`dev/gates/bench/covariance.toml` and the A/A run is repeated. Until then gate G lists them as not
+measured (D9).
+
+Decided on 1 Dec 2026:
+
+- D9, gate G: gated cells decide. Gate G judges the gated cells only; reported cells are shown
+  beside the decision with their numbers and pending cells are listed, and neither blocks it. The
+  decision is as broad as the gated coverage and no evidence about the other cells. ADR 0013
+  supersedes 0012 with this rule; thresholds unchanged.
+- D8, more isolation first: benchmark windows may also move `system.slice`, `user.slice` and the
+  other non-benchmark cgroups off socket 1 (runtime `AllowedCPUs`, as for Kubernetes), the benchmark
+  running in its own unit on socket 1; the slow modes (tall at every thread count, small.f32.t1
+  bimodal) are investigated; driver and protocol changes are allowed if applied by rule, never per
+  cell. The new gating rule is fixed in the config before one confirming A/A run; classes still
+  short stay reported, the lost coverage stated in T0.md.
 
 Decided on 30 Nov 2026:
 
@@ -283,7 +297,7 @@ Decided on 30 Nov 2026:
   miss move into reported classes of `dev/gates/bench/covariance.toml`, a rule by thread count and
   shape fixed in the config before the confirming A/A run, which must then pass in every gated
   cell; the +-1 % target is unchanged. Accepted limit: S2 to S4 gate no regression in a reported
-  class; gate G still counts those cells (ADR 0012, rule 1). Not taken: C and D alone. Applied:
+  class; gate G counted those cells (ADR 0012, rule 1) until D9. Not taken: C and D alone. Applied:
   pinning and huge pages helped some cells and hurt others, so neither is used; the classes are 96
   threads, tall, medium and wide at 32, tall and wide at 8, small and tall at 1 (commit 362d357fe
   gives the tuning runs); the A/A run at 3ac4d87d6 reaches +-1 % in all 22 gated cells and in 21 of

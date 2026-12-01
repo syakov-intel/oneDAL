@@ -43,7 +43,8 @@ None, or the numbers of the ADRs this one replaces.
 | [0009](0009-color-zones.md) | Color zones, promotion rule and enforced mode | Proposed |
 | [0010](0010-agentic-first-process-and-confined-review.md) | Agentic-first process, budgets and confined cross-vendor review | Superseded by 0011 |
 | [0011](0011-review-ends-only-at-agree.md) | Agentic-first process, budgets and cross-vendor review that ends only at AGREE | Accepted |
-| [0012](0012-go-no-go-thresholds-at-60-pairs.md) | Go/no-go thresholds for Rust versus C++, at 60 pairs per cell | Accepted |
+| [0012](0012-go-no-go-thresholds-at-60-pairs.md) | Go/no-go thresholds for Rust versus C++, at 60 pairs per cell | Superseded by 0013 |
+| [0013](0013-go-no-go-judged-on-gated-cells.md) | Go/no-go for Rust versus C++, judged on gated cells | Accepted |
 <!-- index:end -->
 
 Planned, written by their tracer (`dev/rust-migration/charter.md`): 0005 Rust runtime, panic policy and link model (T1); 0006 ISA specialization strategy (T2); 0007 threading, reduction and BLAS through a C shim (T3); 0008 go/no-go per platform (gate G, then T6). 0009 is final at T5.

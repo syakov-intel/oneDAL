@@ -25,9 +25,9 @@ reason = "E1 applies PR 3938: a trailing color on every rule; .github/CODEOWNERS
 [[change]]
 path = "dev/gates/budgets.toml"
 old = "(absent)"
-new = "66e0ee4fbf45c59d03e59f45f44be6999373ef3683f798a8f2deeb1f620a59af"
-since = "083872fd8de536af06f3ebbba084e33e4f3520cd71f28cbb420b3367f20e23e3"
-reason = "Owner decision of 30 Nov 2026 (plan.md B6, D5 and D7), applied once x bench passed its gate (the A/A run at 3ac4d87d6 in dev/gates/results/T0.json): [stages.S2] to [stages.S4] and [gate_g] are frozen (status \"frozen\", frozen = true) with their proposed values (size +1 % for S2 and S3, +0.5 % for S4, clean build time +20 %, performance margin 2 %, peak memory, allocations and copies unchanged; gate G 25, 2 and 0.1), except perf_repetitions, 20 -> 60 in S2 to S4, the A/A run's pairs. accuracy_rel_tol stays \"unset\", listed in `deferred`: T4a sets it per dtype. Comments name ADR 0012, which supersedes 0003 at 60 pairs."
+new = "972466901f23d95df553102ed5b0c6d51e8134c87c1aa577385662a6c8286614"
+since = "66e0ee4fbf45c59d03e59f45f44be6999373ef3683f798a8f2deeb1f620a59af"
+reason = "Owner decision of 1 Dec 2026 (plan.md B6, D9): gate G is judged on gated cells only, ADR 0013 superseding 0012. Only two comments change: they name ADR 0013 instead of 0012 and say the performance cost is judged per gated cell. No value changes; [gate_g] stays frozen at 25, 2 and 0.1, the stage budgets as frozen."
 
 [[change]]
 path = "dev/gates/baselines/T0.json"

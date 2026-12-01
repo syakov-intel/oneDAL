@@ -13,26 +13,28 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Gate G (T0, ADR 0012): Rust is a go only if T4c's comparison meets the frozen [gate_g]; a tie favors C++.
+"""Gate G (T0, ADR 0013): Rust is a go only if T4c's comparison meets the frozen [gate_g] in the gated cells; a tie favors C++.
 
 Inactive until dev/gates/results/T4c.json exists. Its `compare` entry holds, for the Rust arm against
-the C++ arm: `margin_pct`, `config_sha256` and the A/B verdict of every cell of the grid in
-dev/gates/bench/covariance.toml (`cells`), whether each arm passes [stages.S2] (`stage_s2`), the
-normalized bytes of `libonedal_core.so` and `libonedal_core.a` per arm (`normalized_bytes`), the
-defects and lines per arm, and `unsafe_outside_ffi_isa`. The A/A entry `bench` of
-dev/gates/results/T0.json must have passed for that grid at a precision of at most half the margin,
-with every cell of the grid measured and within it (pending cells count against a go).
+the C++ arm: `margin_pct`, `config_sha256`, per measured cell of the grid in dev/gates/bench/covariance.toml
+(`cells`) the A/B `verdict` with `median_pct` and `interval_pct`, whether each arm passes [stages.S2]
+(`stage_s2`), the normalized bytes of `libonedal_core.so` and `libonedal_core.a` per arm
+(`normalized_bytes`), the defects and lines per arm, and `unsafe_outside_ffi_isa`. The A/A entry `bench`
+of dev/gates/results/T0.json must have passed with that config at a precision of at most half the
+margin, every gated cell within it. Only gated cells decide: notes() shows the cells of [reported]
+classes with their numbers and lists the cells of [pending] ISAs; neither blocks a go.
 Every message is a reason for a no-go.
 """
 
 import json
 
-from xlib.bench import CONFIG, cells as grid_cells
-from xlib.core import BUDGETS, sha256_text
+from xlib import bench
+from xlib.core import BUDGETS, GateError, sha256_text
 from xlib.stats import number
 
 INPUT = "dev/gates/results/T4c.json"
 AA = "dev/gates/results/T0.json"
+CONFIG = bench.CONFIG
 ARMS = ("rust", "cpp")
 LIBS = ("libonedal_core.so", "libonedal_core.a")
 
@@ -51,6 +53,40 @@ def _aa_entry(ctx) -> dict | None:
     return next((e for e in doc.get("entries", []) if isinstance(e, dict) and e.get("gate") == "bench"), None)
 
 
+def _classes(ctx) -> tuple[dict, str, str] | str:
+    """({"gated", "reported", "pending"} -> cell names in grid order, config sha256, why the pending ISAs
+    are not measured), or why there are no classes."""
+    if not ctx.exists(CONFIG):
+        return f"{CONFIG} is missing"
+    try:
+        cfg, sha = bench.read_config(lambda: ctx.text(CONFIG))
+    except GateError as e:
+        return f"{CONFIG} is not a valid bench config ({e})"
+    pend, reason = bench.pending(cfg)
+    out = {"gated": [], "reported": [], "pending": []}
+    for c in bench.cells(cfg):
+        out["pending" if c["isa"] in pend else "gated" if bench.gated(cfg, c) else "reported"].append(c["name"])
+    return out, sha, reason
+
+
+def _compare(ctx) -> dict:
+    """The `compare` entry's data; KeyError, StopIteration, TypeError or JSONDecodeError if there is none."""
+    doc = json.loads(ctx.text(INPUT))
+    return next(e["data"] for e in doc["entries"] if e.get("gate") == "compare")
+
+
+def _verdict(v) -> str:
+    return v.get("verdict", "no verdict") if isinstance(v, dict) else "no verdict"
+
+
+def _numbers(v) -> str:
+    v = v if isinstance(v, dict) else {}
+    m, ci = v.get("median_pct"), v.get("interval_pct")
+    shown = f"median {m:+.2f}%" if number(m) else "no median"
+    ok = isinstance(ci, list) and len(ci) == 2 and all(number(x) for x in ci)
+    return shown + (f", interval [{ci[0]:+.2f}%, {ci[1]:+.2f}%]" if ok else ", no interval")
+
+
 def run(ctx):
     if not ctx.exists(INPUT):
         return []
@@ -62,45 +98,57 @@ def run(ctx):
     if not all(number(g.get(k)) for k in keys):
         return out + [f"no-go: [gate_g] {', '.join(k for k in keys if not number(g.get(k)))} not finite numbers"]
     try:
-        doc = json.loads(ctx.text(INPUT))
-        data = next(e["data"] for e in doc["entries"] if e.get("gate") == "compare")
+        data = _compare(ctx)
         cells, s2, size = data["cells"], data["stage_s2"], data["normalized_bytes"]
         defects, lines, unsafe = data["defects"], data["lines"], data["unsafe_outside_ffi_isa"]
+        if not isinstance(cells, dict):
+            raise TypeError("cells is not an object")
     except (json.JSONDecodeError, KeyError, StopIteration, TypeError) as e:
         return out + [f"no-go: {INPUT} has no complete `compare` entry ({type(e).__name__}: {e})"]
     if data.get("margin_pct") != g["max_perf_cost_pct"]:
         out.append(f"no-go: cells judged at margin {data.get('margin_pct')}, [gate_g] max_perf_cost_pct is "
                    f"{g['max_perf_cost_pct']}")
-    grid = {c["name"] for c in grid_cells(ctx.toml(CONFIG))} if ctx.exists(CONFIG) else set()
-    if not grid or set(cells) != grid:
-        out.append(f"no-go: the cells are not the grid of {CONFIG} ({len(grid - set(cells))} missing, "
-                   f"{len(set(cells) - grid)} unknown)")
-    out += [f"no-go: performance cost in {c} ({v}; an inconclusive cell counts)" for c, v in sorted(cells.items())
-            if v != "pass"]
-    config_sha = sha256_text(ctx.text(CONFIG)) if ctx.exists(CONFIG) else None
+    classes = _classes(ctx)
+    if isinstance(classes, str):
+        return out + [f"no-go: no gated cells: {classes}"]
+    split, config_sha, _ = classes
+    gated = split["gated"]
+    unknown = sorted(set(cells) - {n for names in split.values() for n in names})
+    if unknown:
+        out.append(f"no-go: {INPUT} judges {len(unknown)} cells the grid of {CONFIG} does not have: "
+                   f"{', '.join(unknown)}")
+    missing = [c for c in gated if c not in cells]
+    if missing:
+        out.append(f"no-go: {len(missing)} of {len(gated)} gated cells have no verdict: {', '.join(missing)}")
+    out += [f"no-go: performance cost in gated cell {c} ({_verdict(cells[c])}; an inconclusive gated cell counts)"
+            for c in gated if c in cells and _verdict(cells[c]) != "pass"]
     if data.get("config_sha256") != config_sha:
         out.append(f"no-go: the cells were measured with another {CONFIG} (sha256 {data.get('config_sha256')})")
     aa = _aa_entry(ctx) or {}
-    precision = aa.get("data", {}).get("protocol", {}).get("precision_pct")
-    if aa.get("exit_code") != 0 or aa.get("data", {}).get("config_sha256") != config_sha:
+    aa_data = aa.get("data") if isinstance(aa.get("data"), dict) else {}
+    proto = aa_data.get("protocol")
+    precision = proto.get("precision_pct") if isinstance(proto, dict) else None
+    if aa.get("exit_code") != 0 or aa_data.get("config_sha256") != config_sha:
         out.append(f"no-go: no passing A/A run of this grid in {AA} (gate `bench`)")
     elif not (number(precision) and 0 < precision and 2 * precision <= g["max_perf_cost_pct"]):
         out.append(f"no-go: the A/A precision +-{precision}% cannot resolve a margin of {g['max_perf_cost_pct']}% "
                    "(it must be at most half of it)")
     else:
-        held = {c.get("cell") for c in aa["data"].get("cells") or [] if isinstance(c, dict) and c.get("ok") is True}
-        if grid - held:
-            out.append(f"no-go: the A/A run reached its precision in {len(grid & held)} of {len(grid)} cells of the "
-                       f"grid; {len(grid - held)} not measured or imprecise")
+        held = {c.get("cell") for c in aa_data.get("cells") or [] if isinstance(c, dict) and c.get("ok") is True}
+        short = [c for c in gated if c not in held]
+        if short:
+            out.append(f"no-go: the A/A run reached its precision in {len(gated) - len(short)} of {len(gated)} gated "
+                       f"cells; not measured or imprecise: {', '.join(short)}")
     out += [f"no-go: the {arm} arm does not pass [stages.S2] against the legacy kernel" for arm in ARMS
-            if s2.get(arm) is not True]
+            if not isinstance(s2, dict) or s2.get(arm) is not True]
     for lib in LIBS:
-        r, c = size.get("rust", {}).get(lib), size.get("cpp", {}).get(lib)
+        r, c = (size.get(a, {}).get(lib) if isinstance(size, dict) and isinstance(size.get(a), dict) else None
+                for a in ARMS)
         if not all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in (r, c)):
             out.append(f"no-go: no size of {lib} for both arms")
         elif r > c * (1 + g["max_size_cost_pct"] / 100):
             out.append(f"no-go: size cost in {lib}: {r} bytes against {c}, above +{g['max_size_cost_pct']}%")
-    if not all(isinstance(c.get(a), int) and not isinstance(c.get(a), bool) and c.get(a) >= 0
+    if not all(isinstance(c, dict) and isinstance(c.get(a), int) and not isinstance(c.get(a), bool) and c.get(a) >= 0
                for c in (defects, lines) for a in ARMS):
         return out + ["no-go: defects and lines must be non-negative integers for both arms"]
     verdicts = {m: _benefit(m, counts, g["min_benefit_pct"]) for m, counts in (("defects", defects), ("lines", lines))}
@@ -111,4 +159,36 @@ def run(ctx):
             if worse]
     if unsafe != 0:
         out.append(f"no-go: {unsafe} unsafe lines outside rust/ffi and rust/isa")
+    return out
+
+
+def notes(ctx):
+    """The breadth of the decision, then each reported cell with its A/B numbers and A/A interval and each
+    pending cell; nothing while the check is inactive or the config is unreadable."""
+    if not ctx.exists(INPUT):
+        return []
+    classes = _classes(ctx)
+    if isinstance(classes, str):
+        return []
+    split, _, reason = classes
+    try:
+        cells = _compare(ctx).get("cells")
+    except (json.JSONDecodeError, KeyError, StopIteration, TypeError, AttributeError):
+        cells = None
+    cells = cells if isinstance(cells, dict) else {}
+    aa_data = (_aa_entry(ctx) or {}).get("data")
+    aa_cells = aa_data.get("cells") if isinstance(aa_data, dict) and isinstance(aa_data.get("cells"), list) else []
+    aa = {c.get("cell"): c for c in aa_cells if isinstance(c, dict)}
+    total = sum(len(v) for v in split.values())
+    out = [f"breadth: {len(split['gated'])} of the {total} cells of the grid are gated and decide; "
+           f"{len(split['reported'])} reported and {len(split['pending'])} not measured cells cannot block, "
+           "and a go is no evidence about them"]
+    for c in split["reported"]:
+        ab = f"A/B {_verdict(cells[c])}, {_numbers(cells[c])}" if c in cells else f"no verdict in {INPUT}"
+        ci = (aa.get(c) or {}).get("interval_pct")
+        shown = (f"[{ci[0]:+.2f}%, {ci[1]:+.2f}%]" if isinstance(ci, list) and len(ci) == 2 and all(number(x) for x in ci)
+                 else "none")
+        out.append(f"reported, cannot block: {c}: {ab}; A/A interval {shown}")
+    out += [f"not measured, cannot block: {c} ({reason})" + (f"; its verdict in {INPUT} is ignored" if c in cells else "")
+            for c in split["pending"]]
     return out

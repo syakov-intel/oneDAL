@@ -84,7 +84,7 @@ red = [".github/CODEOWNERS", "SECURITY.md", "MAINTAINERS.md", "dev/gates/budgets
 "SECURITY.md" = "red"
 "MAINTAINERS.md" = "red"
 
-# Stage budgets (B3) and gate G thresholds (ADR 0012), frozen by the owner at T0 (plan.md B6).
+# Stage budgets (B3) and gate G thresholds (ADR 0013), frozen by the owner at T0 (plan.md B6).
 # "n/a" where a value does not apply; accuracy_rel_tol is deferred to T4a, which sets it per dtype.
 [stages.S1]
 status = "frozen"
@@ -141,7 +141,7 @@ peak_memory_growth_pct = 0
 extra_allocations = 0
 extra_copies = 0
 
-# Rust must show min_benefit_pct at no performance or size cost; a tie favors C++ (ADR 0012, T0).
+# Rust must show min_benefit_pct at no size cost and no performance cost in a gated cell; a tie favors C++ (ADR 0013).
 [gate_g]
 status = "frozen"
 frozen = true

@@ -7,7 +7,8 @@ Run `python dev/gates/x <verb>` from the repository root (Python 3.11+, standard
 A check is `checks/<name>.py`, found by name:
 
 - The first docstring line says what it enforces and since which step.
-- `run(ctx)` returns one message per violation; an empty list means the rule holds.
+- `run(ctx)` returns one message per violation; an empty list means the rule holds. An optional
+  `notes(ctx)` returns lines `x check` prints under the verdict, never a failure; each line of a fixture case's `notes` must appear in them.
 - `ctx` (`Ctx` in `xlib/core.py`) is the repository or a fixture case. Read files and changes
   through it (`files`, `text`, `toml`, `changes`, `base_text`); git-reading checks use `ctx.repo`.
 - `TREE_CHECK = False` keeps it out of `x check`; `RUNS_IN` names where it runs (`x check --list`).

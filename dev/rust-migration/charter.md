@@ -3,7 +3,8 @@
 ## Goal
 
 Move oneDAL CPU algorithm kernels off DAAL, behind oneDAL interfaces, with about zero regressions
-against today's DAAL-backed oneDAL. The language is decided by evidence at gate G: Rust, or modern
+against today's DAAL-backed oneDAL. The language is decided by evidence at gate G, judged on the
+gated cells only ([ADR 0013](../../docs/adr/0013-go-no-go-judged-on-gated-cells.md)): Rust, or modern
 C++ (a tie favors C++). Work is tracer first, then vertical slices. The full plan, with its review
 history, is [plan.md](plan.md); this charter is what an agent works from.
 
