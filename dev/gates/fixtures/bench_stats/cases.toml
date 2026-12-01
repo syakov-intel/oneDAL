@@ -131,9 +131,39 @@ config_sha256 = "c1"
 classes = [{ threads = [96] }]
 cells = [{ name = "tall.f64.avx512.t96.cov", shape = "tall", threads = 96 }]
 reported = []
+[[proc]]
+name = "thread name with a byte that is not UTF-8, colon in the cgroup path"
+status_hex = "4e616d653a0977ff6b0a53746174653a09532028736c656570696e67290a437075735f616c6c6f7765645f6c6973743a0939362d3139310a"
+cgroup = "0::/user.slice/my:job.scope\n"
+cpus = "96-191"
+group = "/user.slice/my:job.scope"
+[[proc]]
+name = "U+2028 in the cgroup path"
+status_hex = "4e616d653a09776f726b65720a437075735f616c6c6f7765645f6c6973743a09302d39352c3139322d3238370a"
+cgroup = "0::/user.slice/a\u2028b.scope\n"
+cpus = "0-95,192-287"
+group = "/user.slice/a\u2028b.scope"
 '''
 
 [case.pass]
+
+[case.fail_proc_mismatch]
+expect = ["proc wrong mask: read ['96-191', '/user.slice/my:job.scope'], recorded ['0-1', '/user.slice/my:job.scope']"]
+[case.fail_proc_mismatch.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[proc]]
+name = "wrong mask"
+status_hex = "4e616d653a0977ff6b0a53746174653a09532028736c656570696e67290a437075735f616c6c6f7765645f6c6973743a0939362d3139310a"
+cgroup = "0::/user.slice/my:job.scope\n"
+cpus = "0-1"
+group = "/user.slice/my:job.scope"
+'''
 
 [case.fail_aa_imprecise]
 expect = ["medium.f32.sse2.t96.cov: A/A interval", "exceeds +-1.0%"]

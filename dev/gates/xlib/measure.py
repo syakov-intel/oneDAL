@@ -174,8 +174,9 @@ def cpu_list(cpus) -> str:
 
 
 def _cgroup(proc: str) -> str:
-    """The cgroup v2 path of /proc/<pid> or /proc/<pid>/task/<tid>: the rest of its `0::` line, colons kept."""
-    line = next((s for s in (_read(f"{proc}/cgroup") or "").splitlines() if s.startswith("0::")), "0::")
+    """The cgroup v2 path of /proc/<pid> or /proc/<pid>/task/<tid>: the rest of its `0::` line, colons and any
+    character but LF kept (str.splitlines would also break at U+2028 and others)."""
+    line = next((s for s in (_read(f"{proc}/cgroup") or "").split("\n") if s.startswith("0::")), "0::")
     return line[3:]
 
 
@@ -193,7 +194,7 @@ def _cgroup_cpus(group: str) -> str | None:
 def _allowed(proc: Path) -> set[int]:
     """Cpus_allowed_list of a /proc/<pid> or /proc/<pid>/task/<tid> directory."""
     status = _read(str(proc / "status")) or ""
-    return _cpus(next((s.split(":", 1)[1] for s in status.splitlines() if s.startswith("Cpus_allowed_list:")), ""))
+    return _cpus(next((s.split(":", 1)[1] for s in status.split("\n") if s.startswith("Cpus_allowed_list:")), ""))
 
 
 def _cpus(text: str) -> set[int]:

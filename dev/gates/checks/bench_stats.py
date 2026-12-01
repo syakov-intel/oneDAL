@@ -25,14 +25,16 @@ A/B verdict out of the gate, not its run problems, and in an A/B run only after 
 with the same config (bench.exempt). A request for a gated ISA is honored only if
 the probe saw that kernel instantiation run (a pending ISA's probe is a note); a driver whose output
 is not one complete JSON line fails the run, and distinct A and B must map oneDAL libraries of
-different content (xlib/bench.py). The config's schema: check bench_config.
+different content (xlib/bench.py). The host conditions read a /proc status and cgroup file whatever bytes a
+thread name or a cgroup path holds (xlib/measure.py). The config's schema: check bench_config.
 """
 
 import math
+import tempfile
 import tomllib
 from pathlib import Path
 
-from xlib import bench, stats
+from xlib import bench, measure, stats
 from xlib.core import GateError
 
 # Inputs are measured pairs, which only x bench has; a fixture case records them in inputs.toml.
@@ -113,6 +115,13 @@ def run(ctx):
             bench.parse_run(c["name"], c["code"], c["out"])
         except GateError as e:
             out.append(str(e))
+    for c in inputs.get("proc", []):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "status").write_bytes(bytes.fromhex(c["status_hex"]))
+            (Path(d) / "cgroup").write_bytes(c["cgroup"].encode("utf-8"))
+            got = [measure.cpu_list(measure._allowed(Path(d))), measure._cgroup(d)]
+        if got != [c["cpus"], c["group"]]:
+            out.append(f"proc {c['name']}: read {got}, recorded {[c['cpus'], c['group']]}")
     for c in inputs.get("arms", []):
         m = bench.arms_problem(Path(c["a"]), Path(c["b"]), c["sums_a"], c["sums_b"])
         out += [m] if m else []
