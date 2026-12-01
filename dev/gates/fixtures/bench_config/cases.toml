@@ -45,6 +45,14 @@ options = ["cov_ac", "cor"]
 
 [case.pass]
 
+# Round 21 B1: x bench parses, records and confirms one read of the config, even if the file changes.
+[case.pass_one_read]
+[case.pass_one_read.files]
+'changed.toml' = '''
+[protocol]
+pairs = 20
+'''
+
 [case.pass_reported]
 [case.pass_reported.files]
 'tree/dev/gates/bench/covariance.toml' = '''

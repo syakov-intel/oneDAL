@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import artifacts, bench, preflight, results
-from .core import REPO, Ctx, GateError, sha256_text
+from .core import REPO, Ctx, GateError
 from .measure import capture, host_conditions, timed
 
 MAKE = ["make", "-f", "makefile", "daal", "oneapi_c", "PLAT=lnx32e"]
@@ -487,11 +487,11 @@ def bench_cmd(args, r: Run) -> int:
     _host(r)
     aa = not args.b  # A/A without --b; with --b an A/B run, refused below if both arms map the same libraries
     ctx = Ctx(root=REPO)
-    cfg = bench.load_config(ctx.text(bench.CONFIG))
+    cfg, config_sha = bench.read_config(lambda: ctx.text(bench.CONFIG))
     stage = _stage(ctx.budgets(), args.stage)
     protocol = cfg["protocol"] if aa else bench.ab_protocol(cfg["protocol"], stage, args.stage)
     data = r.data
-    data.update(mode="A/A" if aa else "A/B", config=bench.CONFIG, config_sha256=sha256_text(ctx.text(bench.CONFIG)),
+    data.update(mode="A/A" if aa else "A/B", config=bench.CONFIG, config_sha256=config_sha,
                 protocol=protocol, stage={"name": args.stage, **stage} if not aa else None,
                 host_before=host_conditions())
     if not aa:
@@ -514,7 +514,6 @@ def bench_cmd(args, r: Run) -> int:
     if skipped:
         print(f"x bench: {len(skipped)} of {len(grid)} cells (ISA {', '.join(sorted(pend))}) not measured: {reason}; "
               "they are no part of this gate")
-    config_sha = sha256_text(ctx.text(bench.CONFIG))
     reported = bench.exempt(cfg, todo, aa, _aa_entry(), config_sha)
     if reported:
         print(f"x bench: {len(reported)} cells measured and reported, not gated: {cfg['reported']['reason']}")

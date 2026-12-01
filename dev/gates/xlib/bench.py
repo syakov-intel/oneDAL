@@ -34,7 +34,7 @@ import zlib
 from pathlib import Path
 
 from . import stats
-from .core import REPO, GateError
+from .core import REPO, GateError, sha256_text
 from .measure import capture, timed
 
 CONFIG = "dev/gates/bench/covariance.toml"
@@ -228,6 +228,13 @@ def _reported_problems(t, shapes: dict, threads: set) -> list[str]:
     if not isinstance(t["reason"], str) or (classes and not t["reason"].strip()):
         bad.append(f"{CONFIG}: [reported] names classes without a reason")
     return bad
+
+
+def read_config(text_of) -> tuple[dict, str]:
+    """(config, sha256 of its text) from one call of text_of(): what x bench parses, records and checks the
+    A/A confirmation against is one snapshot of the file."""
+    text = text_of()
+    return load_config(text), sha256_text(text)
 
 
 def load_config(text: str) -> dict:

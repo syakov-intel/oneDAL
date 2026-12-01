@@ -24,7 +24,18 @@ measured cell gated (xlib/bench.py, config_problems). x bench runs nothing with 
 
 import tomllib
 
-from xlib.bench import CONFIG, config_problems
+from xlib.bench import CONFIG, config_problems, read_config
+from xlib.core import sha256_text
+
+
+def _one_read(ctx) -> list[str]:
+    """bench.read_config while the file changes after its first read (the case's changed.toml): the config
+    and the sha256 it gives must both be the first text's."""
+    texts = [ctx.text(CONFIG), (ctx.case / "changed.toml").read_text(encoding="utf-8")]
+    cfg, sha = read_config(lambda: texts.pop(0) if len(texts) > 1 else texts[0])
+    first = ctx.text(CONFIG)
+    return [] if (cfg, sha) == (tomllib.loads(first), sha256_text(first)) else [
+        "read_config: the config and its sha256 come from different reads of the file"]
 
 
 def run(ctx):
@@ -34,4 +45,7 @@ def run(ctx):
         cfg = tomllib.loads(ctx.text(CONFIG))
     except tomllib.TOMLDecodeError as e:
         return [f"{CONFIG}: {e}"]
-    return config_problems(cfg)
+    out = config_problems(cfg)
+    if ctx.fixture and (ctx.case / "changed.toml").exists() and not out:
+        out += _one_read(ctx)
+    return out
