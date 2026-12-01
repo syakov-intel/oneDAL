@@ -286,17 +286,18 @@ Decided on 1 Dec 2026:
   running in its own unit on socket 1; the slow modes (tall at every thread count, small.f32.t1
   bimodal) are investigated; driver and protocol changes are allowed if applied by rule, never per
   cell. The new gating rule is fixed in the config before one confirming A/A run; classes still
-  short stay reported, the lost coverage stated in T0.md. Applied (runner logs `logs/tuning/exp-20261201`):
-  the window moves `system.slice`, `user.slice` and `init.scope` to socket 0 and `x bench` runs in
-  `onedalbench.slice`; in paired runs this narrowed no cell's spread. Causes: small.f32.t1's two modes
-  follow the stack's offset in its 4 KB page (ASLR off, the environment size alone moves a process to
-  +2 to +5 % at fixed offsets; ASLR draws one per process), so fixing the layout would bias A/B runs;
-  multi-threaded calls fall on a few discrete levels (up to +50 % for tall at 8 threads) that track
-  the call's L2 misses and page walks, not thread placement (DAAL pinning), huge pages or allocator
-  settings that cut page faults and TLB shootdowns; tall at 1 thread varies per process with its LLC
-  misses. Rule: a class is gated only if each of its cells has a chance of +-1 % at 60 pairs of at least
-  0.98 (symmetric bootstrap of the A/A run at 3ac4d87d6); the 22 gated cells meet it (lowest 0.981),
-  every reported class has a cell below it, so the classes stay as they were.
+  short stay reported, the lost coverage stated in T0.md. Applied: the window moves `system.slice`,
+  `user.slice` and `init.scope` to socket 0 and `x bench` runs in `onedalbench.slice` (T0.md,
+  Runners). Selection, once for D8: a class stays reported if one of its cells has a chance of +-1 % at
+  60 pairs below 0.98 (symmetric bootstrap of the pairs of the A/A run at 3ac4d87d6, in
+  `dev/gates/results/T0.json`); every reported class has such a cell, every gated cell is at 0.98 or
+  above (lowest 0.981), so the classes stay as they were. `x bench` applies the classes, not the
+  criterion. Observed in diagnostic runs on the runner, raw logs there (`logs/tuning/exp-20261201`)
+  and not in this repository, so unverified here: the isolation, DAAL thread pinning and huge pages
+  narrowed no spread; small.f32.t1's two modes follow the stack's offset in its 4 KB page (ASLR off,
+  the environment size alone sets +2 to +5 % at fixed offsets), so fixing the layout would bias A/B
+  runs; multi-threaded calls fall on a few discrete levels (up to +50 % for tall at 8 threads) that
+  track the call's L2 misses and page walks; tall at 1 thread varies per process with its LLC misses.
 
 Decided on 30 Nov 2026:
 
