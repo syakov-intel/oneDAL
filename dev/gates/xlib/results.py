@@ -26,13 +26,14 @@ from __future__ import annotations
 
 import contextlib
 import datetime
+import errno
 import json
 import math
 import os
 import tempfile
 from pathlib import Path
 
-from .core import REPO, git
+from .core import REPO, GateError, git
 
 if os.name == "nt":
     import msvcrt
@@ -44,6 +45,7 @@ BASELINES = "dev/gates/baselines"
 SCRATCH = "__work_t0/scratch"
 # started: the verb has begun and not finished; an entry that stays so is a run that stopped (exit 1).
 STATUSES = ("passed", "failed", "started")
+LOCK_TRIES = 6  # on Windows, a minute of waiting for another writer
 
 
 def location(name: str, scratch: bool = False, repo: Path = REPO) -> Path:
@@ -67,6 +69,19 @@ def load(text: str):
     return json.loads(text, parse_constant=_no_constant, parse_float=_finite)
 
 
+def acquire(lock, where: str) -> None:
+    """Call lock() until it holds: again while another writer holds the lock (EDEADLOCK, which
+    msvcrt's LK_LOCK raises after its own 10 s of retries), at most LOCK_TRIES times; GateError on
+    any other error or when the tries run out."""
+    for attempt in range(LOCK_TRIES):
+        try:
+            lock()
+            return
+        except OSError as e:
+            if e.errno != errno.EDEADLOCK or attempt == LOCK_TRIES - 1:
+                raise GateError(f"cannot lock {where}: {e}") from e
+
+
 @contextlib.contextmanager
 def locked(path: Path):
     """Hold the OS lock of `.<file>.lock` beside path: the read, change and rename of one results file
@@ -75,12 +90,7 @@ def locked(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path.with_name(f".{path.name}.lock"), "a+b") as f:
         if os.name == "nt":
-            while True:
-                try:
-                    msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1)
-                    break
-                except OSError:  # LK_LOCK gives up after 10 s; a writer holds the lock for milliseconds
-                    continue
+            acquire(lambda: msvcrt.locking(f.fileno(), msvcrt.LK_LOCK, 1), f.name)
         else:
             fcntl.flock(f, fcntl.LOCK_EX)
         try:

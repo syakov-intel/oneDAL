@@ -29,6 +29,7 @@ defined global symbols of an archive (xlib/t0.py, results.py, measure.py, artifa
 """
 
 import contextlib
+import errno
 import io
 import json
 import signal
@@ -135,7 +136,8 @@ results.record("T0", "child", "passed", {"python": "fixture"}, {}, False, Path(s
 
 
 def _lock(repo: Path) -> list[str]:
-    """While this process holds the results file's lock, a child's write waits; it lands once released."""
+    """While this process holds the results file's lock, a child's write waits, and it reads the file
+    only then: an entry this process writes meanwhile is still there, beside the child's, once released."""
     path = results.location("T0", False, repo)
     with results.locked(path):
         child = subprocess.Popen([sys.executable, "-c", WRITER, str(GATES), str(repo)], stdout=subprocess.PIPE,
@@ -146,10 +148,28 @@ def _lock(repo: Path) -> list[str]:
             waited = False
         except subprocess.TimeoutExpired:
             waited = True
+        path.write_text(json.dumps({"name": "T0", "entries": [{"gate": "parent"}]}), encoding="utf-8")
     err = child.communicate(timeout=60)[1].decode("utf-8", "replace")
-    entries = results.load(path.read_text(encoding="utf-8"))["entries"] if path.is_file() else []
+    gates = {e.get("gate") for e in results.load(path.read_text(encoding="utf-8"))["entries"]} if path.is_file() else set()
     out = [] if waited else ["lock: a child wrote the results file while the lock was held"]
-    return out + ([] if any(e.get("gate") == "child" for e in entries) else [f"lock: the child's entry is missing ({err[-200:]})"])
+    return out + [f"lock: the {g} entry is missing ({err[-200:]})" for g in ("parent", "child") if g not in gates]
+
+
+def _acquire(case: dict) -> list[str]:
+    """results.acquire on a lock that raises the case's errors in turn (busy: another writer holds it;
+    denied: any other error), then holds; it must fail exactly when the case says."""
+    errors = list(case["errors"])
+
+    def lock():
+        if errors:
+            e = errors.pop(0)
+            raise OSError(errno.EDEADLOCK if e == "busy" else errno.EACCES, e)
+    try:
+        results.acquire(lock, "fixture")
+        failed = False
+    except GateError:
+        failed = True
+    return [] if failed == case["fails"] else [f"acquire {case['errors']}: failed is {failed}, not {case['fails']}"]
 
 
 def run(ctx):
@@ -174,6 +194,8 @@ def run(ctx):
         out += _rule(name, case, ctx.repo)
     if inputs.get("lock"):
         out += _lock(ctx.repo)
+    for case in inputs.get("acquire", []):
+        out += _acquire(case)
     for name, n in sorted(inputs.get("nm", {}).items()):
         got = artifacts.parse_nm_archive(n["text"])
         if got != n["symbols"]:

@@ -467,6 +467,18 @@ def test(args, r: Run) -> int:
     return 1 if problems else 0
 
 
+def _aa_entry() -> dict | None:
+    """The A/A entry (gate `bench`) of dev/gates/results/T0.json, whatever --scratch says; None if unreadable."""
+    try:
+        doc = results.load(results.location("T0", False, REPO).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    entries = doc.get("entries") if isinstance(doc, dict) else None
+    if not isinstance(entries, list):
+        return None
+    return next((e for e in entries if isinstance(e, dict) and e.get("gate") == "bench"), None)
+
+
 def _shown(path: Path) -> str:
     return path.relative_to(REPO).as_posix() if path.is_relative_to(REPO) else str(path)
 
@@ -502,9 +514,12 @@ def bench_cmd(args, r: Run) -> int:
     if skipped:
         print(f"x bench: {len(skipped)} of {len(grid)} cells (ISA {', '.join(sorted(pend))}) not measured: {reason}; "
               "they are no part of this gate")
-    reported = [c["name"] for c in todo if not bench.gated(cfg, c)]
+    config_sha = sha256_text(ctx.text(bench.CONFIG))
+    reported = bench.exempt(cfg, todo, aa, _aa_entry(), config_sha)
     if reported:
         print(f"x bench: {len(reported)} cells measured and reported, not gated: {cfg['reported']['reason']}")
+    elif not aa and any(not bench.gated(cfg, c) for c in todo):
+        print("x bench: no passing A/A run of this config in dev/gates/results/T0.json, so every cell is gated")
     logs = _logs("bench")
     start = time.monotonic()
     data.update(not_measured={"isas": sorted(pend), "reason": reason, "cells": skipped, "dispatch": []},

@@ -68,7 +68,7 @@ Values live in `budgets.toml` `[stages.S1]` to `[stages.S4]`.
 | Prebuilt consumers (examples, sklearnex subset) link and run | yes | yes | yes |
 | Size (normalized) and clean build time | within budget | within budget | within budget |
 | Accuracy | n/a | bitwise only where promised; otherwise `accuracy_rel_tol` against the oracle, with explicit edge cases | same |
-| Performance | n/a | per cell (shape, threads, ISA, dtype), predeclared margin, repetitions, randomized pair order and confidence rule; an inconclusive cell is not a pass | same, on release artifacts |
+| Performance | n/a | per gated cell (shape, threads, ISA, dtype; the reported classes of `dev/gates/bench/covariance.toml` are reported, not gated: T0.md), predeclared margin, repetitions, randomized pair order and confidence rule; an inconclusive cell is not a pass | same, on release artifacts |
 | Peak memory, allocations, copies | n/a | equal | equal or lower |
 | Existing tests | pass | pass in both modes: Bazel CPU tests and a smoke test of Make-built static and shared packages | pass |
 | Legacy | n/a | no new `daal/` include | retired implementations and call sites counted; DAAL-include count lower |

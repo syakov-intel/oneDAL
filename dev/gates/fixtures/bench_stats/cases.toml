@@ -92,6 +92,45 @@ d = [0.028575, -0.027205, 0.021508, -0.012623, -0.021345, -0.022932, -0.011491, 
 name = "tall.f64.avx512.t32.cov"
 reported = false
 d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 5.9e-05, -0.0037, -0.000531, -0.003441, -0.003274, -0.000604, 0.002615, -0.00301, -0.002214, 0.001019, 0.003582, 0.000617, -0.000827]
+# Round 20 B3: an A/B run exempts a reported class only after a passing A/A run of the same config.
+[[exempt]]
+name = "aa"
+aa = true
+config_sha256 = "c1"
+classes = [{ threads = [96] }]
+cells = [{ name = "tall.f64.avx512.t1.cov", shape = "tall", threads = 1 }, { name = "tall.f64.avx512.t96.cov", shape = "tall", threads = 96 }]
+reported = ["tall.f64.avx512.t96.cov"]
+[[exempt]]
+name = "ab_confirmed"
+aa = false
+config_sha256 = "c1"
+aa_entry = { gate = "bench", exit_code = 0, data = { config_sha256 = "c1" } }
+classes = [{ threads = [96] }]
+cells = [{ name = "tall.f64.avx512.t1.cov", shape = "tall", threads = 1 }, { name = "tall.f64.avx512.t96.cov", shape = "tall", threads = 96 }]
+reported = ["tall.f64.avx512.t96.cov"]
+[[exempt]]
+name = "ab_other_config"
+aa = false
+config_sha256 = "c2"
+aa_entry = { gate = "bench", exit_code = 0, data = { config_sha256 = "c1" } }
+classes = [{ threads = [96] }]
+cells = [{ name = "tall.f64.avx512.t96.cov", shape = "tall", threads = 96 }]
+reported = []
+[[exempt]]
+name = "ab_aa_failed"
+aa = false
+config_sha256 = "c1"
+aa_entry = { gate = "bench", exit_code = 1, data = { config_sha256 = "c1" } }
+classes = [{ threads = [96] }]
+cells = [{ name = "tall.f64.avx512.t96.cov", shape = "tall", threads = 96 }]
+reported = []
+[[exempt]]
+name = "ab_no_aa"
+aa = false
+config_sha256 = "c1"
+classes = [{ threads = [96] }]
+cells = [{ name = "tall.f64.avx512.t96.cov", shape = "tall", threads = 96 }]
+reported = []
 '''
 
 [case.pass]
@@ -530,4 +569,23 @@ out = "{\"threads\": 8, \"affinity\": 8, \"checksum\": \"ab\", \"maxrss_kib\": 1
 [probe.runs.sse2]
 code = 134
 out = "Aborted\n"
+'''
+
+[case.fail_exempt_mismatch]
+expect = ["exempt stale: reported ['tall.f64.avx512.t96.cov'], recorded []"]
+[case.fail_exempt_mismatch.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[[exempt]]
+name = "stale"
+aa = true
+config_sha256 = "c2"
+classes = [{ threads = [96] }]
+cells = [{ name = "tall.f64.avx512.t96.cov", shape = "tall", threads = 96 }]
+reported = []
 '''

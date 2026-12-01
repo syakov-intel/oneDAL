@@ -73,6 +73,16 @@ def gated(cfg: dict, cell: dict) -> bool:
                    for c in cfg["reported"]["class"])
 
 
+def exempt(cfg: dict, todo: list[dict], aa: bool, aa_entry, config_sha: str) -> list[str]:
+    """The cells of todo whose verdict is reported, not gated: those of a [reported] class; in an A/B
+    run only once an A/A run passed with this config (aa_entry, gate `bench`, with its config_sha256),
+    else none, so a class added after the confirming A/A run exempts nothing."""
+    names = [c["name"] for c in todo if not gated(cfg, c)]
+    data = aa_entry.get("data") if isinstance(aa_entry, dict) else None
+    confirmed = isinstance(data, dict) and aa_entry.get("exit_code") == 0 and data.get("config_sha256") == config_sha
+    return names if aa or confirmed else []
+
+
 def probe_threads(cfg: dict) -> int:
     """The thread count of the probe runs (libraries, MKL ISA, kernel dispatch): the grid's smallest."""
     return min(t for g in cfg["grid"] for t in g["threads"])

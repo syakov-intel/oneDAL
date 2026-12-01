@@ -223,7 +223,7 @@ A slice is done only at S4.
 | Prebuilt consumers (examples, sklearnex subset) link and run | yes | yes | yes |
 | Size (normalized metric) and clean build time | within S1 budget | within S2/S3 budget | within S4 budget |
 | Accuracy | n/a | bitwise only where promised (same operation order, reduction partition and join order, BLAS and ISA); otherwise stated tolerance against the reference oracle, with explicit edge cases | same |
-| Performance | n/a | per cell (shape, threads, ISA, dtype); predeclared margin, repetitions, randomized pair order and confidence rule; an inconclusive cell is not a pass | same, on final release artifacts |
+| Performance | n/a | per gated cell (shape, threads, ISA, dtype; reported classes are reported, not gated: B6, D6); predeclared margin, repetitions, randomized pair order and confidence rule; an inconclusive cell is not a pass | same, on final release artifacts |
 | Peak memory, allocations, copies | n/a | equal (the backend and the reduce shim own the scratch, B2) | equal or lower |
 | Existing tests | pass | pass in both modes, Bazel CPU tests plus smoke test of Make-built static and shared packages | pass |
 | Legacy | n/a | no new `daal/` include | retired implementations and call sites counted; DAAL-include count lower |

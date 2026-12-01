@@ -21,7 +21,8 @@ inconclusive otherwise, which is not a pass; an A/B run takes the stage's perf_r
 and margin, refused unless they are a positive integer, a number in (0, 1) and a finite number >= 0.
 Too few pairs for the confidence, a run on the wrong number of threads or not mapping exactly the
 oneDAL library files of its arm fail (xlib/stats.py); a cell of a [reported] class keeps its A/A or
-A/B verdict out of the gate, not its run problems. A request for a gated ISA is honored only if
+A/B verdict out of the gate, not its run problems, and in an A/B run only after an A/A run passed
+with the same config (bench.exempt). A request for a gated ISA is honored only if
 the probe saw that kernel instantiation run (a pending ISA's probe is a note); a driver whose output
 is not one complete JSON line fails the run, and distinct A and B must map oneDAL libraries of
 different content (xlib/bench.py). The config's schema: check bench_config.
@@ -91,6 +92,11 @@ def run(ctx):
         if got != c["pairs"]:
             out.append(f"ab_protocol: {got} pairs, recorded {c['pairs']}")
     out += _summarize_problems(inputs.get("summarize", []), p)
+    for c in inputs.get("exempt", []):
+        cfg = {"reported": {"class": c["classes"]}}
+        got = bench.exempt(cfg, c["cells"], c["aa"], c.get("aa_entry"), c["config_sha256"])
+        if got != c["reported"]:
+            out.append(f"exempt {c['name']}: reported {got}, recorded {c['reported']}")
     out += bench.dispatch_problems(inputs.get("dispatch", {}), set())[0]
     if "probe" in inputs:
         out += _probe_problems(inputs["probe"])
