@@ -47,10 +47,10 @@ avx512 = "AVX512"
 isas = ["sse2", "avx2"]
 reason = "pending dispatcher fix"
 
-# Measured and reported, not part of the gate (A/A precision or A/B verdict): cells of these classes,
-# fixed from the tuning runs before the confirming A/A run (plan.md B6, D6; basis: commit 362d357fe).
+# Measured and reported, not part of the gate (A/A precision or A/B verdict): the classes the reason's rule
+# keeps out, fixed before the confirming A/A run (plan.md B6, D6 and D8; tuning: 362d357fe, host exp-20261201).
 [reported]
-reason = "on onedal-gnr each class has a cell that missed +-1 % in the A/A run at 7e743ffc1 (40 or 60 pairs) or in a paired tuning rehearsal (30 pairs)"
+reason = "on onedal-gnr each class has a cell whose chance of +-1 % at 60 pairs is below 0.98 (symmetric bootstrap of the pairs of the A/A run at 3ac4d87d6); in paired runs on cells of these classes (D8), moving every other cgroup off socket 1, DAAL thread pinning and huge pages did not narrow their spread"
 [[reported.class]]
 threads = [96]
 [[reported.class]]

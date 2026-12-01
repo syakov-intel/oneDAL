@@ -184,13 +184,17 @@ def _cpus(text: str) -> set[int]:
 KUBE_CGROUPS = ("/kubepods.slice", "/system.slice/kubelet.service", "/system.slice/containerd.service",
                 "/system.slice/etcd.service")
 APT_TIMERS = ("apt-daily.timer", "apt-daily-upgrade.timer")
+# Top-level cgroups a benchmark window moves off the benchmark socket (owner decision D8, plan.md B6).
+SLICES = ("system.slice", "user.slice", "init.scope", "kubepods.slice")
+PF_KTHREAD = 0x00200000
 
 
 def host_conditions() -> dict:
     """Host state recorded with each measurement (read only): frequency policy and uncore limits per CPU
     or domain, SMT, load, the CPUs Kubernetes processes may run on and last ran on, whether the apt
-    timers that start unattended upgrades are active, automatic NUMA balancing and the default IRQ
-    affinity. The tuning of a benchmark window shows here."""
+    timers that start unattended upgrades are active, automatic NUMA balancing, the default IRQ
+    affinity, the effective CPUs of the top-level slices, this process's cgroup, and the CPUs that
+    user-space processes outside that cgroup may run on. The tuning of a benchmark window shows here."""
     cpu = Path("/sys/devices/system/cpu")
 
     def per_cpu(leaf: str) -> dict:
@@ -203,6 +207,8 @@ def host_conditions() -> dict:
         return {v: cpu_list(c) for v, c in sorted(by.items())}
     services: dict[str, list[int]] = {}
     kube: set[int] = set()
+    own = (_read("/proc/self/cgroup") or "").rpartition(":")[2]
+    foreign: set[int] = set()
     for comm in Path("/proc").glob("[0-9]*/comm"):
         name = _read(str(comm)) or ""
         stat = _read(str(comm.parent / "stat")) if name.startswith(("kube", "etcd", "containerd", "calico")) else None
@@ -210,10 +216,15 @@ def host_conditions() -> dict:
             # Field 39 of /proc/<pid>/stat: the CPU the process last ran on.
             services.setdefault(name, []).append(int(stat[stat.rfind(")") + 2:].split()[36]))
         group = (_read(str(comm.parent / "cgroup")) or "").rpartition(":")[2]
+        status = _read(str(comm.parent / "status")) or ""
+        allowed = next((s.split(":", 1)[1] for s in status.splitlines() if s.startswith("Cpus_allowed_list:")), "")
         if group.startswith(KUBE_CGROUPS):
-            status = _read(str(comm.parent / "status")) or ""
-            allowed = next((s.split(":", 1)[1] for s in status.splitlines() if s.startswith("Cpus_allowed_list:")), "")
             kube |= _cpus(allowed)
+        pstat = _read(str(comm.parent / "stat")) or ""
+        fields = pstat[pstat.rfind(")") + 2:].split()
+        # Field 9 of /proc/<pid>/stat: the flags; kernel threads stay where the kernel puts them.
+        if group != own and len(fields) > 6 and not int(fields[6]) & PF_KTHREAD:
+            foreign |= _cpus(allowed)
     uncore = {d.name: [_read(str(d / "min_freq_khz")), _read(str(d / "max_freq_khz"))]
               for d in sorted((cpu / "intel_uncore_frequency").glob("uncore[0-9]*"))}
     timers = {t: capture(["systemctl", "is-active", t], stdout_only=True)[1].strip() for t in APT_TIMERS}
@@ -225,6 +236,8 @@ def host_conditions() -> dict:
             "kubernetes_cpus": cpu_list(kube), "apt_timers": timers,
             "numa_balancing": _read("/proc/sys/kernel/numa_balancing"),
             "irq_default_affinity": _read("/proc/irq/default_smp_affinity"),
+            "slice_cpus": {s: _read(f"/sys/fs/cgroup/{s}/cpuset.cpus.effective") for s in SLICES},
+            "own_cgroup": own, "foreign_cpus": cpu_list(foreign),
             "services_last_cpu": {k: sorted(v) for k, v in sorted(services.items())},
             "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
 
