@@ -59,7 +59,7 @@ def _probe_problems(probe: dict) -> list[str]:
 def _summarize_problems(cells: list, protocol: dict) -> list[str]:
     """bench.summarize of an A/A run whose pairs are A = 1 s and B = exp(d) s; its gate problems, any cell
     whose `gated` flag is not the inverse of `reported`, and any summary whose d is not the unrounded
-    ln(B / A) of its pairs (gate_g decides on it)."""
+    ln(B / A) of its pairs or whose A_s and B_s are not their times (gate_g decides on them)."""
     rec = {c["name"]: {"iters": 1, "warmup": 1, "calibration_s": 1.0, "problems": list(c.get("run_problems", [])),
                        "pairs": [{"A_s": 1.0, "B_s": math.exp(x), "first": "A", "A_checksum": "c", "B_checksum": "c",
                                   "A_maxrss_kib": 1, "B_maxrss_kib": 1} for x in c["d"]]} for c in cells}
@@ -68,7 +68,9 @@ def _summarize_problems(cells: list, protocol: dict) -> list[str]:
     exact = {n: [math.log(q["B_s"] / q["A_s"]) for q in r["pairs"]] for n, r in rec.items()}
     return (problems + [f"summarize {s['cell']}: gated is {s['gated']}" for s in summary if s["gated"] == (s["cell"] in reported)]
             + [f"summarize {s['cell']}: d is not the unrounded ln(B / A) of its pairs" for s in summary
-               if s["d"] != exact[s["cell"]]])
+               if s["d"] != exact[s["cell"]]]
+            + [f"summarize {s['cell']}: A_s and B_s are not the times of its pairs" for s in summary
+               if [s["A_s"], s["B_s"]] != [[q[k] for q in rec[s["cell"]]["pairs"]] for k in ("A_s", "B_s")]])
 
 
 def run(ctx):

@@ -17,11 +17,12 @@
 
 Inactive until dev/gates/results/T4c.json exists. Its `compare` entry holds, for the Rust arm against
 the C++ arm: `margin_pct`, `config_sha256`, per measured cell of the grid in dev/gates/bench/covariance.toml
-(`cells`) the A/B `verdict` and the pair statistics `d` it came from (ln(t_rust / t_cpp) per pair, as
-x bench records them), whether each arm passes [stages.S2] (`stage_s2`), the normalized bytes of
+(`cells`) the A/B `verdict` and the per-run median times of its pairs, `A_s` (C++ arm) and `B_s` (Rust
+arm), as x bench records them; whether each arm passes [stages.S2] (`stage_s2`), the normalized bytes of
 `libonedal_core.so` and `libonedal_core.a` per arm (`normalized_bytes`), the defects and lines per arm,
-and `unsafe_outside_ffi_isa`. A gated cell decides by the A/B rule of stats.ab_verdict on its d, with
-[stages.S2] perf_repetitions pairs and perf_confidence, at the margin; its recorded verdict must agree.
+and `unsafe_outside_ffi_isa`. A gated cell decides by the A/B rule of stats.ab_verdict on d = ln(B_s /
+A_s) as bench.summarize computes it, with [stages.S2] perf_repetitions pairs and perf_confidence, at the
+margin; its recorded verdict must agree.
 The A/A entry `bench` of dev/gates/results/T0.json must have passed with that config at a precision of
 at most half the margin, every gated cell within it. Only gated cells decide: notes() shows the cells of
 [reported] classes with their numbers and lists the cells of [pending] ISAs; neither blocks a go.
@@ -30,7 +31,6 @@ Every message is a reason for a no-go.
 
 import json
 import math
-import sys
 
 from xlib import bench, stats
 from xlib.core import BUDGETS, GateError
@@ -91,18 +91,22 @@ def _verdict(v) -> str:
     return str(v.get("verdict", "no verdict")) if isinstance(v, dict) else "no verdict"
 
 
-# ln of the smallest and largest positive finite quotients of two positive finite doubles.
-LOG_RATIO = (math.log(5e-324), math.log(sys.float_info.max))
-
-
-def _ratio(x) -> bool:
-    """x can be ln(t_b / t_a) of two positive finite times, as x bench computes it."""
-    return number(x) and LOG_RATIO[0] <= x <= LOG_RATIO[1]
+def _time(x) -> bool:
+    """A per-run median time as bench.parse_run accepts one: a positive finite number."""
+    try:
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and 0 < float(x) < math.inf
+    except OverflowError:
+        return False
 
 
 def _pairs(v) -> list | None:
-    d = v.get("d") if isinstance(v, dict) else None
-    return d if isinstance(d, list) and d and all(_ratio(x) for x in d) else None
+    """d = ln(B_s / A_s) per pair, as bench.summarize computes it, if the cell holds as many valid times of
+    each arm and every quotient is a positive finite number; else None."""
+    a, b = (v.get(k) if isinstance(v, dict) else None for k in ("A_s", "B_s"))
+    if not (isinstance(a, list) and isinstance(b, list) and a and len(a) == len(b) and all(map(_time, a + b))):
+        return None
+    q = [float(y) / float(x) for x, y in zip(a, b)]
+    return [math.log(r) for r in q] if all(0 < r < math.inf for r in q) else None
 
 
 def _cost(name: str, v, margin, protocol: tuple[int, float]) -> str | None:
@@ -111,7 +115,7 @@ def _cost(name: str, v, margin, protocol: tuple[int, float]) -> str | None:
     d, (n, conf) = _pairs(v), protocol
     where = f"no-go: performance cost in gated cell {name}"
     if d is None:
-        return f"{where} (no pair statistics d)"
+        return f"{where} (no valid pair times A_s and B_s)"
     if len(d) != n:
         return f"{where} ({len(d)} pairs, [stages.S2] perf_repetitions is {n})"
     got = stats.ab_verdict(d, conf, margin)
@@ -125,7 +129,7 @@ def _cost(name: str, v, margin, protocol: tuple[int, float]) -> str | None:
 def _numbers(v, protocol, margin) -> str:
     d = _pairs(v)
     if d is None or protocol is None:
-        return f"recorded {_verdict(v)}, no pair statistics"
+        return f"recorded {_verdict(v)}, no valid pair times"
     ci = stats.median_interval(d, protocol[1])
     shown = f"[{stats.pct(ci[0]):+.2f}%, {stats.pct(ci[1]):+.2f}%]" if ci else "none"
     return (f"{stats.ab_verdict(d, protocol[1], margin)} (recorded {_verdict(v)}), median "
