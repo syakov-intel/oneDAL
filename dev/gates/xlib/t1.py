@@ -38,9 +38,9 @@ INCLUDE = "rust/ffi/include"
 HEADER = f"{INCLUDE}/onedal_rs.h"
 # The object each build makes from CRATE_ROOT: Make's WORKDIR for icx on lnx32e; //rust:onedal_rs, in
 # the configuration the release rule's transition gives it.
-OBJECTS = {"make": "__work/md/lnx32e_rust/rust/onedal_rs.o", "bazel": "bazel-out/*/bin/rust/onedal_rs.o"}
-# The Make WORKDIR and RELEASEDIR of each flag value: RUST_BACKEND=yes appends _rust to both (makefile).
-MAKE_DIRS = {False: ("__work", "__release_lnx"), True: ("__work/md/lnx32e_rust", "__release_lnx_rust")}
+OBJECTS = {"make": "__work_rust/md/lnx32e/rust/onedal_rs.o", "bazel": "bazel-out/*/bin/rust/onedal_rs.o"}
+# The Make work and release directories of each flag value (makefile RUST.dirsuff); neither holds the other.
+MAKE_DIRS = {False: ("__work", "__release_lnx"), True: ("__work_rust", "__release_lnx_rust")}
 MAKE_LIBDIRS = {r: MAKE_LIBDIR.replace("__release_lnx/", f"{d[1]}/", 1) for r, d in MAKE_DIRS.items()}
 MEMBER = "onedal_rs.o"
 PROBED = "onedal_rs_abi_version"  # the function the probes call

@@ -220,16 +220,15 @@ DIR:=.
 CPPDIR:=$(DIR)/cpp
 CPPDIR.daal:=$(CPPDIR)/daal
 CPPDIR.onedal:=$(CPPDIR)/oneapi/dal
-WORKDIR    ?= $(DIR)/__work$(CMPLRDIRSUFF.$(COMPILER))/$(if $(MSVC_RT_is_release),md,mdd)/$(PLAT)
-RELEASEDIR ?= $(DIR)/__release_$(_OS)$(CMPLRDIRSUFF.$(COMPILER))
-# RUST_BACKEND=yes (ADR 0005) appends _rust to both directories, default or given, so that the two
-# values of the flag never share an output.
+# RUST_BACKEND=yes (ADR 0005) builds into __work_rust and __release_<os>_rust, as each compiler has its
+# own directories, so that the two values of the flag never share an output.
 RUST_BACKEND ?= no
 $(if $(filter $(RUST_BACKEND),yes no),,$(error RUST_BACKEND must be yes or no))
-ifeq ($(RUST_BACKEND),yes)
-override WORKDIR    := $(WORKDIR)_rust
-override RELEASEDIR := $(RELEASEDIR)_rust
-endif
+RUST.dirsuff := $(if $(filter yes,$(RUST_BACKEND)),_rust)
+WORKDIR    ?= $(DIR)/__work$(CMPLRDIRSUFF.$(COMPILER))$(RUST.dirsuff)/$(if $(MSVC_RT_is_release),md,mdd)/$(PLAT)
+RELEASEDIR ?= $(DIR)/__release_$(_OS)$(CMPLRDIRSUFF.$(COMPILER))$(RUST.dirsuff)
+# A directory given on the command line or in the environment gets the suffix too, once (sub-makes).
+$(foreach v,WORKDIR RELEASEDIR,$(if $(and $(RUST.dirsuff),$(filter-out file,$(origin $v))),$(eval override $v := $$($v:%_rust=%)_rust)))
 RELEASEDIR.daal        := $(RELEASEDIR)/daal/latest
 RELEASEDIR.data        := $(RELEASEDIR.daal)/data
 RELEASEDIR.lib         := $(RELEASEDIR.daal)/lib
@@ -1180,7 +1179,7 @@ _release_nuspec: update_headers_version _release_cmake_configs
 # but keep the dependency sources that CI scripts unpack into __work (e.g. __work/openblas).
 # The suffixes are the CMPLRDIRSUFF.<compiler> values from dev/make/compiler_definitions/*.mk; icx has none.
 CMPLRDIRSUFFs := _gnu _clang _dpcpp _vc
-# RUST_BACKEND=yes appends _rust to each RELEASEDIR (the WORKDIRs it makes lie under __work*/md*).
+# RUST_BACKEND=yes appends _rust to each (RUST.dirsuff).
 CMPLRDIRSUFFs += _rust $(addsuffix _rust,$(CMPLRDIRSUFFs))
 clean:    ; -rm -rf $(sort $(WORKDIR) $(wildcard $(addprefix $(DIR)/__work,$(CMPLRDIRSUFFs)) $(DIR)/__work/md $(DIR)/__work/mdd))
 cleanrel: ; -rm -rf $(sort $(RELEASEDIR) $(wildcard $(DIR)/__release_$(_OS) $(addprefix $(DIR)/__release_$(_OS),$(CMPLRDIRSUFFs))))

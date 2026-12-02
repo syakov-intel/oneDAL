@@ -22,13 +22,15 @@ gate's own entry stays. The verbs refuse a host that misses a T0 preflight row; 
 fails on a nonzero exit, no test or a test not PASSED (from --build_event_json_file); a package smoke
 test fails on a nonzero exit, a missing static or dynamic run, no passed example, a FAILED example or
 a failed CMake step (.ci/scripts/test.sh output); x build --record-baseline writes no baseline from a
-tree that differs from HEAD or changes during a build, or from builds of two commits; x test and x bench refuse a release x build did not
+tree that differs from HEAD or changes during a build, from builds of two commits, or when the other
+flag value's release changed meanwhile; x test and x bench refuse a release x build did not
 make at this commit from a clean tree (`git status`: no change to a tracked file, no untracked file;
 ignored files and the gates' results and baselines do not count), a tree that is not clean now, or
 libraries whose content changed since; the GNU time record gives wall time and peak RSS and `nm` the
 defined global symbols of an archive (xlib/t0.py, results.py, measure.py, artifacts.py).
 """
 
+import argparse
 import contextlib
 import errno
 import io
@@ -173,6 +175,36 @@ def _acquire(case: dict) -> list[str]:
     return [] if failed == case["fails"] else [f"acquire {case['errors']}: failed is {failed}, not {case['fails']}"]
 
 
+def _baseline_guard(case: dict, repo: Path) -> list[str]:
+    """x build --record-baseline in the case's repository with every tool replaced, the other flag value's
+    release tree changing during the builds (`changed`) or not: it must exit 1 and write no baseline when
+    it changed, exit 0 and write it otherwise; `written` is the expectation the case records."""
+    written: list[bool] = []
+    tree = {"links": {}, "shared": {}, "static": {}}
+    snapshots = iter([{"lib/libx.so": "aa"}, {"lib/libx.so": "bb" if case["changed"] else "aa"}])
+    names = ("REPO", "_host", "timed", "capture", "host_conditions", "_abi_checks", "_write_baseline")
+    saved, saved_describe, saved_digests = {n: getattr(t0, n) for n in names}, artifacts.describe, t0.t1.tree_digests
+    patch = {"REPO": repo, "_host": lambda r: {}, "capture": lambda *a, **k: (0, ""), "host_conditions": lambda: {},
+             "timed": lambda name, cmd, cwd, log, env=None, roots=(): measure.Step(name, cmd, str(cwd), 0, 1.0, None,
+                                                                                   None, str(log)),
+             "_abi_checks": lambda *a, **k: [], "_write_baseline": lambda *a, **k: written.append(True)}
+    for n, v in patch.items():
+        setattr(t0, n, v)
+    artifacts.describe, t0.t1.tree_digests = (lambda libdir: (tree, {}, {})), (lambda root: next(snapshots))
+    try:
+        args = argparse.Namespace(verb="build", repeat=1, rust=False, record_baseline=True, scratch=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = t0.build(args, t0.Run({"python": "fixture"}))
+    finally:
+        for n, v in saved.items():
+            setattr(t0, n, v)
+        artifacts.describe, t0.t1.tree_digests = saved_describe, saved_digests
+    got = (code, bool(written))
+    want = (0 if case["written"] else 1, case["written"])
+    return [] if got == want else [f"baseline guard changed={case['changed']}: exit {got[0]}, written {got[1]}, "
+                                   f"not exit {want[0]}, written {want[1]}"]
+
+
 def run(ctx):
     if not ctx.fixture:
         return []
@@ -199,6 +231,8 @@ def run(ctx):
         out += _lock(ctx.repo)
     for case in inputs.get("acquire", []):
         out += _acquire(case)
+    for case in inputs.get("baseline_guard", []):
+        out += _baseline_guard(case, ctx.repo)
     for name, n in sorted(inputs.get("nm", {}).items()):
         got = artifacts.parse_nm_archive(n["text"])
         if got != n["symbols"]:

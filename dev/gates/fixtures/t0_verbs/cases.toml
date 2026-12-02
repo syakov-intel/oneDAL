@@ -3,6 +3,7 @@
 
 [common.files]
 'git/README.md' = 'fixture repository of the rule cases'
+'git/.gitignore' = '__work*'
 'inputs.toml' = '''
 # Round 19 B3: a writer holding the results file's lock makes another wait (t0_verbs._lock).
 lock = true
@@ -161,6 +162,13 @@ gate = "bench"
 outcome = "interrupt at start"
 status = "failed"
 error = "Stopped: signal"
+# T1: the other flag value's release changing during x build --record-baseline leaves the baseline unwritten.
+[[baseline_guard]]
+changed = true
+written = false
+[[baseline_guard]]
+changed = false
+written = true
 [nm.archive]
 text = "libx.a[a.o]:\nfoo T 0000000000000000 0000000000000010\nbar_table D 0000000000000000 0000000000000040\n\nlibx.a[b.o]:\nfoo W 0000000000000000 0000000000000010\nfoo T 0000000000000020 0000000000000010\n"
 symbols = ["bar_table D", "foo T", "foo W"]'''
@@ -470,4 +478,13 @@ digests = { "libonedal_core.so.4.0" = "aa" }
 stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [], rust_backend = true, libraries = { "libonedal_core.so.4.0" = "aa" } }
 state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
 digests = { "libonedal_core.so.4.0" = "aa" }
+'''
+
+[case.fail_baseline_guard_expectation]
+expect = ["baseline guard changed=True: exit 1, written False, not exit 0, written True"]
+[case.fail_baseline_guard_expectation.files]
+'inputs.toml' = '''
+[[baseline_guard]]
+changed = true
+written = true
 '''
