@@ -1,0 +1,10 @@
+--edition=2024
+--crate-type=staticlib
+--crate-name=onedal_rs
+--emit=obj
+-Cpanic=abort
+-Copt-level=3
+-Ccodegen-units=1
+-Clto=fat
+-Cdebuginfo=0
+-Crelocation-model=pic

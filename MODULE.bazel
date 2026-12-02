@@ -84,3 +84,8 @@ mkl_repo(name = "mkl")
 onedal_repo = use_repo_rule("@onedal//dev/bazel/deps:onedal.bzl", "onedal_repo")
 
 onedal_repo(name = "onedal_release")
+
+# The host rustc pinned in rust/rust-toolchain.toml, fetched only with --rust_backend=true.
+rust_repo = use_repo_rule("@onedal//dev/bazel/deps:rust.bzl", "rust_repo")
+
+rust_repo(name = "rustc")

@@ -540,6 +540,30 @@ $(CORE.tmpdir_y)/$(core_y:%.$y=%_link.txt): $(CORE.objs_y) $(if $(OS_is_win),$(C
 $(WORKDIR.lib)/$(core_y):                   $(daaldep.math_backend.shared_link_deps) $(VTUNESDK.LIBS_A) \
                                             $(CORE.tmpdir_y)/$(core_y:%.$y=%_link.txt) ; $(LINK.DYNAMIC) ; $(LINK.DYNAMIC.POST)
 
+# RUST_BACKEND=yes adds rust/ffi to libonedal_core; its functions are hidden in the object (ADR 0005).
+# With the default, no, nothing below is read and no Rust tool runs.
+RUST_BACKEND ?= no
+$(if $(filter $(RUST_BACKEND),yes no),,$(error RUST_BACKEND must be yes or no))
+ifeq ($(RUST_BACKEND),yes)
+$(if $(PLAT_is_lnx32e),,$(error RUST_BACKEND=yes is supported on lnx32e only (dev/rust-migration/tracers/T6.md)))
+RUSTC        ?= rustc
+RUST.dir     := rust/ffi
+RUST.channel := $(shell sed -n 's/^channel = "\([^"]*\)"$$/\1/p' rust/rust-toolchain.toml)
+# rustc would warn that it cannot reach make's jobserver, which make keeps from non-recursive commands.
+RUST.rustc   := MAKEFLAGS= MFLAGS= RUSTUP_TOOLCHAIN=$(RUST.channel) $(RUSTC)
+RUST.obj     := $(WORKDIR)/rust/onedal_rs.$o
+RUST.lib     := $(WORKDIR)/rust/$(plib)onedal_rs.$a
+$(RUST.obj): $(shell find $(RUST.dir)/src -name '*.rs') $(RUST.dir)/rustc.args rust/rust-toolchain.toml | $(WORKDIR)/rust/.
+	$(RUST.rustc) --version | grep -qF 'rustc $(RUST.channel) ' || { echo 'need rustc $(RUST.channel) (rust/rust-toolchain.toml)' >&2; exit 1; }
+	$(RUST.rustc) @$(RUST.dir)/rustc.args -o $@ $(RUST.dir)/src/lib.rs
+$(RUST.lib): LOPT:=
+$(RUST.lib): $(RUST.obj) ; $(LINK.STATIC)
+$(WORKDIR.lib)/$(core_a): $(RUST.lib)
+$(WORKDIR.lib)/$(core_y): $(RUST.lib)
+# Nothing calls the Rust code yet, so the link keeps it as a root.
+$(WORKDIR.lib)/$(core_y): LOPT += -Wl,--require-defined=onedal_rs_abi_version
+endif
+
 $(CORE.objs_a): $(CORE.tmpdir_a)/inc_a_folders.txt
 $(CORE.objs_a): COPT += $(-fPIC) $(-cxx17) $(-optlevel) $(-sections) $(-Zl) $(-sanitize) $(-DEBC) $(-DMKL_ILP64) $(-DPROFILER) $(-DSTDALLOC) $(-DGCOV_BUILD)
 $(CORE.objs_a): COPT += -D__TBB_NO_IMPLICIT_LINKAGE -DDAAL_NOTHROW_EXCEPTIONS \
@@ -1181,6 +1205,9 @@ Flags:
   REQPROFILE - flag that enables kernel profiling using <ittnotify.h>
   STDALLOC - flag that makes the library use stdlib allocators instead of
              MKL's (default: no)
+  RUST_BACKEND - flag that builds rust/ffi with the rustc pinned in
+             rust/rust-toolchain.toml into libonedal_core, lnx32e only
+             (default: no)
   REQSAN - flag that integrates a Google sanitizer (e.g. AddressSanitizer).
       The sanitizer must be specified as the flag value, except for the
       value of "static". This value will link with the static ASan library,

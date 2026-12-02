@@ -332,6 +332,19 @@ config_bool_flag(
     build_setting_default = False,
 )
 
+# Make: RUST_BACKEND=yes. Links //rust:onedal_rs into libonedal_core (ADR 0005).
+config_bool_flag(
+    name = "rust_backend",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "rust_backend_enabled",
+    flag_values = {
+        ":rust_backend": "True",
+    },
+)
+
 config_setting(
     name = "assert_enabled",
     flag_values  = {

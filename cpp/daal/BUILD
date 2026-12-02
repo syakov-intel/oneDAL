@@ -306,6 +306,11 @@ daal_algorithms(
     ],
 )
 
+_RUST_BACKEND = select({
+    "@config//:rust_backend_enabled": ["@onedal//rust:onedal_rs"],
+    "//conditions:default": [],
+})
+
 daal_static_lib(
     name = "core_static",
     lib_name = "onedal_core",
@@ -313,7 +318,7 @@ daal_static_lib(
         ":core",
         ":all_algorithms",
         ":version_info",
-    ],
+    ] + _RUST_BACKEND,
 )
 
 daal_static_lib(
@@ -358,6 +363,11 @@ daal_dynamic_lib(
         # onedal_thread.<major>.dll linking the same archive is not a duplicate
         # definition.
         "@config//:backend_ref_windows": [":mathbackend_thread"],
+        "//conditions:default": [],
+    }) + _RUST_BACKEND,
+    # Nothing calls the Rust code yet, so the link keeps it as a root (makefile, RUST_BACKEND).
+    linkopts = select({
+        "@config//:rust_backend_enabled": ["-Wl,--require-defined=onedal_rs_abi_version"],
         "//conditions:default": [],
     }),
 )

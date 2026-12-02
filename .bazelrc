@@ -15,6 +15,7 @@ build --flag_alias=stdalloc=@config//:stdalloc
 build --flag_alias=rng_backend=@config//:rng_backend
 build --flag_alias=build_parameters_lib=@config//:build_parameters_lib
 build --flag_alias=code_coverage=@config//:code_coverage
+build --flag_alias=rust_backend=@config//:rust_backend
 build --flag_alias=msvc_runtime=@config//:msvc_runtime
 build --flag_alias=build_date=@config//:build_date
 

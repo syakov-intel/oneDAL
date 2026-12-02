@@ -73,6 +73,8 @@ header:
     - 'third-party-programs.txt'
     - 'deploy/local/config.txt'
     - 'deploy/nuget/inteldal.nuspec.tpl'
+    # rustc reads every line as an argument, so the file cannot hold a comment.
+    - 'rust/ffi/rustc.args'
 
   comment: never
 
