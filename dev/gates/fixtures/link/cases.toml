@@ -1,17 +1,15 @@
 # Fixtures of `x check link`, run by `x check --fixtures` (format: dev/gates/README.md). inputs.toml: readelf
-# -sW and -SW output, archive symbols (nm), consumer runs, and PATH layouts (the bin*/ files of the case).
+# -sW and -SW output, archive symbols (nm), per-build facts, consumer runs, and stub logs (ran*/ of the case).
 
 [common.files]
-'bin1/cc' = ''
-'bin2/rustc' = ''
-'bin2/cargo' = ''
-'bin3/rustup' = ''
 'inputs.toml' = '''
 declared = ["onedal_rs_abi_version"]
 header = """
 #define ONEDAL_RS_ABI_VERSION 1u
 ONEDAL_RS_API uint32_t onedal_rs_abi_version(void);
 """
+base_members = {make = 3, bazel = 3}
+ran = ["ran-none"]
 
 [object.make]
 symtab = """
@@ -51,10 +49,52 @@ output = "$ (cd /r && /r/__work_t0/link/probe_static)\nonedal_rs_abi_version 1\n
 expect = "onedal_rs_abi_version 1"
 
 [env.consumer]
-path = ["bin1", "bin2", "bin3"]
+path = ["/opt/cargo/bin", "/usr/bin"]
 vars = {RUSTC = "/t/rustc", RUSTUP_TOOLCHAIN = "1.100.1", RUSTUP_HOME = "/t/rustup", CARGO_HOME = "/t/cargo", HOME = "/h", LD_LIBRARY_PATH = "/l"}
-dropped = ["bin2", "bin3"]
 kept = ["HOME", "LD_LIBRARY_PATH"]
+
+[switch]
+core = "0000000000001109 T main\n00000000000010f9 t foo_internal\n"
+
+[[build]]
+[build.make]
+members = ["x.o", "y.o", "z.o", "onedal_rs.o"]
+[build.make.object]
+path = "__work/md/lnx32e/rust/onedal_rs.o"
+sha256 = "aa"
+symtab = "     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_abi_version"
+[build.make.shared]
+name = "libonedal_core.so.4.0"
+symtab = "    15: 0000000000001108     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version"
+[build.bazel]
+members = ["x.pic.o", "y.pic.o", "z.pic.o", "onedal_rs.o"]
+[build.bazel.object]
+path = "bazel-out/k8-opt-ST-1/bin/rust/onedal_rs.o"
+sha256 = "aa"
+symtab = "     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_abi_version"
+[build.bazel.shared]
+name = "libonedal_core.so.4.0"
+symtab = "    15: 0000000000001208     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version"
+
+[[build]]
+[build.make]
+members = ["x.o", "y.o", "z.o", "onedal_rs.o"]
+[build.make.object]
+path = "__work/md/lnx32e/rust/onedal_rs.o"
+sha256 = "aa"
+symtab = "     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_abi_version"
+[build.make.shared]
+name = "libonedal_core.so.4.0"
+symtab = "    15: 0000000000001108     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version"
+[build.bazel]
+members = ["x.pic.o", "y.pic.o", "z.pic.o", "onedal_rs.o"]
+[build.bazel.object]
+path = "bazel-out/k8-opt-ST-1/bin/rust/onedal_rs.o"
+sha256 = "aa"
+symtab = "     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_abi_version"
+[build.bazel.shared]
+name = "libonedal_core.so.4.0"
+symtab = "    15: 0000000000001208     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version"
 '''
 
 [case.pass]
@@ -70,7 +110,7 @@ expect = ["object make: defines _RNvNtCs1a_4core9panicking5panic (GLOBAL), not d
 declared = ["onedal_rs_abi_version"]
 [object.make]
 symtab = """
-     3: 0000000000000000     6 FUNC    GLOBAL DEFAULT    3 onedal_rs_abi_version
+     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_abi_version
      4: 0000000000000010    40 FUNC    GLOBAL DEFAULT    3 _RNvNtCs1a_4core9panicking5panic
      5: 0000000000000000     8 OBJECT  LOCAL  DEFAULT    7 DW.ref.rust_eh_personality
      6: 0000000000000000     0 NOTYPE  GLOBAL DEFAULT  UND __udivti3
@@ -89,7 +129,7 @@ expect = ["object make: does not define onedal_rs_abi_version, declared in rust/
 declared = ["onedal_rs_abi_version"]
 [object.make]
 symtab = """
-     3: 0000000000000000     6 FUNC    GLOBAL DEFAULT    3 onedal_rs_other
+     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_other
 """
 [object.none]
 symtab = ""
@@ -160,6 +200,73 @@ symbols = ["a T", "b T"]
 members = ["x.o", "y.o", "z.o"]
 '''
 
+[case.fail_builds]
+expect = ["bazel 1: 0 files bazel-out/*/bin/rust/onedal_rs.o, not 1",
+          "bazel 2: bazel-out/k8-opt-ST-1/bin/rust/onedal_rs.o is bb, make 1's is aa",
+          "make 2/libonedal_core.so.4.0: onedal_rs_abi_version is GLOBAL DEFAULT, not hidden",
+          "make 1/libonedal_core.a: 2 members onedal_rs.o, not 1"]
+[case.fail_builds.files]
+'inputs.toml' = '''
+declared = ["onedal_rs_abi_version"]
+base_members = {make = 3, bazel = 3}
+
+[[build]]
+[build.make]
+members = ["x.o", "y.o", "onedal_rs.o", "onedal_rs.o"]
+[build.make.object]
+path = "__work/md/lnx32e/rust/onedal_rs.o"
+sha256 = "aa"
+symtab = "     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_abi_version"
+[build.make.shared]
+name = "libonedal_core.so.4.0"
+symtab = "    15: 0000000000001108     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version"
+[build.bazel]
+members = ["x.pic.o", "y.pic.o", "z.pic.o", "onedal_rs.o"]
+[build.bazel.object]
+path = "bazel-out/*/bin/rust/onedal_rs.o"
+missing = "0 files"
+[build.bazel.shared]
+name = "libonedal_core.so.4.0"
+symtab = "    15: 0000000000001208     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version"
+
+[[build]]
+[build.make]
+members = ["x.o", "y.o", "z.o", "onedal_rs.o"]
+[build.make.object]
+path = "__work/md/lnx32e/rust/onedal_rs.o"
+sha256 = "aa"
+symtab = "     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_abi_version"
+[build.make.shared]
+name = "libonedal_core.so.4.0"
+symtab = """
+     6: 0000000000001108     6 FUNC    GLOBAL DEFAULT    9 onedal_rs_abi_version
+    15: 0000000000001108     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version
+"""
+[build.bazel]
+members = ["x.pic.o", "y.pic.o", "z.pic.o", "onedal_rs.o"]
+[build.bazel.object]
+path = "bazel-out/k8-opt-ST-1/bin/rust/onedal_rs.o"
+sha256 = "bb"
+symtab = "     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_abi_version"
+[build.bazel.shared]
+name = "libonedal_core.so.4.0"
+symtab = "    15: 0000000000001208     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version"
+'''
+
+[case.fail_switch_and_ran]
+expect = ["switch core: still holds onedal_rs_abi_version after RUST_BACKEND=no",
+          "a Rust tool ran without the Rust backend: /r/__work_t0/no-rust/rustc --print sysroot"]
+[case.fail_switch_and_ran.files]
+'ran-bazel/ran.log' = '''
+/r/__work_t0/no-rust/rustc --print sysroot
+'''
+'inputs.toml' = '''
+declared = ["onedal_rs_abi_version"]
+ran = ["ran-bazel"]
+[switch]
+core = "0000000000001108 t onedal_rs_abi_version\n0000000000001109 T main\n"
+'''
+
 [case.fail_run]
 expect = ["run crashed: exit 134: Aborted", "run crashed: no 'onedal_rs_abi_version 1' in its output",
           "run wrong: no 'user_rs_sum 55' in its output"]
@@ -176,12 +283,11 @@ expect = "user_rs_sum 55"
 '''
 
 [case.fail_env_expectation]
-expect = ["env consumer: dropped ['bin2', 'bin3'], not ['bin3']", "env consumer: kept variables ['HOME'], not []"]
+expect = ["env consumer: kept variables ['HOME'], not []"]
 [case.fail_env_expectation.files]
 'inputs.toml' = '''
 [env.consumer]
-path = ["bin1", "bin2", "bin3"]
+path = ["/usr/bin"]
 vars = {CARGO = "/t/cargo", HOME = "/h"}
-dropped = ["bin3"]
 kept = []
 '''

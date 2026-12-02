@@ -8,8 +8,9 @@
 --emit=obj
 -Cpanic=abort
 -Copt-level=3
--Ccodegen-units=1
--Clto=fat
+-C
+codegen-units=1
+--codegen=lto=fat
 '''
 'tree/makefile' = '''
 RUST.rustc := RUSTUP_TOOLCHAIN=$(RUST.channel) $(RUSTC)
@@ -20,20 +21,41 @@ Not a build file: RUSTC_BOOTSTRAP may be named here.
 
 [case.pass]
 
-[case.fail_flags]
-expect = ["rust/ffi/rustc.args: no -Cpanic=abort", "rust/ffi/rustc.args: no -Clto=fat",
-          "rust/ffi/rustc.args: -Zshare-generics=y is unstable",
-          "rust/ffi/rustc.args: target-cpu=native builds for the build host",
-          "makefile: sets RUSTC_BOOTSTRAP", "dev/bazel/rust.bzl: sets RUSTC_BOOTSTRAP"]
-[case.fail_flags.files]
+[case.fail_overridden]
+expect = ["rust/ffi/rustc.args: -C panic is 'unwind', not 'abort'", "rust/ffi/rustc.args: -C lto is 'thin', not 'fat'",
+          "rust/ffi/rustc.args: --emit gives ['link', 'obj'], not ['obj']",
+          "rust/ffi/rustc.args: --crate-type gives ['rlib', 'staticlib'], not ['staticlib']",
+          "rust/ffi/rustc.args: -C target-cpu=native builds for the build host"]
+[case.fail_overridden.files]
 'tree/rust/ffi/rustc.args' = '''
 --edition=2024
 --crate-type=staticlib
 --emit=obj
+-Cpanic=abort
+-Clto=fat
 -Ccodegen-units=1
--Zshare-generics=y
 -C
-target-cpu=native
+panic=unwind
+--codegen=lto=thin
+--emit
+link
+--crate-type=rlib
+-Ctarget-cpu=native
+'''
+
+[case.fail_unstable]
+expect = ["rust/ffi/rustc.args: -Z share-generics=y is unstable", "rust/ffi/rustc.args: -Z threads=8 is unstable",
+          "rust/ffi/rustc.args: -C codegen-units is 'unset', not '1'",
+          "makefile: sets RUSTC_BOOTSTRAP", "dev/bazel/rust.bzl: sets RUSTC_BOOTSTRAP"]
+[case.fail_unstable.files]
+'tree/rust/ffi/rustc.args' = '''
+--crate-type=staticlib
+--emit=obj
+-Cpanic=abort
+-Clto=fat
+-Zshare-generics=y
+-Z
+threads=8
 '''
 'tree/makefile' = '''
 RUST.rustc := RUSTC_BOOTSTRAP=1 RUSTUP_TOOLCHAIN=$(RUST.channel) $(RUSTC)

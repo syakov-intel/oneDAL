@@ -23,8 +23,8 @@ visibility, so any shared library that links the object would export it; the ass
   `-Cpanic=abort`. The output is one object, `onedal_rs.o`, with the code it uses from core as local
   symbols, so no Rust library is linked and no consumer needs a Rust toolchain.
 - Link: the object, archived as `libonedal_rs.a`, is one member of `libonedal_core.a` and is linked
-  into `libonedal_core.so`. Until a C++ caller exists, `--require-defined=onedal_rs_abi_version`
-  keeps it in the shared library, where `--gc-sections` would drop it.
+  into `libonedal_core.so`. Until a C++ caller exists, `-u onedal_rs_abi_version` keeps it in the
+  shared library, where `--gc-sections` would drop it (`--require-defined` fails with gold and lld).
 - Symbols: the C ABI is the functions `rust/ffi/include/onedal_rs.h` declares, prefixed
   `onedal_rs_`, each made hidden in the object by a `.hidden` line. Every shared library's full export
   list stays identical (C8); `libonedal_core.a` gains exactly those functions and the one member. The

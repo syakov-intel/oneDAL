@@ -15,13 +15,15 @@
 #===============================================================================
 """Rust link (T1): the rules x build --rust and x test --rust apply; fixtures replay recorded tool output.
 
-The Rust object defines exactly the functions rust/ffi/include/onedal_rs.h declares, references no
-undefined symbol, holds no runtime name and no landing pads (t1.object_problems); libonedal_core.so
-holds each declared function as a LOCAL FUNC of .symtab and exports none (t1.shared_problems);
-libonedal_core.a adds exactly those functions to the baseline's defined globals (artifacts.compare,
-static_added) and one member (t1.member_problems); a consumer exits 0 and prints its line
-(t1.run_problems); the consumers' environment has no Rust toolchain (t1.no_rust_env). x build --rust
-also requires each build's Rust object, Make's and Bazel's, to have the same bytes (xlib/t0.py).
+The Rust object defines exactly the functions rust/ffi/include/onedal_rs.h declares, each hidden,
+references no undefined symbol, holds no runtime name and no landing pads (t1.object_problems);
+libonedal_core.so holds each declared function as a LOCAL FUNC of .symtab and exports none
+(t1.shared_problems); libonedal_core.a adds exactly those functions to the baseline's defined globals
+(artifacts.compare, static_added) and one member (t1.member_problems); all of it in every build, the
+object of each having the bytes of build 1's Make object (t1.builds_problems); switching the flag off
+leaves no declared function (t1.switch_problems); a consumer exits 0 and prints its line
+(t1.run_problems); runs without the Rust backend find only failing Rust tools that log their calls
+(t1.no_rust_env, t1.ran_problems).
 """
 
 import os
@@ -58,12 +60,18 @@ def run(ctx):
         out += t1.member_problems(f"archive {name}", a["base"]["members"], a["members"])
     for name, r in sorted(inputs.get("run", {}).items()):
         out += t1.run_problems(f"run {name}", r.get("exit_code"), r.get("output", ""), r.get("expect", ""))
+    if "build" in inputs:
+        out += t1.builds_problems(inputs["build"], want, inputs["base_members"])
+    for name, nm in sorted(inputs.get("switch", {}).items()):
+        out += t1.switch_problems(f"switch {name}", nm, want)
     for name, e in sorted(inputs.get("env", {}).items()):
-        path = os.pathsep.join(str(ctx.case / d) for d in e["path"])
-        env, dropped = t1.no_rust_env({**e.get("vars", {}), "PATH": path})
-        got = sorted(os.path.relpath(d, ctx.case).replace("\\", "/") for d in dropped)
-        if got != sorted(e["dropped"]):
-            out.append(f"env {name}: dropped {got}, not {sorted(e['dropped'])}")
+        stubs = ctx.case / f"stubs-{name}"
+        env = t1.no_rust_env({**e.get("vars", {}), "PATH": os.pathsep.join(e["path"])}, stubs)
+        if env["PATH"].split(os.pathsep) != [str(stubs), *e["path"]]:
+            out.append(f"env {name}: PATH {env['PATH']!r}, not the stubs before {e['path']}")
+        out += [f"env {name}: no stub {t}" for t in t1.RUST_TOOLS if not (stubs / t).is_file()]
         if sorted(set(env) - {"PATH"}) != sorted(e["kept"]):
             out.append(f"env {name}: kept variables {sorted(set(env) - {'PATH'})}, not {sorted(e['kept'])}")
+    for d in inputs.get("ran", []):
+        out += t1.ran_problems(ctx.case / d)
     return out

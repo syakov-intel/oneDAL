@@ -25,6 +25,9 @@ pub fn g<'a>(x: &'a u8) -> &'a u8 {
    over two lines */
 pub fn h() {}
 
+pub const M: &str = "unsafe in a string
+over two lines";
+
 unsafe extern "C" { // SAFETY: on the same line
     fn abort() -> !;
 }
@@ -44,7 +47,8 @@ pub extern "C" fn user() {}
 
 [case.fail_no_safety]
 expect = ["rust/ffi/src/lib.rs:4: unsafe without a // SAFETY: comment on its line or right above it",
-          "rust/ffi/src/lib.rs:8: unsafe without a // SAFETY: comment"]
+          "rust/ffi/src/lib.rs:8: unsafe without a // SAFETY: comment",
+          "rust/ffi/src/lib.rs:12: unsafe without a // SAFETY: comment"]
 [case.fail_no_safety.files]
 'tree/rust/ffi/src/lib.rs' = '''
 #![no_std]
@@ -56,6 +60,9 @@ unsafe extern "C" {
 pub fn f(p: *const u8) -> u8 {
     unsafe { *p } // safety: not the marker
 }
+pub const M: &str = "a string
+over two lines";
+pub unsafe fn g() {}
 '''
 
 [case.fail_unsafe_outside]

@@ -27,7 +27,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .artifacts import sha256_file
+from .artifacts import BAZEL_LIBDIR, MAKE_LIBDIR, sha256_file
 from .core import GateError
 from .measure import capture, timed
 
@@ -46,7 +46,8 @@ CORE_SHARED = "libonedal_core.so."
 THREAD_SHARED = "libonedal_thread.so."
 LINK_SOURCES = "dev/gates/link"
 WORK = "__work_t0/link"
-RUST_TOOLS = ("rustc", "cargo", "rustup")
+STUBS = "__work_t0/no-rust"
+RUST_TOOLS = ("rustc", "cargo", "rustup", "rustdoc", "rustfmt", "clippy-driver", "cargo-clippy")
 # Undefined symbols the object may have: none; a kernel that needs one (abort, memcpy) adds it with a reason.
 UNDEFINED_ALLOWED: tuple[str, ...] = ()
 # Runtime names: panic entry, unwinder and personality, allocator shims, C++ runtime, std, alloc, and the
@@ -68,15 +69,32 @@ def declared(header: str) -> list[str]:
     return sorted(set(re.findall(r"\b(onedal_rs_[a-z0-9_]+)\s*\(", header)))
 
 
-def no_rust_env(environ: dict) -> tuple[dict, list[str]]:
-    """environ without a Rust toolchain: PATH loses each directory holding rustc, cargo or rustup, and
-    the variables that select or locate one (RUSTC, RUSTUP_*, CARGO*) go. Returns it and the dropped dirs."""
-    kept, dropped = [], []
-    for d in environ.get("PATH", "").split(os.pathsep):
-        (dropped if d and any(os.path.isfile(os.path.join(d, t)) for t in RUST_TOOLS) else kept).append(d)
+STUB = """#!/bin/sh
+echo "$0 $*" >> "{log}"
+echo "x: $0 ran where no Rust toolchain may be used (dev/gates/xlib/t1.py)" >&2
+exit 97
+"""
+
+
+def no_rust_env(environ: dict, stubs: Path) -> dict:
+    """environ for a run that may use no Rust toolchain: PATH starts with stubs, a fresh directory whose
+    RUST_TOOLS each log their call to stubs/ran.log and fail, and the variables that select or locate a
+    toolchain (RUSTC, RUSTUP_*, CARGO*) go. The rest of PATH stays, so every other tool is still found."""
+    shutil.rmtree(stubs, ignore_errors=True)
+    stubs.mkdir(parents=True)
+    for t in RUST_TOOLS:
+        (stubs / t).write_text(STUB.format(log=stubs / "ran.log"), encoding="utf-8", newline="\n")
+        (stubs / t).chmod(0o755)
     env = {k: v for k, v in environ.items() if not re.match(r"RUSTC$|RUSTUP_|CARGO", k)}
-    env["PATH"] = os.pathsep.join(kept)
-    return env, dropped
+    env["PATH"] = os.pathsep.join([str(stubs)] + ([environ["PATH"]] if environ.get("PATH") else []))
+    return env
+
+
+def ran_problems(stubs: Path) -> list[str]:
+    """Each call of a Rust tool that the stubs of no_rust_env logged."""
+    log = stubs / "ran.log"
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.is_file() else []
+    return [f"a Rust tool ran without the Rust backend: {s[:200]}" for s in lines if s.strip()]
 
 
 def rust_env(environ: dict, pin: str) -> dict:
@@ -180,6 +198,44 @@ def object_facts(repo: Path, pattern: str) -> dict:
     path = found[0]
     return {"path": str(path.relative_to(repo)), "sha256": sha256_file(path),
             "symtab": capture(["readelf", "-sW", str(path)])[1], "sections": capture(["readelf", "-SW", str(path)])[1]}
+
+
+def build_facts(repo: Path) -> dict:
+    """What the rules read of one clean build, per tree: its Rust object (object_facts), the core .so's
+    `readelf -sW` and the core archive's members (`ar t`)."""
+    out = {}
+    for t, libdir in (("make", MAKE_LIBDIR), ("bazel", BAZEL_LIBDIR)):
+        core = library(repo / libdir, CORE_SHARED)
+        members = capture(["ar", "t", str(repo / libdir / CORE_ARCHIVE)], stdout_only=True)[1]
+        out[t] = {"object": object_facts(repo, OBJECTS[t]),
+                  "shared": {"name": core.name, "symtab": capture(["readelf", "-sW", str(core)])[1]},
+                  "members": [m for m in members.splitlines() if m.strip()]}
+    return out
+
+
+def builds_problems(builds: list[dict], want: list[str], base_members: dict[str, int]) -> list[str]:
+    """Every build of a run, each tree: the object passes object_problems and has the bytes of build 1's
+    Make object (same sources and arguments, so Bazel's too), the core .so shared_problems and the core
+    archive member_problems."""
+    first = builds[0].get("make", {}).get("object", {}).get("sha256") if builds else None
+    out = []
+    for i, b in enumerate(builds, 1):
+        for t in sorted(b):
+            obj, where = b[t]["object"], f"{t} {i}"
+            if obj.get("missing"):
+                out.append(f"{where}: {obj['missing']} {obj['path']}, not 1")
+            else:
+                out += object_problems(f"{where}: {obj['path']}", obj["symtab"], obj.get("sections", ""), want)
+                if obj["sha256"] != first:
+                    out.append(f"{where}: {obj['path']} is {obj['sha256']}, make 1's is {first}")
+            out += shared_problems(f"{where}/{b[t]['shared']['name']}", b[t]["shared"]["symtab"], want)[0]
+            out += member_problems(f"{where}/{CORE_ARCHIVE}", base_members[t], b[t]["members"])
+    return out
+
+
+def switch_problems(name: str, symbols: str, want: list[str]) -> list[str]:
+    """After an incremental build switches the flag off, `nm` of a core library names no declared function."""
+    return [f"{name}: still holds {n} after RUST_BACKEND=no" for n in want if re.search(rf"\b{n}\b", symbols)]
 
 
 def library(libdir: Path, prefix: str) -> Path:

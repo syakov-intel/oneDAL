@@ -5,6 +5,8 @@
 #![no_std]
 extern crate core;
 // extern crate libm; in a comment does not count.
+/* nor #[link(name = "m")] in a block comment */
+pub const S: &str = "nor extern crate std; in a string";
 pub fn f() {}
 '''
 'tree/rust/ffi/src/shim.rs' = '''
@@ -44,6 +46,19 @@ version = "0.1.0"
 num-rational = "0.4"
 [target.'cfg(unix)'.dev-dependencies]
 libc = "0.2"
+'''
+
+[case.fail_split_declarations]
+expect = ["rust/ffi/src/shim.rs:1: extern crate alloc, not in ALLOWED", "rust/ffi/src/shim.rs:2: extern crate libm",
+          "rust/ffi/src/shim.rs:4: #[link] adds a native library"]
+[case.fail_split_declarations.files]
+'tree/rust/ffi/src/shim.rs' = '''
+extern /* a note */ crate alloc;
+extern
+    crate libm;
+#[cfg_attr(unix, link(name = "m"))]
+unsafe extern "C" { fn cos(x: f64) -> f64; }
+const S: &str = "extern crate std;";
 '''
 
 [case.fail_args]

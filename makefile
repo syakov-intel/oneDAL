@@ -541,7 +541,7 @@ $(WORKDIR.lib)/$(core_y):                   $(daaldep.math_backend.shared_link_d
                                             $(CORE.tmpdir_y)/$(core_y:%.$y=%_link.txt) ; $(LINK.DYNAMIC) ; $(LINK.DYNAMIC.POST)
 
 # RUST_BACKEND=yes adds rust/ffi to libonedal_core; its functions are hidden in the object (ADR 0005).
-# With the default, no, nothing below is read and no Rust tool runs.
+# With the default, no, no Rust tool runs.
 RUST_BACKEND ?= no
 $(if $(filter $(RUST_BACKEND),yes no),,$(error RUST_BACKEND must be yes or no))
 ifeq ($(RUST_BACKEND),yes)
@@ -560,8 +560,11 @@ $(RUST.lib): LOPT:=
 $(RUST.lib): $(RUST.obj) ; $(LINK.STATIC)
 $(WORKDIR.lib)/$(core_a): $(RUST.lib)
 $(WORKDIR.lib)/$(core_y): $(RUST.lib)
-# Nothing calls the Rust code yet, so the link keeps it as a root.
-$(WORKDIR.lib)/$(core_y): LOPT += -Wl,--require-defined=onedal_rs_abi_version
+# Nothing calls the Rust code yet, so the link keeps it as a root (-u: GNU ld, gold and lld).
+$(WORKDIR.lib)/$(core_y): LOPT += -Wl,-u,onedal_rs_abi_version
+else
+# Switching the flag off relinks the core libraries an earlier RUST_BACKEND=yes build left in WORKDIR.
+$(if $(wildcard $(WORKDIR)/rust),$(shell rm -rf $(WORKDIR)/rust $(WORKDIR.lib)/$(core_a) $(WORKDIR.lib)/$(core_y)))
 endif
 
 $(CORE.objs_a): $(CORE.tmpdir_a)/inc_a_folders.txt

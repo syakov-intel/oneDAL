@@ -367,7 +367,7 @@ daal_dynamic_lib(
     }) + _RUST_BACKEND,
     # Nothing calls the Rust code yet, so the link keeps it as a root (makefile, RUST_BACKEND).
     linkopts = select({
-        "@config//:rust_backend_enabled": ["-Wl,--require-defined=onedal_rs_abi_version"],
+        "@config//:rust_backend_enabled": ["-Wl,-u,onedal_rs_abi_version"],
         "//conditions:default": [],
     }),
 )
