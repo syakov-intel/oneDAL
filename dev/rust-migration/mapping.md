@@ -10,12 +10,12 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A1 | ADR: one decision per file, 60 lines, stable path, index with status and supersession | gate | `x check adr_index`, `x check doc_budgets` |
 | A1 | One `spec.md` per algorithm | gate | `x check spec_evidence`; `dev/formal/_template/spec.md` |
 | A1 | Evidence: one results JSON per tracer or slice, with SHA and toolchain | invariant, gate | charter; `x check results`; `dev/gates/results/T0.json` |
-| A2 | Layout: `rust/kernels`, `rust/ffi`, `rust/isa`, `docs/adr`, `dev/formal/<algo>`, `dev/gates` | invariant | `rust/AGENTS.md`, `AGENTS.md`; directories created by T1 |
+| A2 | Layout: `rust/kernels`, `rust/ffi`, `rust/isa`, `docs/adr`, `dev/formal/<algo>`, `dev/gates` | invariant | `rust/AGENTS.md`, `AGENTS.md`; `rust/ffi` created by T1, `rust/isa` by T2, `rust/kernels` by T4a |
 | A2 | `x` verbs build, test, bench, verify, check, zone, review | gate | `python dev/gates/x --help`; `x check router` |
 | A3 | ADR template, when-to-write rule, immutability of accepted ADRs | gate | `docs/adr/README.md`; `x check adr_index` (base comparison) |
 | A3 | At most one ADR per tracer or slice | invariant | charter, slice template; review |
 | A3 | ADRs 0001, 0002, 0004 at E4; 0009 drafted at E6; 0010 supersedes 0001; 0011 supersedes 0010 | ADR | `docs/adr/` |
-| A3 | ADR 0013 (Accepted, supersedes 0012, which superseded 0003 at T0); 0005, 0006, 0007, 0008; 0009 final | ADR; deferred | `docs/adr/`; T1, T2, T3, G and T6, T5 |
+| A3 | ADR 0013 (Accepted, supersedes 0012, which superseded 0003 at T0); 0005 (Proposed at T1); 0006, 0007, 0008; 0009 final | ADR; deferred | `docs/adr/`; T2, T3, G and T6, T5 |
 | A3 | Reuse versus invent, from an inventory regenerated at the pin | ADR, gate | ADR 0002; `x check inventory`; `dev/gates/tools/reuse_inventory.py` |
 | A3 | IPP use confirmed at the pin | gate | `dev/gates/reuse-inventory.md` (IPP section), `x check inventory` |
 | A3 | Shims wrap `service_*`, MKL and reference variants | invariant, gate | ADR 0002; T3 gate (MKL and OpenBLAS) |
@@ -49,8 +49,8 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | A4 | Phase E exit gate: cold agent per vendor | deferred | `dev/rust-migration/phase-e-exit.md`; run after Phase E review |
 | B1 | Verified facts; T2 confirmations | invariant | charter "Facts at the pin"; T2 "Confirm"; `dev/rust-migration/inventory/covariance.md` (doc budget) |
 | B1 | Inventory contradictions C1 to C9 reflected; owner decisions C4, C8 and Q2 recorded | invariant; deferred | plan.md B1 to B4, B6; tracers T0 to T5; spec |
-| B2 | Stable Rust, no runtime, no new BLAS, C ABI, no `target-cpu=native`, no Rust needed by consumers | invariant, gate | `rust/AGENTS.md`; T1 and T6 gates |
-| B2 | Tracer Rust: `no_std`, no crates, caller-owned buffers, `panic=abort`, no unwinding | invariant, gate | `rust/AGENTS.md`; T1 gate and checks |
+| B2 | Stable Rust, no runtime, no new BLAS, C ABI, no `target-cpu=native`, no Rust needed by consumers | invariant, gate | `rust/AGENTS.md`; ADR 0005; `x check rust_args`, `link`; `x build --rust`, `x test --rust` (T1); T6 gates |
+| B2 | Tracer Rust: `no_std`, no crates, caller-owned buffers, `panic=abort`, no unwinding | invariant, gate | `rust/AGENTS.md`; ADR 0005; `x check rust_deps`, `rust_args`, `rust_unsafe`, `link`; caller-owned buffers: T3, T4a |
 | B2 | oneDAL interfaces first; legacy definition | ADR, invariant | ADR 0004; charter "Scope" |
 | B2 | Kernels do not allocate: the backend allocates the fixed workspace, the reduce shim the per-instance scratch; peak memory equal (C4) | ADR, invariant; deferred | ADR 0002; plan.md B2; `rust/AGENTS.md`; T3 gate; ADR 0007 (T3) |
 | B2 | `csr_table` input to dense covariance through the new path, with a test | deferred | spec P14, P15; T4a, T4b gates |
@@ -60,7 +60,7 @@ Every requirement of [plan.md](plan.md) maps to an invariant (stated where agent
 | B3 | Budgets frozen per stage before measuring; A/A shows precision only | gate | `x check budgets` (`status`: S1 to S4 frozen); `x bench`, `x check bench_stats`, `bench_config` |
 | B3 | Every gate is one `x` invocation, exit 0 or 1, one results JSON | invariant | ADR 0011; charter |
 | B4 | Tracer ladder with questions, gates and kill criteria | gate | `dev/rust-migration/tracers/` |
-| B4 | T2 and T3 standalone; Make and Bazel share sources and flags from T1 | invariant | T1, T2, T3 |
+| B4 | T2 and T3 standalone; Make and Bazel share sources and flags from T1 | invariant, gate | `rust/ffi/rustc.args`; `x build --rust` (Make's and Bazel's objects bit-identical); T2, T3 |
 | B4 | Each tracer: results JSON, at most one ADR, review, no net growth of `AGENTS.md` | invariant | charter "How to work" |
 | B4 | Rust versus C++ decided by evidence on the gated cells; a tie favors C++ | gate, ADR | T4c, gate G; `x check gate_g` (reported and pending cells as notes); `[gate_g]` (frozen); ADR 0013, 0008 |
 | B4 | Reordered reductions recorded in the spec | invariant | spec template; `rust/AGENTS.md` |

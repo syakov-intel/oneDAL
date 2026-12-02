@@ -102,7 +102,7 @@ Every gate is `python dev/gates/x <verb>` (Python 3.11 or newer, standard librar
 
 | Task | Command |
 | --- | --- |
-| Build, test, benchmark | `x build` (Make, Bazel, compared with the T0 baseline), `x test`, `x bench` (A/A; `--b` for A/B) |
+| Build, test, benchmark | `x build` (Make, Bazel, compared with the T0 baseline), `x test`, `x bench` (A/A; `--b` for A/B); `--rust` builds and tests the Rust backend |
 | Verify an algorithm | `x verify covariance` (spec: `dev/formal/<algo>/spec.md`; `--slow` adds Lean and TLA+) |
 | Repository rules | `x check`; `x check --fixtures` runs each check on its pass and fail fixtures |
 | Zone of a file | `x zone <paths>`; `x zone --report` lists changes to would-be-red files |

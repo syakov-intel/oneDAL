@@ -1,25 +1,26 @@
 # AGENTS.md - Rust backend (rust/)
 
 ## Purpose
-Rust CPU kernels for oneDAL, linked into `libonedal_core` behind the C ABI. Nothing here is built before tracer T1 ([dev/rust-migration/tracers/T1.md](../dev/rust-migration/tracers/T1.md)).
+Rust CPU kernels for oneDAL, linked into `libonedal_core` behind the C ABI. Built only with the flag of [ADR 0005](../docs/adr/0005-rust-runtime-panic-and-link-model.md): `make ... RUST_BACKEND=yes`, `bazel build --rust_backend=true`; gates `x build --rust`, `x test --rust`.
 
 ## Layout
-- `kernels/<algo>/`: safe kernel code for one algorithm.
-- `ffi/`: the C ABI and the shims over oneDAL services; holds the `unsafe` code.
+- `rust-toolchain.toml`: the pinned stable toolchain, the one Make, Bazel and `x` accept.
+- `ffi/`: the C ABI and the shims over oneDAL services; holds the `unsafe` code. `ffi/src/lib.rs` is the crate root, `ffi/rustc.args` the rustc arguments of both builds (makefile `RUST.obj`, `BUILD` `//rust:onedal_rs`), `ffi/include/onedal_rs.h` the C declarations.
+- `kernels/<algo>/`: safe kernel code for one algorithm (from T4a).
 - `isa/`: CPU feature dispatch; the strategy is ADR 0006, written at T2.
 
 ## Rules for Changes
-- Stable Rust only, pinned in the repository (T1). Miri is an optional developer tool on FFI-free kernels.
-- Consumers of shipped builds (packages, scikit-learn-intelex) need no Rust toolchain (T1, T6).
+- Stable Rust only, at the version of `rust-toolchain.toml`. Miri is an optional developer tool on FFI-free kernels.
+- Consumers of shipped builds (packages, scikit-learn-intelex) need no Rust toolchain (`x test --rust`; T6).
 - `#![no_std]` and no `alloc`: callers own every buffer, kernels do not allocate.
-- No third-party crates. Adding one needs an ADR and passes the dependency allowlist check (T1).
-- `#![forbid(unsafe_code)]` in `kernels/`. `unsafe` lives in `ffi/` and `isa/`, and every block has a `// SAFETY:` comment (checked from T1).
-- `panic = "abort"` with a specified panic handler; nothing unwinds across the C ABI. Errors cross as status codes.
+- No third-party crates. Adding one needs an ADR and passes `x check rust_deps`.
+- `#![forbid(unsafe_code)]` in `kernels/`. `unsafe` lives in `ffi/` and `isa/`, each with a `// SAFETY:` comment (`x check rust_unsafe`).
+- `panic = "abort"` with a specified panic handler; nothing unwinds across the C ABI. Errors cross as status codes (`x check rust_args`).
 - The interface is `extern "C"` with `#[repr(C)]` types and plain pointers plus lengths; no Rust types cross it, no `NumericTable`.
-- Exported symbols start with `onedal_rs_` and stay hidden in `libonedal_core`: no new public symbols or dependencies (T1).
+- Exported symbols start with `onedal_rs_`, are declared in `ffi/include/onedal_rs.h` and stay hidden in `libonedal_core`: no new public symbols or dependencies (`x build --rust`).
 - Threads, BLAS, VML and VSL come only through the C shims over `_onedal_threader_*` and `service_*` (T3); no Rayon, no `std::thread`, no BLAS crate.
 - No `target-cpu=native`; ISA-specific code follows ADR 0006.
-- Names follow `rustfmt` and `clippy` defaults; the C side keeps the oneAPI `snake_case`.
+- `rustfmt` and `clippy` defaults, warnings as errors (run by `x build --rust`); the C side keeps the oneAPI `snake_case`.
 - Reordering a reduction changes the numerical contract; record it in `dev/formal/<algo>/spec.md`.
 
 ## Zones

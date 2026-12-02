@@ -267,6 +267,16 @@ Reordered reductions are a numerical-contract choice, recorded in the spec.
 
 ## B6. Open decisions (owner)
 
+Raised by T1 (`dev/gates/results/T1.json`, ADR 0005, Proposed), open:
+
+- E1, accept ADR 0005: A, as proposed; B, change a rule first. Recommended: A.
+- E2, symbols of the static archive. A: `libonedal_core.a` gains exactly the declared `onedal_rs_*`
+  functions, hidden, and one member; every shared export list stays identical (C8 reads "public
+  symbols" as those lists). B: no new archive symbol, which needs each caller merged with the object
+  (`ld -r`) once callers exist (T4a). Recommended: A.
+- E3, panic handler. A: C `abort()` (SIGABRT, as an uncaught C++ exception; libc is already needed).
+  B: a trap instruction (SIGILL; no import, one per architecture). Recommended: A.
+
 Raised by T0 (`dev/gates/results/T0.json`): none open; D5 to D9 are decided below.
 
 Owner item: open the upstream PR of branch `fix/dispatcher-cpu-extensions` (7d0de1b70). Once upstream
