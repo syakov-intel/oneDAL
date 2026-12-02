@@ -10,6 +10,7 @@ ONEDAL_RS_API uint32_t onedal_rs_abi_version(void);
 """
 base_members = {make = 3, bazel = 3}
 ran = ["ran-none"]
+tool_exits = [0]
 
 [object.make]
 symtab = """
@@ -53,8 +54,9 @@ path = ["/opt/cargo/bin", "/usr/bin"]
 vars = {RUSTC = "/t/rustc", RUSTUP_TOOLCHAIN = "1.100.1", RUSTUP_HOME = "/t/rustup", CARGO_HOME = "/t/cargo", HOME = "/h", LD_LIBRARY_PATH = "/l"}
 kept = ["HOME", "LD_LIBRARY_PATH"]
 
-[switch]
-core = "0000000000001109 T main\n00000000000010f9 t foo_internal\n"
+[switch.core]
+exit_code = 0
+output = "0000000000001109 T main\n00000000000010f9 t foo_internal\n"
 
 [restore.on_again]
 clean = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
@@ -272,6 +274,7 @@ symtab = "    15: 0000000000001208     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_a
 
 [case.fail_switch_and_ran]
 expect = ["switch core: still holds onedal_rs_abi_version after RUST_BACKEND=no",
+          "switch unread: nm exit 1: nm: libonedal_core.a: no such file", "tool exit 3: ",
           "a Rust tool ran without the Rust backend: /r/__work_t0/no-rust/rustc --print sysroot"]
 [case.fail_switch_and_ran.files]
 'ran-bazel/ran.log' = '''
@@ -280,8 +283,13 @@ expect = ["switch core: still holds onedal_rs_abi_version after RUST_BACKEND=no"
 'inputs.toml' = '''
 declared = ["onedal_rs_abi_version"]
 ran = ["ran-bazel"]
-[switch]
-core = "0000000000001108 t onedal_rs_abi_version\n0000000000001109 T main\n"
+tool_exits = [3]
+[switch.core]
+exit_code = 0
+output = "0000000000001108 t onedal_rs_abi_version\n0000000000001109 T main\n"
+[switch.unread]
+exit_code = 1
+output = "nm: libonedal_core.a: no such file\n"
 '''
 
 [case.fail_run]

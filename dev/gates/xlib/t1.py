@@ -42,6 +42,7 @@ OBJECTS = {"make": "__work/md/lnx32e/rust/onedal_rs.o", "bazel": "bazel-out/*/bi
 MEMBER = "onedal_rs.o"
 PROBED = "onedal_rs_abi_version"  # the function the probes call
 CORE_ARCHIVE = "libonedal_core.a"
+WORK_CORE_ARCHIVE = f"__work/md/lnx32e/daal/lib/{CORE_ARCHIVE}"  # Make's own target, before the release copy
 CORE_SHARED = "libonedal_core.so."
 THREAD_SHARED = "libonedal_thread.so."
 LINK_SOURCES = "dev/gates/link"
@@ -139,11 +140,12 @@ def object_problems(name: str, symtab: str, sections: str, want: list[str]) -> l
 
 def shared_problems(name: str, symtab: str, want: list[str]) -> tuple[list[str], dict[str, str]]:
     """In the linked libonedal_core.so each declared function is a LOCAL FUNC of .symtab, once, and in no
-    dynamic table: present and hidden. Returns the problems and each one's value (its offset)."""
+    dynamic table (a version suffix `@...` aside): present and hidden. Returns the problems and each
+    one's value (its offset)."""
     syms = parse_symtab(symtab)
     out, offsets = [], {}
     for n in want:
-        hits = [s for s in syms if s["name"] == n]
+        hits = [s for s in syms if s["name"].split("@", 1)[0] == n]
         dynamic = [s for s in hits if s["bind"] != "LOCAL"]
         local = [s for s in hits if s["bind"] == "LOCAL" and s["type"] == "FUNC" and s["ndx"] != "UND"]
         if dynamic:
@@ -248,8 +250,11 @@ def restore_problems(clean: dict, after: dict) -> list[str]:
     return [f"switching the flag off and on changed {', '.join(changed)}"] if changed else []
 
 
-def switch_problems(name: str, symbols: str, want: list[str]) -> list[str]:
-    """After an incremental build switches the flag off, `nm` of a core library names no declared function."""
+def switch_problems(name: str, exit_code: int | None, symbols: str, want: list[str]) -> list[str]:
+    """After an incremental build switches the flag off, `nm -a` of a core library ran and names no
+    declared function."""
+    if exit_code != 0:
+        return [f"{name}: nm exit {exit_code}: {symbols.strip()[:200]}"]
     return [f"{name}: still holds {n} after RUST_BACKEND=no" for n in want if re.search(rf"\b{n}\b", symbols)]
 
 

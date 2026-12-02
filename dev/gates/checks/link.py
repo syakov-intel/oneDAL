@@ -20,8 +20,9 @@ references no undefined symbol, holds no runtime name and no landing pads (t1.ob
 libonedal_core.so holds each declared function as a LOCAL FUNC of .symtab and exports none
 (t1.shared_problems); libonedal_core.a adds exactly those functions to the baseline's defined globals
 (artifacts.compare, static_added) and one member (t1.member_problems); all of it in every build, the
-object of each having the bytes of build 1's Make object (t1.builds_problems); switching the flag off
-leaves no declared function (t1.switch_problems) and switching it on again restores the clean
+object of each having the bytes of build 1's Make object (t1.builds_problems); a failed binutils query
+fails the gate (t1.tool); switching the flag off leaves no declared function, as a successful `nm`
+shows (t1.switch_problems), and switching it on again restores the clean
 build's libraries (t1.restore_problems); a consumer exits 0 and prints its line (t1.run_problems);
 runs without the Rust backend find only failing Rust tools that log their calls (t1.no_rust_env,
 t1.ran_problems); rustc is the pinned one (t1.channel, t1.rustc_problems); the user library's native
@@ -29,6 +30,7 @@ libraries come from rustc (t1.native_libs).
 """
 
 import os
+import sys
 import tomllib
 
 from xlib import artifacts, t1
@@ -66,7 +68,12 @@ def run(ctx):
     if "build" in inputs:
         out += t1.builds_problems(inputs["build"], want, inputs["base_members"])
     for name, nm in sorted(inputs.get("switch", {}).items()):
-        out += t1.switch_problems(f"switch {name}", nm, want)
+        out += t1.switch_problems(f"switch {name}", nm.get("exit_code"), nm.get("output", ""), want)
+    for code in inputs.get("tool_exits", []):
+        try:
+            t1.tool([sys.executable, "-c", f"raise SystemExit({int(code)})"])
+        except GateError as e:
+            out.append(f"tool exit {code}: {e}")
     for name, e in sorted(inputs.get("env", {}).items()):
         stubs = ctx.case / f"stubs-{name}"
         env = t1.no_rust_env({**e.get("vars", {}), "PATH": os.pathsep.join(e["path"])}, stubs)

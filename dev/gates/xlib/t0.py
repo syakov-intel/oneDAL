@@ -470,20 +470,23 @@ def _rust_checks(baseline: tuple, builds: list[dict], want: list[str], data: dic
 
 
 def _flag_switch(jobs: int, logs: Path, data: dict, want: list[str]) -> list[str]:
-    """Incremental Make builds of the clean flag-on tree: RUST_BACKEND=no, with no Rust toolchain, must run
-    no Rust tool and leave no declared function in the core libraries; RUST_BACKEND=yes then must give
-    back the clean build's libraries."""
-    libdir, steps = REPO / artifacts.MAKE_LIBDIR, []
-    clean = _lib_digests(libdir)
-    _timed(steps, data, "make-switch-off", MAKE + [RUST_FLAG["make"][False], f"-j{jobs}"], REPO,
-           logs / "make-switch-off.log", env=_no_rust(data))
+    """Incremental Make builds of the clean flag-on tree, with no Rust toolchain while the flag is off:
+    RUST_BACKEND=no for the core archive alone, then for the whole release, must run no Rust tool and
+    leave no declared function in either core library; RUST_BACKEND=yes then must give back the clean
+    build's libraries."""
+    libdir, steps, off = REPO / artifacts.MAKE_LIBDIR, [], [RUST_FLAG["make"][False], f"-j{jobs}"]
+    clean, env = _lib_digests(libdir), _no_rust(data)
+    _timed(steps, data, "make-switch-off-archive", MAKE[:3] + [t1.WORK_CORE_ARCHIVE, "PLAT=lnx32e"] + off, REPO,
+           logs / "make-switch-off-archive.log", env=env)
+    _timed(steps, data, "make-switch-off", MAKE + off, REPO, logs / "make-switch-off.log", env=env)
     problems = step_problems(steps) + t1.ran_problems(REPO / t1.STUBS)
     if not problems:
         for lib in (t1.library(libdir, t1.CORE_SHARED), libdir / t1.CORE_ARCHIVE):
-            problems += t1.switch_problems(lib.name, t1.tool(["nm", "-a", str(lib)]), want)
+            code, out = capture(["nm", "-a", str(lib)], stdout_only=True)
+            problems += t1.switch_problems(lib.name, code, out, want)
     _timed(steps, data, "make-switch-on", MAKE + [RUST_FLAG["make"][True], f"-j{jobs}"], REPO,
            logs / "make-switch-on.log")
-    problems += step_problems(steps[1:]) + t1.restore_problems(clean, _lib_digests(libdir))
+    problems += step_problems(steps[2:]) + t1.restore_problems(clean, _lib_digests(libdir))
     data["rust"]["switch"] = {"problems": problems}
     return problems
 

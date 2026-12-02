@@ -7,6 +7,8 @@ extern crate core;
 // extern crate libm; in a comment does not count.
 /* nor #[link(name = "m")] in a block comment */
 pub const S: &str = "nor extern crate std; in a string";
+#[doc = stringify!(link(name = m))]
+#[cfg_attr(unix, doc = stringify!(link(name)))]
 pub fn f() {}
 '''
 'tree/rust/ffi/src/shim.rs' = '''

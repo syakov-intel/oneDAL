@@ -112,6 +112,32 @@ def attributes(code_: str) -> list[tuple[int, str]]:
     return out
 
 
+def _top_level(s: str) -> list[str]:
+    """s split at the commas outside any brackets."""
+    parts, depth, cur = [], 0, []
+    for ch in s:
+        depth += 1 if ch in "([{" else -1 if ch in ")]}" else 0
+        if ch == "," and depth == 0:
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    return [p.strip() for p in parts + ["".join(cur)] if p.strip()]
+
+
+def attribute_paths(content: str) -> list[str]:
+    """The path of an attribute, `link` for `link(name = "m")`, and for `cfg_attr(<predicate>, ...)` or
+    `unsafe(...)` the paths of the attributes they apply; `doc = stringify!(link(x))` is `doc` alone."""
+    m = re.match(r"\s*([A-Za-z_]\w*(?:\s*::\s*[A-Za-z_]\w*)*)\s*", content)
+    if not m:
+        return []
+    path, rest = re.sub(r"\s+", "", m.group(1)), content[m.end():].strip()
+    if path in ("cfg_attr", "unsafe") and rest.startswith("(") and rest.endswith(")"):
+        applied = _top_level(rest[1:-1])[1 if path == "cfg_attr" else 0:]
+        return [p for a in applied for p in attribute_paths(a)]
+    return [path]
+
+
 def crate_attributes(code_: str) -> list[str]:
     """The contents, whitespace removed, of the inner attributes that open a crate root before its
     first item: the attributes of the crate itself."""

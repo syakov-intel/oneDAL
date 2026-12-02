@@ -544,6 +544,10 @@ $(WORKDIR.lib)/$(core_y):                   $(daaldep.math_backend.shared_link_d
 # With the default, no, no Rust tool runs.
 RUST_BACKEND ?= no
 $(if $(filter $(RUST_BACKEND),yes no),,$(error RUST_BACKEND must be yes or no))
+# <lib>.rust, touched after a RUST_BACKEND=yes link of a core library, tells which way it was linked,
+# so that switching the flag either way relinks it (phony for this run).
+RUST.core    := $(WORKDIR.lib)/$(core_a) $(WORKDIR.lib)/$(core_y)
+RUST.newer    = $(shell find $1 -newer $2 2>/dev/null)
 ifeq ($(RUST_BACKEND),yes)
 $(if $(PLAT_is_lnx32e),,$(error RUST_BACKEND=yes is supported on lnx32e only (dev/rust-migration/tracers/T6.md)))
 RUSTC        ?= rustc
@@ -562,11 +566,11 @@ $(WORKDIR.lib)/$(core_a): $(RUST.lib)
 $(WORKDIR.lib)/$(core_y): $(RUST.lib)
 # Nothing calls the Rust code yet, so the link keeps it as a root (-u: GNU ld, gold and lld).
 $(WORKDIR.lib)/$(core_y): LOPT += -Wl,-u,onedal_rs_abi_version
-else ifneq ($(wildcard $(WORKDIR)/rust),)
-# An earlier RUST_BACKEND=yes build left WORKDIR/rust: relink the core libraries without it, then drop it.
-.PHONY: $(WORKDIR.lib)/$(core_a) $(WORKDIR.lib)/$(core_y) _rust_backend_off
-$(WORKDIR.lib)/$(core_a) $(WORKDIR.lib)/$(core_y): | _rust_backend_off
-_rust_backend_off: ; rm -rf $(WORKDIR)/rust
+.PHONY: $(foreach l,$(RUST.core),$(if $(wildcard $l),$(if $(wildcard $l.rust),$(call RUST.newer,$l,$l.rust),$l)))
+$(addsuffix .rust,$(RUST.core)): %.rust: % ; touch $@
+_daal_core: $(addsuffix .rust,$(RUST.core))
+else
+.PHONY: $(foreach l,$(RUST.core),$(if $(call RUST.newer,$l.rust,$l),$l))
 endif
 
 $(CORE.objs_a): $(CORE.tmpdir_a)/inc_a_folders.txt
