@@ -284,7 +284,10 @@ ddcce1039 (gate `bench-estimate`): every cell's probe ran its ISA's kernel; 29 o
 0.938), so medium and nonbatched at 8 threads joined the 8-thread class with their four avx512 cells:
 42 of the 140 cells are gated (18 avx512, 12 sse2, 12 avx2; lowest chance 0.997), 22 of 60 before.
 Not taken: classes naming ISAs, which would keep those four avx512 cells gated; a class is thread
-counts and shapes (`x check bench_config`), and changing that is the owner's call.
+counts and shapes (`x check bench_config`), and changing that is the owner's call. A cell's chance,
+as for D8: Python `random.Random(1)` over the run's cells in name order, 2000 draws per cell of 60
+values with replacement from its `d` and their negatives, a pass when d(22) and d(39) lie within
+ln(1 +- 0.01); the entry's `d` reproduces the values (stated to three decimals).
 
 Decided on 1 Dec 2026:
 
