@@ -104,8 +104,8 @@ files = [
     { path = "dev/formal/tla/run.sh", pre = "00000000000", post = "8e438994f18", mode = "100755" },
 ]
 
-# Changes to the pinned cpp/ that no PR import brings, each one commit on the pin merged as is; cpp/ is the
-# pin's plus these files.
+# Changes to the pinned cpp/ that no PR import brings, each one commit on the pin merged as is; the T0
+# baseline measures the pin's cpp/ plus these files and nothing else.
 [[deviation]]
 commit = "7d0de1b70118cd72f8ffcb229a441d9e2e892f09"
 branch = "fix/dispatcher-cpu-extensions"

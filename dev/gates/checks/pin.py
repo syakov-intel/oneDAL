@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Pin (E1): merged PRs are ancestors of the pin; applied PR files hold the post-image or record a deviation; cpp/ is the pin's plus each [[deviation]].
+"""Pin (E1): merged PRs are ancestors of the pin; applied PR files hold the post-image or record a deviation; the baseline's cpp/ is the pin's plus each [[deviation]].
 
 An applied file has the PR pre-image at the pin and had the post-image blob with its mode (`mode`, default
 100644) in the work tree or a commit after the pin. The work tree must still hold that post-image, or the
@@ -22,20 +22,23 @@ file records its deviation: `now`, the blob it holds instead (same mode), and `d
 A [[deviation]] is a change to the pinned sources that no PR import brings: one commit whose only parent
 is the pin, merged so HEAD descends from it, with its subject, branch, what, why and drop (when it goes).
 Its files are exactly the paths the commit changes, each with the pre blob (all zeros: new), post blob
-and post mode of the commit, and the work tree holds each post-image. A file under cpp/ that differs from
-the pin (tracked or untracked, ignored files aside) must be a file of a [[deviation]]. The work tree is the
-repository's; a fixture with deviations has a git/ repository, whose first commit is its pin.
+and post mode of the commit. The T0 baseline measures the pin plus the deviations: its commit (`sha` of
+dev/gates/baselines/T0.json) descends from each, holds each post-image as a tree entry of that mode (a
+symlink is mode 120000), and differs from the pin under cpp/ in their files only. Later work may change
+cpp/ (T4a); x build compares it with the baseline. A fixture with deviations has a git/ repository.
 """
 
+import json
 import re
 
-from xlib.core import PIN, Ctx, git, git_ok, normalize
+from xlib.artifacts import BASELINE
+from xlib.core import PIN, git, git_ok, normalize
 
 STATES = ("merged", "open")
 BLOB = re.compile(r"^[0-9a-f]{7,40}$")
 APPLIED = ("full", "partial", "no")
 SHA = re.compile(r"[0-9a-f]{40}")
-PINNED = "cpp/"  # the pinned sources whose every change is a recorded deviation
+PINNED = "cpp/"  # the pinned sources the baseline measures with only recorded deviations
 DEVIATION_TEXT = ("branch", "subject", "what", "why", "drop")
 
 
@@ -140,8 +143,15 @@ def _commit_files(ctx, pin, commit):
     return out
 
 
-def _deviation(ctx, dv, pin, tree) -> tuple[list[str], set[str]]:
-    """(errors, paths) of one [[deviation]]: its commit and record against git, its post-images in the tree."""
+def _entry(ctx, commit, path):
+    """(mode, blob) of path's tree entry in commit (a symlink is mode 120000); None if absent."""
+    w = git("ls-tree", commit, "--", path, cwd=ctx.repo).split()
+    return (w[0], w[2]) if len(w) >= 3 else None
+
+
+def _deviation(ctx, dv, pin, measured) -> tuple[list[str], set[str]]:
+    """(errors, paths) of one [[deviation]]: its commit and record against git, its post-images in the
+    measured commit (the baseline's)."""
     commit = dv.get("commit") if isinstance(dv, dict) else None
     if not (isinstance(commit, str) and SHA.fullmatch(commit) and git_ok("cat-file", "-e", f"{commit}^{{commit}}",
                                                                           cwd=ctx.repo)):
@@ -156,8 +166,9 @@ def _deviation(ctx, dv, pin, tree) -> tuple[list[str], set[str]]:
     subject = git("log", "-1", "--format=%s", commit, cwd=ctx.repo).strip()
     if isinstance(dv.get("subject"), str) and dv["subject"] != subject:
         errors.append(f"{where}: subject {dv['subject']!r} is not the commit's, {subject!r}")
-    if not git_ok("merge-base", "--is-ancestor", commit, "HEAD", cwd=ctx.repo):
-        errors.append(f"{where}: HEAD does not descend from it; merge it, so the commit stays the one recorded")
+    for rev, name in (("HEAD", "HEAD"), (measured, f"the baseline {measured[:12]}")):
+        if not git_ok("merge-base", "--is-ancestor", commit, rev, cwd=ctx.repo):
+            errors.append(f"{where}: {name} does not descend from it; merge it, so the commit stays the one recorded")
     files = dv.get("files")
     if not (isinstance(files, list) and files and all(isinstance(f, dict) and isinstance(f.get("path"), str)
                                                       for f in files)):
@@ -181,30 +192,46 @@ def _deviation(ctx, dv, pin, tree) -> tuple[list[str], set[str]]:
                     errors.append(f"{where}: {path}: {name} {rec} is not the commit's {name}-image {real[:11]}")
             if mode != new_mode:
                 errors.append(f"{where}: {path}: mode {mode} is not the commit's {new_mode}")
-        held = (tree.mode(path), git("hash-object", "--no-filters", "--", str(tree.path(path)),
-                                     cwd=ctx.repo).strip()) if tree.exists(path) else None
+        held = _entry(ctx, measured, path)
         if not _holds(held, mode, post):
             got = f"{held[1][:11]} mode {held[0]}" if held else "absent"
-            errors.append(f"{where}: {path} is {got}, not the deviation's post-image {post} with mode {mode}")
+            errors.append(f"{where}: {path} at the baseline {measured[:12]} is {got}, not the deviation's "
+                          f"post-image {post} with mode {mode}")
     return errors, set(paths)
 
 
+def _measured(ctx) -> tuple[str | None, str | None]:
+    """(the commit the T0 baseline measured, None) or (None, why there is none)."""
+    if not ctx.exists(BASELINE):
+        return None, None
+    try:
+        sha = json.loads(ctx.text(BASELINE)).get("sha")
+    except (json.JSONDecodeError, AttributeError):
+        sha = None
+    if not (isinstance(sha, str) and SHA.fullmatch(sha) and git_ok("cat-file", "-e", f"{sha}^{{commit}}", cwd=ctx.repo)):
+        return None, f"{BASELINE}: sha {sha!r} is not the full SHA of a commit in this repository"
+    return sha, None
+
+
 def _deviations(ctx, deviations, pin) -> list[str]:
-    """Each [[deviation]] (_deviation), then every file of cpp/ that differs from the pin is one of theirs."""
+    """Each [[deviation]] (_deviation), then every file of cpp/ in which the baseline's commit differs
+    from the pin is one of theirs."""
     if not isinstance(deviations, list) or not all(isinstance(d, dict) for d in deviations):
         return [f"{PIN}: deviation must be an array of tables"]
     if ctx.fixture and ctx.repo_head is None:
         return [f"{PIN}: a fixture with [[deviation]] needs a git/ repository"] if deviations else []
-    tree = ctx if not ctx.fixture else Ctx(root=ctx.repo, repo=ctx.repo)
+    measured, why = _measured(ctx)
+    if measured is None:
+        return [why] if why else ([f"{PIN}: [[deviation]] entries need {BASELINE}, whose commit holds them"]
+                                  if deviations else [])
     errors, listed = [], {}
     for dv in deviations:
-        e, paths = _deviation(ctx, dv, pin, tree)
+        e, paths = _deviation(ctx, dv, pin, measured)
         errors += e
         for p in sorted(paths & set(listed)):
             errors.append(f"{PIN}: {p} is a file of deviations {listed[p][:12]} and {dv['commit'][:12]}")
         listed.update({p: dv["commit"] for p in paths})
-    changed = git("diff", "--name-only", "--no-renames", "-z", pin, "--", PINNED, cwd=ctx.repo).split("\0")
-    changed += git("ls-files", "--others", "--exclude-standard", "-z", "--", PINNED, cwd=ctx.repo).split("\0")
-    errors += [f"{p} differs from the pin {pin[:12]}, and no [[deviation]] lists it" for p in sorted(set(changed) - {""})
-               if p not in listed]
+    changed = git("diff", "--name-only", "--no-renames", "-z", pin, measured, "--", PINNED, cwd=ctx.repo).split("\0")
+    errors += [f"{p} differs from the pin {pin[:12]} at the baseline {measured[:12]}, and no [[deviation]] lists it"
+               for p in sorted(set(changed) - {""}) if p not in listed]
     return errors

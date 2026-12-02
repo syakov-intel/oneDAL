@@ -341,7 +341,8 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
     """Context for one fixture case; a `git/` directory becomes a throwaway repository (its first commit
     is opts["root_commit"]); `unmerged/` adds a commit on a branch from it that is never merged;
     `merge/side/` and `merge/main/` then add a commit on a side branch and one on the main line, merged
-    with `-s ours`; `work/` files change the work tree, uncommitted."""
+    with `-s ours`; `work/` files change the work tree, uncommitted. modes.txt lines `git|unmerged|side|main
+    <mode> <path>` give a path that mode in that commit (120000: a symlink to the file's text)."""
     ctx = Ctx(root=case / "tree", case=case)
     src = case / "git"
     if not src.is_dir():
@@ -352,9 +353,21 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
     env = scratch_git_env(tmp, GIT_AUTHOR_DATE="2026-01-01T00:00:00Z", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
     ident = ["-c", "user.name=fixture", "-c", "user.email=fixture@invalid", "-c", "core.autocrlf=false",
              "-c", "commit.gpgsign=false", "-c", f"core.hooksPath={(tmp / 'no-hooks').as_posix()}"]
+    listing = case / "modes.txt"
+    modes = [w for line in (normalize(listing.read_text(encoding="utf-8")).splitlines() if listing.exists() else [])
+             if len(w := line.split(None, 2)) == 3]
+
+    def commit(stage: str, message: str, *flags: str):
+        run(["git", *ident, "add", "-A"], cwd=repo, env=env)
+        mine = [(mode, rel) for kind, mode, rel in modes if kind == stage]
+        for mode, rel in mine:
+            blob = run(["git", "hash-object", "-w", "--", rel], cwd=repo, env=env).stdout.decode().strip()
+            run(["git", *ident, "update-index", "--cacheinfo", f"{mode},{blob},{rel}"], cwd=repo, env=env)
+        run(["git", *ident, "commit", "-q", *flags, "-m", message], cwd=repo, env=env)
+        if mine:
+            run(["git", *ident, "reset", "-q", "--hard"], cwd=repo, env=env)
     run(["git", "init", "-q", "--object-format=sha1"], cwd=repo, env=env)
-    run(["git", *ident, "add", "-A"], cwd=repo, env=env)
-    run(["git", *ident, "commit", "-q", "-m", "fixture"], cwd=repo, env=env)
+    commit("git", "fixture")
     ctx.opts["root_commit"] = run(["git", "rev-parse", "HEAD"], cwd=repo, env=env).stdout.decode().strip()
 
     def overlay(src: Path):
@@ -366,15 +379,13 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
     if (case / "unmerged").is_dir():
         run(["git", *ident, "checkout", "-q", "-b", "unmerged"], cwd=repo, env=env)
         overlay(case / "unmerged")
-        run(["git", *ident, "add", "-A"], cwd=repo, env=env)
-        run(["git", *ident, "commit", "-q", "-m", "unmerged"], cwd=repo, env=env)
+        commit("unmerged", "unmerged")
         run(["git", *ident, "checkout", "-q", main], cwd=repo, env=env)
     if (case / "merge").is_dir():
         for branch, flags in (("side", ["checkout", "-q", "-b", "side"]), ("main", ["checkout", "-q", main])):
             run(["git", *ident, *flags], cwd=repo, env=env)
             overlay(case / "merge" / branch)
-            run(["git", *ident, "add", "-A"], cwd=repo, env=env)
-            run(["git", *ident, "commit", "-q", "--allow-empty", "-m", branch], cwd=repo, env=env)
+            commit(branch, branch, "--allow-empty")
         run(["git", *ident, "merge", "-q", "-s", "ours", "--no-edit", "side"], cwd=repo, env=env)
     overlay(case / "work")
     ctx.repo = repo

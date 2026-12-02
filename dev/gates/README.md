@@ -38,7 +38,7 @@ expect = ["dev/gates/budgets.toml: stale"]
 Files under `git/` are committed to a throwaway repository (`ctx.repo`); `unmerged/` adds a commit on a branch never merged,
 `merge/side/` and `merge/main/` a side-branch and a main-line commit merged with `-s ours`, then `work/` files change the work tree.
 `modes.txt` lines `base|tree|work <git mode> <path>` set file modes (default 100644; `tree` is the index,
-`work` the work tree, default `tree`), and `config core.fileMode false` turns mode tracking off.
+`work` the work tree, default `tree`; `git|unmerged|side|main` that fixture commit's entry, 120000 a symlink), and `config core.fileMode false` turns mode tracking off.
 `history.txt` lines `<git mode> <blob> <path>` are a path's entries in commits after the pin (`pin`).
 `ledger-history/<n>/` is the tree of a commit after the base that changed the red-zone ledger
 (`red_zone_report`). Other files (`records/`, `commits/`, `*.toml`, `*.txt`, `*.json`) are read by their check.

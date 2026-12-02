@@ -282,10 +282,10 @@ state = "open"
 applied = "no"
 '''
 
-# Deviations: git/ is the pin (first commit e688edda43c0), merge/side/ the deviation b113eae81fde and unmerged/
-# 5ca1b1e1dd9d, SHAs fixed by the fixture runner's names and dates; work/ is the work tree.
+# Deviations: git/ is the pin (first commit e688edda43c0), merge/side/ the deviation b113eae81fde, the
+# baseline's sha the measured commit; SHAs are fixed by the fixture runner's names and dates.
 
-# The deviation commit merged, its post-images in the work tree: a changed and an untracked new file.
+# The deviation merged; the baseline's commit holds it and differs from the pin in its files only.
 [case.pass_cpp_deviation]
 [case.pass_cpp_deviation.files]
 'git/README.md' = "readme\n"
@@ -296,8 +296,9 @@ applied = "no"
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -320,11 +321,10 @@ files = [
 ]
 '''
 
-# Files of cpp/ that differ from the pin, tracked or untracked, with no deviation.
+# The baseline's commit changes another file of cpp/, which no deviation lists.
 [case.fail_cpp_unlisted]
 expect = [
-    'cpp/b.txt differs from the pin e688edda43c0, and no [[deviation]] lists it',
-    'cpp/stray.txt differs from the pin e688edda43c0, and no [[deviation]] lists it',
+    'cpp/b.txt differs from the pin e688edda43c0 at the baseline 5c361ce62b44, and no [[deviation]] lists it',
 ]
 [case.fail_cpp_unlisted.files]
 'git/README.md' = "readme\n"
@@ -334,11 +334,11 @@ expect = [
 'merge/side/cpp/a.txt' = "a, fixed\n"
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/b.txt' = "b, edited\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/b.txt' = "b, edited\n"
-'work/cpp/new.txt' = "new\n"
-'work/cpp/stray.txt' = "stray\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "5c361ce62b4499f5170a9b7ed775842e78bdc1aa"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -361,10 +361,12 @@ files = [
 ]
 '''
 
-# The work tree lacks a post-image of the deviation.
+# The baseline's commit lacks the deviation's post-images.
 [case.fail_cpp_not_applied]
 expect = [
-    "deviation b113eae81fde: cpp/a.txt is 78981922613 mode 100644, not the deviation's post-image a6b72216699 with mode 100644",
+    "deviation b113eae81fde: cpp/a.txt at the baseline 600b7ea4414f is 78981922613 mode 100644, not the deviation's post-image a6b72216699 with mode 100644",
+    "deviation b113eae81fde: cpp/new.txt at the baseline 600b7ea4414f is absent, not the deviation's post-image 3e757656cf3 with mode 100644",
+    'deviation b113eae81fde: the baseline 600b7ea4414f does not descend from it',
 ]
 [case.fail_cpp_not_applied.files]
 'git/README.md' = "readme\n"
@@ -375,7 +377,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "600b7ea4414f406c5b9978c1174c472d55584b67"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -402,7 +406,7 @@ files = [
 [case.fail_cpp_files]
 expect = [
     'deviation b113eae81fde: files lists cpp/a.txt; the commit changes cpp/a.txt, cpp/new.txt',
-    'cpp/new.txt differs from the pin e688edda43c0, and no [[deviation]] lists it',
+    'cpp/new.txt differs from the pin e688edda43c0 at the baseline b113eae81fde, and no [[deviation]] lists it',
 ]
 [case.fail_cpp_files.files]
 'git/README.md' = "readme\n"
@@ -413,8 +417,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -452,8 +457,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -481,7 +487,7 @@ files = [
 [case.fail_cpp_mode]
 expect = [
     "deviation b113eae81fde: cpp/a.txt: mode 100755 is not the commit's 100644",
-    "deviation b113eae81fde: cpp/a.txt is a6b72216699 mode 100644, not the deviation's post-image a6b72216699 with mode 100755",
+    "deviation b113eae81fde: cpp/a.txt at the baseline b113eae81fde is a6b72216699 mode 100644, not the deviation's post-image a6b72216699 with mode 100755",
 ]
 [case.fail_cpp_mode.files]
 'git/README.md' = "readme\n"
@@ -492,8 +498,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -516,6 +523,49 @@ files = [
 ]
 '''
 
+# A symlink to the post-image's bytes in place of the file (git mode 120000).
+[case.fail_cpp_symlink]
+expect = [
+    "deviation dfd7f144dae1: cpp/a.txt: mode 100644 is not the commit's 120000",
+    "deviation dfd7f144dae1: cpp/a.txt at the baseline dfd7f144dae1 is a6b72216699 mode 120000, not the deviation's post-image a6b72216699 with mode 100644",
+]
+[case.fail_cpp_symlink.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'modes.txt' = '''
+side 120000 cpp/a.txt
+'''
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "dfd7f144dae1e8ef250ba8140ab83ca8d18ef32b"}
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "dfd7f144dae1e8ef250ba8140ab83ca8d18ef32b"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
 # The pin itself is no commit on the pin.
 [case.fail_cpp_parents]
 expect = [
@@ -530,8 +580,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -568,8 +619,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -606,8 +658,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "5ca1b1e1dd9dc20e67d8155e2f19511f35d0b823"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -646,8 +699,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -678,8 +732,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -716,8 +771,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 [pin]
 sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
@@ -766,8 +822,9 @@ expect = [
 'merge/side/cpp/new.txt' = "new\n"
 'unmerged/cpp/a.txt' = "a, fixed\n"
 'unmerged/cpp/new.txt' = "new\n"
-'work/cpp/a.txt' = "a, fixed\n"
-'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "b113eae81fdeac392f4e4a252ef7757758837f37"}
+'''
 'tree/dev/gates/pin.toml' = '''
 deviation = ["x"]
 
@@ -779,6 +836,81 @@ number = 1
 state = "open"
 applied = "no"
 
+'''
+
+# Deviations without a baseline whose commit holds them.
+[case.fail_cpp_no_baseline]
+expect = [
+    'dev/gates/pin.toml: [[deviation]] entries need dev/gates/baselines/T0.json, whose commit holds them',
+]
+[case.fail_cpp_no_baseline.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# A baseline whose sha this repository does not have.
+[case.fail_cpp_baseline_not_commit]
+expect = [
+    "dev/gates/baselines/T0.json: sha '0123456789012345678901234567890123456789' is not the full SHA of a commit in this repository",
+]
+[case.fail_cpp_baseline_not_commit.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'tree/dev/gates/baselines/T0.json' = '''
+{"sha": "0123456789012345678901234567890123456789"}
+'''
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
 '''
 
 # A deviation needs the tree's repository: a fixture without git/ has none.
