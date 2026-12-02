@@ -36,6 +36,9 @@ max_rss_kib = 12288
 stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [], libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "aa" } }
 state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
 digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "aa" }
+# Review round 2 B2: two builds of a clean tree may become the baseline.
+[baseline_tree]
+changes = [[], []]
 # One rule records every run (t0.run); each starts from a passed entry of its gate in both files.
 [rule.test_passes]
 argv = ["test"]
@@ -409,4 +412,14 @@ argv = ["test"]
 gate = "test"
 outcome = "crash"
 status = "passed"
+'''
+
+# Review round 2 B2: a build of a tree that differs from HEAD, or changes during it, writes no baseline.
+[case.fail_baseline_dirty_tree]
+expect = ["build 2: the tree differs from HEAD ( M cpp/oneapi/dal/backend/dispatcher.hpp); a baseline is recorded only from a clean tree",
+          "build 3: the tree differs from HEAD ((the tree changed during the Bazel build))"]
+[case.fail_baseline_dirty_tree.files]
+'inputs.toml' = '''
+[baseline_tree]
+changes = [[], [" M cpp/oneapi/dal/backend/dispatcher.hpp"], ["(the tree changed during the Bazel build)"]]
 '''

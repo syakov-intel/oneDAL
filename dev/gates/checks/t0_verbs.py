@@ -21,7 +21,8 @@ stays `started` for one that is killed; --scratch writes __work_t0/scratch/T0.js
 gate's own entry stays. The verbs refuse a host that misses a T0 preflight row; a Bazel test step
 fails on a nonzero exit, no test or a test not PASSED (from --build_event_json_file); a package smoke
 test fails on a nonzero exit, a missing static or dynamic run, no passed example, a FAILED example or
-a failed CMake step (.ci/scripts/test.sh output); x test and x bench refuse a release x build did not
+a failed CMake step (.ci/scripts/test.sh output); x build --record-baseline writes no baseline from a
+tree that differs from HEAD or changes during a build; x test and x bench refuse a release x build did not
 make at this commit from a clean tree (`git status`: no change to a tracked file, no untracked file;
 ignored files and the gates' results and baselines do not count), a tree that is not clean now, or
 libraries whose content changed since; the GNU time record gives wall time and peak RSS and `nm` the
@@ -190,6 +191,8 @@ def run(ctx):
         if stamp and stamp.get("sha") == "HEAD":
             stamp = {**stamp, "sha": ctx.repo_head}
         out += [f"release {name}: {m}" for m in t0.release_problems(stamp, state, r["digests"])]
+    if "baseline_tree" in inputs:
+        out += t0.baseline_tree_problems(inputs["baseline_tree"]["changes"])
     for name, case in sorted(inputs.get("rule", {}).items()):
         out += _rule(name, case, ctx.repo)
     if inputs.get("lock"):

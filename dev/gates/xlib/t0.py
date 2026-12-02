@@ -277,6 +277,13 @@ def release_problems(stamp: dict | None, state: dict, digests: dict) -> list[str
     return out
 
 
+def baseline_tree_problems(changes: list[list[str]]) -> list[str]:
+    """Why builds may not become the baseline: build i's tree differed from HEAD at its start or changed by
+    its end (tree_state). The manifest names HEAD as the measured commit, which x check pin reads."""
+    return [f"build {i}: the tree differs from HEAD ({_listed(c)}); a baseline is recorded only from a clean "
+            "tree, so that its sha is the commit it measured" for i, c in enumerate(changes, 1) if c]
+
+
 def _release(verb: str) -> dict:
     stamp_path = REPO / STAMP
     stamp = json.loads(stamp_path.read_text(encoding="utf-8")) if stamp_path.is_file() else None
@@ -314,7 +321,7 @@ def build(args, r: Run) -> int:
     if not args.record_baseline and not (REPO / artifacts.BASELINE).is_file():
         raise GateError(f"no {artifacts.BASELINE}; record it with x build --record-baseline")
     jobs = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1  # $(nproc)
-    steps, reps, abi = [], [], {"self": {}, "reproducible": {}, "baseline": {}}
+    steps, reps, dirty, abi = [], [], [], {"self": {}, "reproducible": {}, "baseline": {}}
     problems: list[str] = []
     data = r.data
     data.update(jobs=jobs, repeat=args.repeat, budgets_S1=s1, host_before=host_conditions(), abidiff_status=abi)
@@ -344,7 +351,8 @@ def build(args, r: Run) -> int:
                   roots=(pid,) if pid else ()).exit_code != 0:
             break
         reps.append({"make": mk, "bazel": artifacts.describe(REPO / artifacts.BAZEL_LIBDIR)})
-    problems = step_problems(steps) + problems
+        dirty.append(stamp["changes"] + (["(the tree changed during the Bazel build)"] if tree_state() != before else []))
+    problems = step_problems(steps) + problems + (baseline_tree_problems(dirty) if args.record_baseline else [])
     walls = {t: [s.wall_s for s in steps if re.fullmatch(t + r"-\d+", s.name) and s.exit_code == 0]
              for t in ("make", "bazel")}
     data.update(wall_s={t: _stat(w) for t, w in walls.items()}, host_after=host_conditions())
