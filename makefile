@@ -220,8 +220,8 @@ DIR:=.
 CPPDIR:=$(DIR)/cpp
 CPPDIR.daal:=$(CPPDIR)/daal
 CPPDIR.onedal:=$(CPPDIR)/oneapi/dal
-# RUST_BACKEND=yes (ADR 0005) builds only into __work_rust and __release_<os>_rust, so the two values of
-# the flag share no default output; a given WORKDIR or RELEASEDIR is refused, a given RUST.dirsuff ignored.
+# RUST_BACKEND=yes (ADR 0005) appends _rust to the default directories, so the two values of the flag
+# share no default output; a given WORKDIR or RELEASEDIR is refused, a given RUST.dirsuff ignored.
 RUST_BACKEND ?= no
 $(if $(filter $(RUST_BACKEND),yes no),,$(error RUST_BACKEND must be yes or no))
 override RUST.dirsuff := $(if $(filter yes,$(RUST_BACKEND)),_rust)
