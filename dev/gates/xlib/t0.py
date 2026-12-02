@@ -13,11 +13,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""`x build`, `x test`, `x bench` of tracer T0 (dev/rust-migration/tracers/T0.md).
+"""`x build`, `x test`, `x bench` of tracer T0 (dev/rust-migration/tracers/T0.md); `--rust` adds T1's
+Rust backend (xlib/t1.py).
 
 They run in the environment they are given (T0.md: `source /opt/intel/oneapi/setvars.sh`) and share
-one rule (`run`): before anything else the gate's entry of dev/gates/results/T0.json (with
---scratch: __work_t0/scratch/T0.json, which no gate reads) becomes `started`, exit 1; a verb that
+one rule (`run`): before anything else the gate's entry of dev/gates/results/<tracer>.json, the tracer
+in progress (results.CURRENT; with --scratch: __work_t0/scratch/<tracer>.json, which no gate reads)
+becomes `started`, exit 1; a verb that
 returns writes its outcome, one that raises writes `failed` with the error (SIGINT, SIGTERM and SIGHUP
 raise too, and exit 1), one that is killed leaves `started`. So no older result of the gate outlives
 a run. Logs go to __work_t0/logs/. The decision
@@ -41,13 +43,15 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import artifacts, bench, preflight, results
+from . import artifacts, bench, preflight, results, t1
 from .core import REPO, Ctx, GateError
 from .measure import capture, host_conditions, timed
 
 MAKE = ["make", "-f", "makefile", "daal", "oneapi_c", "PLAT=lnx32e"]
 BAZEL_RELEASE = ["bazel", "build", "//:release", "--release_dpc=false"]
 BAZEL_TEST = ["bazel", "test", "--config=host", "--cpu=avx2", "--test_output=errors"]
+# The flag of the Rust backend, off by default (ADR 0005).
+RUST_FLAG = {"make": "RUST_BACKEND=yes", "bazel": "--rust_backend=true"}
 BAZEL_TARGETS = {"covariance": "//cpp/oneapi/dal/algo/covariance:tests", "pca": "//cpp/oneapi/dal/algo/pca:tests",
                  "dispatcher": "//cpp/oneapi/dal:private_tests"}  # the test of deviation 7d0de1b70 (pin.toml)
 BAZEL_COMPILED = "bazel-bin/cpp/oneapi/dal/algo/covariance/test_batch_host"
@@ -67,12 +71,14 @@ class Run:
 
 
 def gate_of(args) -> str:
-    """The gate a verb's run is the entry of: baseline or build, test, bench (A/A) or bench-ab-<stage>."""
+    """The gate a verb's run is the entry of: baseline or build, test, bench (A/A) or bench-ab-<stage>;
+    build-rust and test-rust with the Rust backend."""
+    rust = "-rust" if getattr(args, "rust", False) else ""
     if args.verb == "build":
-        return "baseline" if args.record_baseline else "build"
+        return "baseline" if args.record_baseline else "build" + rust
     if args.verb == "bench":
         return f"bench-ab-{args.stage}" if args.b else "bench"
-    return args.verb
+    return args.verb + rust
 
 
 class Stopped(Exception):
@@ -88,15 +94,15 @@ SIGNALS = [getattr(signal, n) for n in ("SIGINT", "SIGTERM", "SIGHUP") if hasatt
 
 def run(args) -> int:
     """Run x build, x test or x bench under the one rule of this module's docstring."""
-    gate, r, repo = gate_of(args), Run({"python": platform.python_version()}), REPO
+    gate, r, repo, name = gate_of(args), Run({"python": platform.python_version()}), REPO, results.CURRENT
     before = {s: signal.signal(s, _stop) for s in SIGNALS}
     try:
-        results.record("T0", gate, "started", r.toolchain, {"state": STARTED}, args.scratch, repo)
+        results.record(name, gate, "started", r.toolchain, {"state": STARTED}, args.scratch, repo)
         code = {"build": build, "test": test, "bench": bench_cmd}[args.verb](args, r)
-        path = results.record("T0", gate, "passed" if code == 0 else "failed", r.toolchain, r.data, args.scratch, repo)
+        path = results.record(name, gate, "passed" if code == 0 else "failed", r.toolchain, r.data, args.scratch, repo)
     except BaseException as e:
         try:
-            path = results.record("T0", gate, "failed", r.toolchain, {**r.data, "error": f"{type(e).__name__}: {e}"},
+            path = results.record(name, gate, "failed", r.toolchain, {**r.data, "error": f"{type(e).__name__}: {e}"},
                                   args.scratch, repo)
             print(f"results: {path} (gate {gate}, failed)")
         except Exception as e2:  # noqa: BLE001
@@ -256,13 +262,16 @@ def _listed(changes: list[str]) -> str:
     return ", ".join(changes[:5]) + (f" and {len(changes) - 5} more" if len(changes) > 5 else "")
 
 
-def release_problems(stamp: dict | None, state: dict, digests: dict) -> list[str]:
+def release_problems(stamp: dict | None, state: dict, digests: dict, rust: bool = False) -> list[str]:
     """Why the Make release in the tree is not the one x build made from this commit and a clean tree: no
-    stamp, another commit, a tree that was not clean at the build or is not clean now (tree_state), or a
-    library whose content changed."""
+    stamp, another commit, a tree that was not clean at the build or is not clean now (tree_state), a
+    library whose content changed, or the Rust backend on where it is off or the reverse."""
     if not stamp:
         return [f"no {STAMP}: the release was not built by x build; run x build"]
     out = []
+    if bool(stamp.get("rust_backend")) != rust:
+        out.append(f"the release was built with the Rust backend {'on' if stamp.get('rust_backend') else 'off'}; "
+                   f"run x build{' --rust' if rust else ''}")
     if stamp.get("sha") != state["sha"]:
         out.append(f"the release was built at {stamp.get('sha')}, the tree is at {state['sha']}; run x build")
     if stamp.get("changes") != []:
@@ -291,10 +300,10 @@ def baseline_tree_problems(builds: list[dict]) -> list[str]:
     return out
 
 
-def _release(verb: str) -> dict:
+def _release(verb: str, rust: bool = False) -> dict:
     stamp_path = REPO / STAMP
     stamp = json.loads(stamp_path.read_text(encoding="utf-8")) if stamp_path.is_file() else None
-    problems = release_problems(stamp, tree_state(), _lib_digests(REPO / artifacts.MAKE_LIBDIR))
+    problems = release_problems(stamp, tree_state(), _lib_digests(REPO / artifacts.MAKE_LIBDIR), rust)
     if problems:
         raise GateError(f"x {verb} tests the release x build made from this tree: " + "; ".join(problems))
     return stamp
@@ -322,26 +331,36 @@ def _timed(steps: list, data: dict, *args, **kwargs):
 def build(args, r: Run) -> int:
     if args.repeat < 1:
         raise GateError("--repeat must be at least 1")
+    rust = args.rust
+    if rust and args.record_baseline:
+        raise GateError("the baseline is of the build without the Rust backend; drop --rust")
     host = _host(r)
-    logs = _logs("build")
-    s1 = _stage(Ctx(root=REPO).budgets(), "S1")
+    logs = _logs("build-rust" if rust else "build")
+    # The Rust backend is S2 (coexistence, ADR 0005); without it the build is S1 and must equal the baseline.
+    stage_name = "S2" if rust else "S1"
+    s1 = _stage(Ctx(root=REPO).budgets(), stage_name)
     if not args.record_baseline and not (REPO / artifacts.BASELINE).is_file():
         raise GateError(f"no {artifacts.BASELINE}; record it with x build --record-baseline")
     jobs = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1  # $(nproc)
     steps, reps, dirty, abi = [], [], [], {"self": {}, "reproducible": {}, "baseline": {}}
     problems: list[str] = []
     data = r.data
-    data.update(jobs=jobs, repeat=args.repeat, budgets_S1=s1, host_before=host_conditions(), abidiff_status=abi)
+    data.update({"jobs": jobs, "repeat": args.repeat, f"budgets_{stage_name}": s1, "rust_backend": rust,
+                 "host_before": host_conditions(), "abidiff_status": abi})
+    env, rust_steps, objects, want = _build_env(rust, logs, data, problems)
+    make_cmd = MAKE + ([RUST_FLAG["make"]] if rust else [])
+    bazel_cmd = BAZEL_RELEASE + ([RUST_FLAG["bazel"]] if rust else [])
     baseline = None if args.record_baseline else artifacts.read_baseline(REPO)
     for i in range(1, args.repeat + 1):
         for d in ("__work", "__release_lnx"):
             shutil.rmtree(REPO / d, ignore_errors=True)
         before = tree_state()
-        if _timed(steps, data, f"make-{i}", MAKE + [f"-j{jobs}"], REPO, logs / f"make-{i}.log").exit_code != 0:
+        if _timed(steps, data, f"make-{i}", make_cmd + [f"-j{jobs}"], REPO, logs / f"make-{i}.log",
+                  env=env).exit_code != 0:
             break
         mk = artifacts.describe(REPO / artifacts.MAKE_LIBDIR)
         (REPO / STAMP).parent.mkdir(parents=True, exist_ok=True)
-        stamp = {**before, "libraries": _lib_digests(REPO / artifacts.MAKE_LIBDIR)}
+        stamp = {**before, "rust_backend": rust, "libraries": _lib_digests(REPO / artifacts.MAKE_LIBDIR)}
         if tree_state() != before:
             stamp["changes"] = before["changes"] + ["(the tree changed during the build)"]
         (REPO / STAMP).write_text(json.dumps(stamp, indent=1) + "\n", encoding="utf-8")
@@ -350,13 +369,15 @@ def build(args, r: Run) -> int:
                   "will not take this release")
         problems += _abi_checks(i, mk[0], logs, abi, baseline is not None)
         # A clean Bazel build: no outputs and a new server; the downloaded repositories stay.
-        _timed(steps, data, f"bazel-clean-{i}", ["bazel", "clean"], REPO, logs / f"bazel-{i}.log")
-        _timed(steps, data, f"bazel-shutdown-{i}", ["bazel", "shutdown"], REPO, logs / f"bazel-{i}.log")
-        code, out = capture(["bazel", "info", "server_pid"], cwd=REPO, stdout_only=True)
+        _timed(steps, data, f"bazel-clean-{i}", ["bazel", "clean"], REPO, logs / f"bazel-{i}.log", env=env)
+        _timed(steps, data, f"bazel-shutdown-{i}", ["bazel", "shutdown"], REPO, logs / f"bazel-{i}.log", env=env)
+        code, out = capture(["bazel", "info", "server_pid"], cwd=REPO, env=env, stdout_only=True)
         pid = int(out.strip()) if code == 0 and out.strip().isdigit() else None
-        if _timed(steps, data, f"bazel-{i}", BAZEL_RELEASE, REPO, logs / f"bazel-{i}.log",
+        if _timed(steps, data, f"bazel-{i}", bazel_cmd, REPO, logs / f"bazel-{i}.log", env=env,
                   roots=(pid,) if pid else ()).exit_code != 0:
             break
+        if rust:
+            objects.append({t: t1.object_facts(REPO, p) for t, p in t1.OBJECTS.items()})
         reps.append({"make": mk, "bazel": artifacts.describe(REPO / artifacts.BAZEL_LIBDIR)})
         dirty.append({"sha": before["sha"], "changes": stamp["changes"] + (
             ["(the tree changed during the Bazel build)"] if tree_state() != before else [])})
@@ -387,16 +408,84 @@ def build(args, r: Run) -> int:
             _write_baseline(last, walls, host, data["host_before"], logs / f"abi-{args.repeat}", dirty[0]["sha"])
             data["baseline"] = {"mode": "recorded", "path": artifacts.BASELINE}
         else:
-            data["baseline"] = _compare_baseline(baseline, reps, walls, s1)
+            added = {t1.CORE_ARCHIVE: [f"{s} T" for s in want]} if rust else None
+            data["baseline"] = _compare_baseline(baseline, reps, walls, s1, added)
             problems += data["baseline"]["problems"]
-            print(f"x build: every build compared with {artifacts.BASELINE} under [stages.S1], status {s1['status']}"
-                  + ("" if s1["status"] == "frozen" else " (not frozen: the owner has not approved these budgets)"))
+            print(f"x build: every build compared with {artifacts.BASELINE} under [stages.{stage_name}], status "
+                  f"{s1['status']}" + ("" if s1["status"] == "frozen" else
+                                        " (not frozen: the owner has not approved these budgets)"))
+        if rust:
+            problems += _rust_checks(baseline, objects, want, data)
     elif args.record_baseline:
         data["baseline"] = {"mode": "not written", "path": artifacts.BASELINE}
     data["problems"] = problems
     for p in problems:
         print(f"FAIL {p}")
     return 1 if problems else 0
+
+
+def _text(path: str) -> str:
+    return Path(path).read_text(encoding="utf-8", errors="replace") if Path(path).is_file() else ""
+
+
+def _no_rust(data: dict, problems: list) -> dict:
+    """This process's environment without a Rust toolchain (t1.no_rust_env), recorded in data; a rustc
+    still found in its PATH is a problem."""
+    env, dropped = t1.no_rust_env(dict(os.environ))
+    found = shutil.which("rustc", path=env["PATH"])
+    data["no_rust"] = {"path_dropped": dropped, "rustc_in_path": found}
+    if found:
+        problems.append(f"rustc is still in PATH ({found}) after dropping {dropped}")
+    return env
+
+
+def _build_env(rust: bool, logs: Path, data: dict, problems: list) -> tuple[dict, list, list, list[str]]:
+    """(the builds' environment, the Rust tool steps, the list for each build's Rust objects, the declared
+    symbols). Without the Rust backend PATH has no Rust toolchain, so a build that ran one would fail;
+    with it the pinned toolchain must be there, and rustfmt and clippy-driver run first."""
+    if not rust:
+        return _no_rust(data, problems), [], [], []
+    env = dict(os.environ)
+    pin, missing = t1.preflight(REPO, env)
+    if missing:
+        raise GateError("this host cannot build the Rust backend: " + "; ".join(missing))
+    want = t1.declared((REPO / t1.HEADER).read_text(encoding="utf-8"))
+    renv, steps = t1.rust_env(env, pin), []
+    data["rust"] = {"pin": pin, "declared": want}
+    fmt = _timed(steps, data, "rustfmt", ["rustfmt", "--edition", "2024", "--check", *t1.rust_files(REPO)], REPO,
+                 logs / "rustfmt.log", env=renv)
+    problems += t1.tool_problems("rustfmt", fmt.exit_code, _text(fmt.log))
+    lint_dir = REPO / "__work_t0" / "lint"
+    lint_dir.mkdir(parents=True, exist_ok=True)
+    lint = _timed(steps, data, "clippy", t1.lint_cmd(REPO, lint_dir), REPO, logs / "clippy.log", env=renv)
+    problems += t1.tool_problems("clippy-driver", lint.exit_code, _text(lint.log))
+    return env, steps, [], want
+
+
+def _rust_checks(baseline: tuple, objects: list[dict], want: list[str], data: dict) -> list[str]:
+    """T1's rules beyond the baseline comparison: each build's Rust object passes t1.object_problems and
+    has the bytes of build 1's Make object (Bazel's too: same sources and flags); each core .so holds the
+    declared functions hidden (t1.shared_problems), each core archive the object once."""
+    problems, first = [], (objects[0]["make"].get("sha256") if objects else None)
+    for i, objs in enumerate(objects, 1):
+        for t, facts in objs.items():
+            if facts.get("missing"):
+                problems.append(f"{t} {i}: {facts['missing']} {facts['path']}, not 1")
+                continue
+            problems += t1.object_problems(f"{t} {i}: {facts['path']}", facts["symtab"], facts["sections"], want)
+            if facts["sha256"] != first:
+                problems.append(f"{t} {i}: {facts['path']} is {facts['sha256']}, make 1's is {first}")
+    data["rust"]["objects"] = [{t: {k: f[k] for k in ("path", "sha256", "missing") if k in f} for t, f in objs.items()}
+                               for objs in objects]
+    for t, libdir in (("make", artifacts.MAKE_LIBDIR), ("bazel", artifacts.BAZEL_LIBDIR)):
+        core = t1.library(REPO / libdir, t1.CORE_SHARED)
+        p, offsets = t1.shared_problems(f"{t}/{core.name}", capture(["readelf", "-sW", str(core)])[1], want)
+        archive = REPO / libdir / t1.CORE_ARCHIVE
+        members = [m for m in capture(["ar", "t", str(archive)], stdout_only=True)[1].splitlines() if m.strip()]
+        base = baseline[0]["trees"][t]["static"][t1.CORE_ARCHIVE]["members"]
+        problems += p + t1.member_problems(f"{t}/{t1.CORE_ARCHIVE}", base, members)
+        data["rust"][t] = {"offsets": offsets, "archive_members": len(members)}
+    return problems
 
 
 def _abi_checks(i: int, tree: dict, logs: Path, abi: dict, against_baseline: bool) -> list[str]:
@@ -437,15 +526,16 @@ def _write_baseline(last: dict, walls: dict, host: dict, conditions: dict, abi_d
                                            newline="\n")
 
 
-def _compare_baseline(baseline: tuple, reps: list[dict], walls: dict, s1: dict) -> dict:
-    """Every build of this run against the baseline (S1 budgets), and the mean clean build time against
-    the baseline's; abidiff against the baseline's corpora ran with each build (_abi_checks)."""
+def _compare_baseline(baseline: tuple, reps: list[dict], walls: dict, s1: dict, static_added: dict | None = None) -> dict:
+    """Every build of this run against the baseline (the stage's budgets; with the Rust backend the core
+    archive may add exactly its declared symbols), and the mean clean build time against the baseline's;
+    abidiff against the baseline's corpora ran with each build (_abi_checks)."""
     manifest, exports = baseline
     problems, notes = [], []
     for k, rep in enumerate(reps, 1):
         for t in ("make", "bazel"):
             p, n = artifacts.compare(f"{t} {k}", manifest["trees"][t], rep[t][0], exports[t], rep[t][1],
-                                     s1.get("size_growth_pct"))
+                                     s1.get("size_growth_pct"), rep[t][2], static_added)
             problems += p
             notes += n
     for t in ("make", "bazel"):
@@ -455,17 +545,19 @@ def _compare_baseline(baseline: tuple, reps: list[dict], walls: dict, s1: dict) 
             "budget_status": s1["status"]}
 
 
-
-
 def test(args, r: Run) -> int:
+    """The Bazel tests and the package smoke test; the packages' consumers run without a Rust toolchain.
+    With --rust, on the release x build --rust made, also T1's consumers (t1.consumers)."""
     _host(r)
-    logs = _logs("test")
+    rust = args.rust
+    logs = _logs("test-rust" if rust else "test")
     steps, problems, data = [], [], r.data
-    data.update(bazel={}, smoke={}, release=_release("test"), host_before=host_conditions())
+    data.update(bazel={}, smoke={}, rust_backend=rust, release=_release("test", rust), host_before=host_conditions())
+    clean = _no_rust(data, problems)
     for name, target in BAZEL_TARGETS.items():
         bep = logs / f"bep-{name}.json"
-        _timed(steps, data, f"bazel-test-{name}", BAZEL_TEST + [f"--build_event_json_file={bep}", target], REPO,
-               logs / f"bazel-test-{name}.log")
+        _timed(steps, data, f"bazel-test-{name}", BAZEL_TEST + ([RUST_FLAG["bazel"]] if rust else []) +
+               [f"--build_event_json_file={bep}", target], REPO, logs / f"bazel-test-{name}.log")
         summary = bep_summary(bep.read_text(encoding="utf-8") if bep.is_file() else "")
         data["bazel"][name] = {"tests": summary, "passed": sum(s == "PASSED" for s in summary.values())}
         problems += bep_problems(name, steps[-1].exit_code, summary)
@@ -473,11 +565,22 @@ def test(args, r: Run) -> int:
     data["bazel_compilers"] = artifacts.parse_comment(out) if code == 0 else [f"readelf exit {code}"]
     for iface in INTERFACES:
         log = logs / f"smoke-{iface.replace('/', '-')}.log"
-        _timed(steps, data, f"smoke-{iface}", SMOKE + ["--interface", iface], REPO, log)
+        _timed(steps, data, f"smoke-{iface}", SMOKE + ["--interface", iface], REPO, log, env=clean)
         summary = smoke_summary(log.read_text(encoding="utf-8", errors="replace"))
         data["smoke"][iface] = {m: {"passed": len(s["passed"]), "failed": s["failed"], "build_failed": s["build_failed"]}
                                 for m, s in summary.items()}
         problems += smoke_problems(iface, steps[-1].exit_code, summary)
+    if rust:
+        pin, missing = t1.preflight(REPO, dict(os.environ))
+        if missing:
+            raise GateError("this host cannot build T1's consumers: " + "; ".join(missing))
+        libdir, want = REPO / artifacts.MAKE_LIBDIR, t1.declared((REPO / t1.HEADER).read_text(encoding="utf-8"))
+        core = t1.library(libdir, t1.CORE_SHARED)
+        p, offsets = t1.shared_problems(core.name, capture(["readelf", "-sW", str(core)])[1], want)
+        problems += p
+        data["rust"] = {"pin": pin, "declared": want, "offsets": offsets}
+        if t1.PROBED in offsets:
+            problems += t1.consumers(REPO, libdir, logs, dict(os.environ), clean, pin, offsets, steps, data)
     data.update(host_after=host_conditions(), problems=problems)
     for p in problems:
         print(f"FAIL {p}")

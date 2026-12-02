@@ -43,6 +43,8 @@ else:
 RESULTS = "dev/gates/results"
 BASELINES = "dev/gates/baselines"
 SCRATCH = "__work_t0/scratch"
+# The tracer in progress: x build, x test and x bench write its results file; earlier ones stay as they ran.
+CURRENT = "T1"
 # started: the verb has begun and not finished; an entry that stays so is a run that stopped (exit 1).
 STATUSES = ("passed", "failed", "started")
 LOCK_TRIES = 6  # on Windows, a minute of waiting for another writer

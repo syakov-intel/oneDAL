@@ -1,0 +1,69 @@
+# Fixtures of `x check rust_unsafe`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common.files]
+'tree/rust/ffi/src/lib.rs' = '''
+//! "unsafe" in a doc comment, /* and a nested /* unsafe */ block comment */ do not count.
+#![no_std]
+
+/// Doc.
+// SAFETY: the name is unique.
+#[unsafe(no_mangle)]
+pub extern "C" fn f(p: *const u8) -> u8 {
+    let _s = "unsafe { } in a string";
+    let _r = r#"unsafe in a "raw" string"#;
+    let _c = '"';
+    // SAFETY: p is valid for one read,
+    // as the caller promises.
+    unsafe { *p }
+}
+
+pub fn g<'a>(x: &'a u8) -> &'a u8 {
+    x // unsafe in a trailing comment
+}
+
+/* unsafe in a block comment,
+   over two lines */
+pub fn h() {}
+
+unsafe extern "C" { // SAFETY: on the same line
+    fn abort() -> !;
+}
+'''
+'tree/rust/kernels/covariance/src/lib.rs' = '''
+#![no_std]
+#![forbid(unsafe_code)]
+pub fn sum(x: &[f64]) -> f64 { x.iter().sum() }
+'''
+'tree/dev/gates/link/user_rs.rs' = '''
+// SAFETY: outside rust/, unsafe needs only its comment.
+#[unsafe(no_mangle)]
+pub extern "C" fn user() {}
+'''
+
+[case.pass]
+
+[case.fail_no_safety]
+expect = ["rust/ffi/src/lib.rs:4: unsafe without a // SAFETY: comment on its line or right above it",
+          "rust/ffi/src/lib.rs:8: unsafe without a // SAFETY: comment"]
+[case.fail_no_safety.files]
+'tree/rust/ffi/src/lib.rs' = '''
+#![no_std]
+// SAFETY: a blank line breaks the run.
+
+unsafe extern "C" {
+    fn abort() -> !;
+}
+pub fn f(p: *const u8) -> u8 {
+    unsafe { *p } // safety: not the marker
+}
+'''
+
+[case.fail_unsafe_outside]
+expect = ["rust/kernels/covariance/src/lib.rs: a kernel crate root needs #![forbid(unsafe_code)]",
+          "rust/kernels/covariance/src/lib.rs:3: unsafe outside rust/ffi/ and rust/isa/"]
+[case.fail_unsafe_outside.files]
+'tree/rust/kernels/covariance/src/lib.rs' = '''
+#![no_std]
+// SAFETY: p is valid.
+pub unsafe fn read(p: *const f64) -> f64 { unsafe { *p } }
+'''

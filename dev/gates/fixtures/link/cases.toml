@@ -1,0 +1,187 @@
+# Fixtures of `x check link`, run by `x check --fixtures` (format: dev/gates/README.md). inputs.toml: readelf
+# -sW and -SW output, archive symbols (nm), consumer runs, and PATH layouts (the bin*/ files of the case).
+
+[common.files]
+'bin1/cc' = ''
+'bin2/rustc' = ''
+'bin2/cargo' = ''
+'bin3/rustup' = ''
+'inputs.toml' = '''
+declared = ["onedal_rs_abi_version"]
+header = """
+#define ONEDAL_RS_ABI_VERSION 1u
+ONEDAL_RS_API uint32_t onedal_rs_abi_version(void);
+"""
+
+[object.make]
+symtab = """
+Symbol table '.symtab' contains 4 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     0: 0000000000000000     0 NOTYPE  LOCAL  DEFAULT  UND
+     1: 0000000000000000     0 FILE    LOCAL  DEFAULT  ABS onedal_rs.37fc40157ef91d68-cgu.0
+     2: 0000000000000000     0 SECTION LOCAL  DEFAULT    3 .text.onedal_rs_abi_version
+     3: 0000000000000000     6 FUNC    GLOBAL HIDDEN     3 onedal_rs_abi_version
+"""
+sections = """
+  [ 3] .text.onedal_rs_abi_version PROGBITS        0000000000000000 000040 000006 00  AX  0   0  8
+  [ 4] .comment          PROGBITS        0000000000000000 000046 00002e 01  MS  0   0  1
+  [ 6] .eh_frame         X86_64_UNWIND   0000000000000000 000078 000030 00   A  0   0  8
+"""
+
+[shared.make]
+symtab = """
+Symbol table '.dynsym' contains 6 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+     5: 00000000000010f9    15 FUNC    GLOBAL DEFAULT    9 foo_api
+Symbol table '.symtab' contains 27 entries:
+   Num:    Value          Size Type    Bind   Vis      Ndx Name
+    15: 0000000000001108     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version
+    23: 00000000000010f9    15 FUNC    GLOBAL DEFAULT    9 foo_api
+"""
+offsets = {onedal_rs_abi_version = "0000000000001108"}
+
+[archive.make]
+base = {global_symbols = 2, global_symbols_sha256 = "4bd298d6b9f3790da7ec31e0bc69165a46edc0a9da67e340462c1256f3d9acaf", members = 3}
+symbols = ["a T", "b T", "onedal_rs_abi_version T"]
+members = ["x.o", "y.o", "z.o", "onedal_rs.o"]
+
+[run.probe]
+exit_code = 0
+output = "$ (cd /r && /r/__work_t0/link/probe_static)\nonedal_rs_abi_version 1\n"
+expect = "onedal_rs_abi_version 1"
+
+[env.consumer]
+path = ["bin1", "bin2", "bin3"]
+vars = {RUSTC = "/t/rustc", RUSTUP_TOOLCHAIN = "1.100.1", RUSTUP_HOME = "/t/rustup", CARGO_HOME = "/t/cargo", HOME = "/h", LD_LIBRARY_PATH = "/l"}
+dropped = ["bin2", "bin3"]
+kept = ["HOME", "LD_LIBRARY_PATH"]
+'''
+
+[case.pass]
+
+[case.fail_object_runtime]
+expect = ["object make: defines _RNvNtCs1a_4core9panicking5panic (GLOBAL), not declared in rust/ffi/include/onedal_rs.h",
+          "object make: runtime symbol _RNvNtCs1a_4core9panicking5panic (GLOBAL)",
+          "object make: runtime symbol DW.ref.rust_eh_personality (LOCAL)",
+          "object make: references undefined __udivti3",
+          "object make: has .gcc_except_table (landing pads)"]
+[case.fail_object_runtime.files]
+'inputs.toml' = '''
+declared = ["onedal_rs_abi_version"]
+[object.make]
+symtab = """
+     3: 0000000000000000     6 FUNC    GLOBAL DEFAULT    3 onedal_rs_abi_version
+     4: 0000000000000010    40 FUNC    GLOBAL DEFAULT    3 _RNvNtCs1a_4core9panicking5panic
+     5: 0000000000000000     8 OBJECT  LOCAL  DEFAULT    7 DW.ref.rust_eh_personality
+     6: 0000000000000000     0 NOTYPE  GLOBAL DEFAULT  UND __udivti3
+"""
+sections = """
+  [ 9] .gcc_except_table PROGBITS        0000000000000000 000100 000010 00   A  0   0  4
+"""
+'''
+
+[case.fail_object_undeclared]
+expect = ["object make: does not define onedal_rs_abi_version, declared in rust/ffi/include/onedal_rs.h",
+          "object make: defines onedal_rs_other (GLOBAL), not declared",
+          "object none: no symbol table"]
+[case.fail_object_undeclared.files]
+'inputs.toml' = '''
+declared = ["onedal_rs_abi_version"]
+[object.make]
+symtab = """
+     3: 0000000000000000     6 FUNC    GLOBAL DEFAULT    3 onedal_rs_other
+"""
+[object.none]
+symtab = ""
+'''
+
+[case.fail_object_not_hidden_function]
+expect = ["object make: onedal_rs_abi_version is OBJECT HIDDEN, not FUNC HIDDEN",
+          "object default: onedal_rs_abi_version is FUNC DEFAULT, not FUNC HIDDEN"]
+[case.fail_object_not_hidden_function.files]
+'inputs.toml' = '''
+declared = ["onedal_rs_abi_version"]
+[object.make]
+symtab = """
+     3: 0000000000000000     4 OBJECT  GLOBAL HIDDEN     3 onedal_rs_abi_version
+"""
+[object.default]
+symtab = """
+     3: 0000000000000000     6 FUNC    GLOBAL DEFAULT    3 onedal_rs_abi_version
+"""
+'''
+
+[case.fail_header]
+expect = ["header declares ['onedal_rs_abi_version', 'onedal_rs_new'], not ['onedal_rs_abi_version']"]
+[case.fail_header.files]
+'inputs.toml' = '''
+declared = ["onedal_rs_abi_version"]
+header = """
+ONEDAL_RS_API uint32_t onedal_rs_abi_version(void);
+ONEDAL_RS_API int32_t onedal_rs_new(const double* x, size_t n);
+"""
+'''
+
+[case.fail_shared_exported]
+expect = ["shared make: onedal_rs_abi_version is GLOBAL DEFAULT, not hidden",
+          "shared gone: 0 LOCAL FUNC onedal_rs_abi_version in .symtab, not 1"]
+[case.fail_shared_exported.files]
+'inputs.toml' = '''
+declared = ["onedal_rs_abi_version"]
+[shared.make]
+symtab = """
+Symbol table '.dynsym' contains 7 entries:
+     6: 0000000000001108     6 FUNC    GLOBAL DEFAULT    9 onedal_rs_abi_version
+Symbol table '.symtab' contains 28 entries:
+    16: 0000000000001108     6 FUNC    GLOBAL DEFAULT    9 onedal_rs_abi_version
+    17: 0000000000001108     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version
+"""
+[shared.gone]
+symtab = """
+    23: 00000000000010f9    15 FUNC    GLOBAL DEFAULT    9 foo_api
+"""
+'''
+
+[case.fail_archive]
+expect = ["archive make/libonedal_core.a: defined global symbols besides ['onedal_rs_abi_version T'] changed (2 -> 3",
+          "archive make: 2 members onedal_rs.o, not 1",
+          "archive gone/libonedal_core.a: 'onedal_rs_abi_version T' is not a defined global symbol",
+          "archive gone: 3 members, baseline 3 + 1"]
+[case.fail_archive.files]
+'inputs.toml' = '''
+declared = ["onedal_rs_abi_version"]
+[archive.make]
+base = {global_symbols = 2, global_symbols_sha256 = "4bd298d6b9f3790da7ec31e0bc69165a46edc0a9da67e340462c1256f3d9acaf", members = 3}
+symbols = ["a T", "b T", "core_x T", "onedal_rs_abi_version T"]
+members = ["x.o", "y.o", "onedal_rs.o", "onedal_rs.o"]
+[archive.gone]
+base = {global_symbols = 2, global_symbols_sha256 = "4bd298d6b9f3790da7ec31e0bc69165a46edc0a9da67e340462c1256f3d9acaf", members = 3}
+symbols = ["a T", "b T"]
+members = ["x.o", "y.o", "z.o"]
+'''
+
+[case.fail_run]
+expect = ["run crashed: exit 134: Aborted", "run crashed: no 'onedal_rs_abi_version 1' in its output",
+          "run wrong: no 'user_rs_sum 55' in its output"]
+[case.fail_run.files]
+'inputs.toml' = '''
+[run.crashed]
+exit_code = 134
+output = "Aborted"
+expect = "onedal_rs_abi_version 1"
+[run.wrong]
+exit_code = 0
+output = "user_rs_sum 54"
+expect = "user_rs_sum 55"
+'''
+
+[case.fail_env_expectation]
+expect = ["env consumer: dropped ['bin2', 'bin3'], not ['bin3']", "env consumer: kept variables ['HOME'], not []"]
+[case.fail_env_expectation.files]
+'inputs.toml' = '''
+[env.consumer]
+path = ["bin1", "bin2", "bin3"]
+vars = {CARGO = "/t/cargo", HOME = "/h"}
+dropped = ["bin3"]
+kept = []
+'''

@@ -1,0 +1,37 @@
+# Fixtures of `x check rust_format`, run by `x check --fixtures` (format: dev/gates/README.md).
+# inputs.toml records one `rustfmt --edition 2024 --check` run: its exit code (absent: it did not start) and output.
+
+[common.files]
+'inputs.toml' = '''
+exit_code = 0
+output = "$ (cd /r && rustfmt --edition 2024 --check rust/ffi/src/lib.rs)\n"
+'''
+
+[case.pass]
+
+[case.fail_diff]
+expect = ["rustfmt: exit 1", "rustfmt: Diff in /r/rust/ffi/src/lib.rs:24:"]
+[case.fail_diff.files]
+'inputs.toml' = '''
+exit_code = 1
+output = """$ (cd /r && rustfmt --edition 2024 --check rust/ffi/src/lib.rs)
+Diff in /r/rust/ffi/src/lib.rs:24:
+-pub extern "C" fn onedal_rs_abi_version()->u32 {
++pub extern "C" fn onedal_rs_abi_version() -> u32 {
+"""
+'''
+
+[case.fail_not_started]
+expect = ["rustfmt did not run: cannot start: [Errno 2] No such file or directory: 'rustfmt'"]
+[case.fail_not_started.files]
+'inputs.toml' = '''
+output = "cannot start: [Errno 2] No such file or directory: 'rustfmt'"
+'''
+
+[case.fail_warning]
+expect = ["rustfmt: warning: unknown configuration option `edition2`"]
+[case.fail_warning.files]
+'inputs.toml' = '''
+exit_code = 0
+output = "warning: unknown configuration option `edition2`\n"
+'''

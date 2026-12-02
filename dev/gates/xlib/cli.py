@@ -21,7 +21,7 @@ import argparse
 import os
 import sys
 
-from . import review, spec, t0, zone
+from . import results, review, spec, t0, zone
 from .core import REPO, TRACERS, Ctx, GateError, discover, run_fixtures
 
 
@@ -175,10 +175,15 @@ def main(argv: list[str]) -> int:
     p.add_argument("--b", help="release tree B: an A/B run, refused if B maps the same libraries as A")
     p.add_argument("--stage", default="S2", choices=("S2", "S3", "S4"), help="stage whose perf margin an A/B run uses")
     p.add_argument("--cells", metavar="GLOB", help="only these cells (shape.dtype.isa.tN.options); not the gate")
+    for verb in ("build", "test"):
+        sub.choices[verb].add_argument("--rust", action="store_true",
+                                       help="with the Rust backend (RUST_BACKEND=yes, --rust_backend=true): gate "
+                                       f"{verb}-rust under [stages.S2], T1 (ADR 0005)")
     for verb in ("build", "test", "bench"):
         sub.choices[verb].add_argument("--scratch", action="store_true",
-                                       help="write the entry to __work_t0/scratch/T0.json, which no gate reads, "
-                                       "not to dev/gates/results/T0.json")
+                                       help="write the entry to __work_t0/scratch/<tracer>.json, which no gate reads, "
+                                       "not to dev/gates/results/<tracer>.json (tracer in progress: "
+                                       f"{results.CURRENT})")
     p = sub.add_parser("verify", help="check an algorithm spec and run its fast-tier evidence")
     p.add_argument("algo")
     p.add_argument("--slow", action="store_true", help="also run the slow tier (Lean, TLA+)")

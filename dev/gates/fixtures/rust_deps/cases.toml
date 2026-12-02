@@ -1,0 +1,61 @@
+# Fixtures of `x check rust_deps`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common.files]
+'tree/rust/ffi/src/lib.rs' = '''
+#![no_std]
+extern crate core;
+// extern crate libm; in a comment does not count.
+pub fn f() {}
+'''
+'tree/rust/ffi/src/shim.rs' = '''
+pub fn g() {}
+'''
+'tree/rust/ffi/rustc.args' = '''
+--edition=2024
+--crate-type=staticlib
+-Cpanic=abort
+'''
+'tree/dev/formal/numeric/Cargo.toml' = '''
+[package]
+name = "oracle"
+version = "0.1.0"
+'''
+
+[case.pass]
+
+[case.fail_crates]
+expect = ["rust/ffi/src/lib.rs:2: extern crate alloc, not in ALLOWED",
+          "rust/ffi/src/lib.rs:3: #[link] adds a native library",
+          "rust/ffi/src/lib.rs: a crate root without #![no_std] depends on std",
+          "dev/formal/numeric/Cargo.toml: depends on crate num-rational, not in ALLOWED",
+          "dev/formal/numeric/Cargo.toml: depends on crate libc, not in ALLOWED"]
+[case.fail_crates.files]
+'tree/rust/ffi/src/lib.rs' = '''
+#![no_main]
+extern crate alloc;
+#[link(name = "m")]
+unsafe extern "C" { fn cos(x: f64) -> f64; }
+'''
+'tree/dev/formal/numeric/Cargo.toml' = '''
+[package]
+name = "oracle"
+version = "0.1.0"
+[dependencies]
+num-rational = "0.4"
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"
+'''
+
+[case.fail_args]
+expect = ["rust/ffi/rustc.args:4: --extern libm=/x/liblibm.rlib adds a crate or a library",
+          "rust/ffi/rustc.args:5: -Lnative=/opt/lib adds a crate or a library",
+          "rust/ffi/rustc.args:6: -lm adds a crate or a library"]
+[case.fail_args.files]
+'tree/rust/ffi/rustc.args' = '''
+--edition=2024
+--crate-type=staticlib
+-Cpanic=abort
+--extern libm=/x/liblibm.rlib
+-Lnative=/opt/lib
+-lm
+'''

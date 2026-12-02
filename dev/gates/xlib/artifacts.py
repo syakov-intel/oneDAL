@@ -138,11 +138,12 @@ def _tool(cmd: list[str]) -> str:
     return out
 
 
-def describe(libdir: Path) -> tuple[dict, dict[str, list[str]]]:
-    """(tree facts, export lists) of the libraries in libdir: regular files lib*.so.* and lib*.a; symlinks
-    are recorded as name -> target."""
+def describe(libdir: Path) -> tuple[dict, dict[str, list[str]], dict[str, list[str]]]:
+    """(tree facts, export lists, archive symbol lists) of the libraries in libdir: regular files lib*.so.*
+    and lib*.a; symlinks are recorded as name -> target."""
     tree: dict = {"links": {}, "shared": {}, "static": {}}
     exports: dict[str, list[str]] = {}
+    archives: dict[str, list[str]] = {}
     for p in sorted(libdir.iterdir()):
         if not p.name.startswith("lib"):
             continue
@@ -168,9 +169,10 @@ def describe(libdir: Path) -> tuple[dict, dict[str, list[str]]]:
         elif p.name.endswith(".a"):
             members = [m for m in _tool(["ar", "t", str(p)]).splitlines() if m.strip()]
             syms = parse_nm_archive(_tool(["nm", "-g", "--defined-only", "--format=posix", str(p)]))
+            archives[p.name] = syms
             tree["static"][p.name] = {**common, **size, "members": len(members), "global_symbols": len(syms),
                                       "global_symbols_sha256": sha256_lines(syms)}
-    return tree, exports
+    return tree, exports, archives
 
 
 def _diff_lines(label: str, old: list[str], new: list[str]) -> list[str]:
@@ -183,11 +185,24 @@ def _diff_lines(label: str, old: list[str], new: list[str]) -> list[str]:
     return msg
 
 
+def static_delta(name: str, base: dict, symbols: list[str] | None, added: list[str]) -> list[str]:
+    """An archive's defined global symbols are the baseline's plus exactly `added` (`name type` lines)."""
+    if symbols is None:
+        return [f"{name}: no symbol list to compare"]
+    out = [f"{name}: {x!r} is not a defined global symbol" for x in added if x not in symbols]
+    rest = sorted(set(symbols) - set(added))
+    if (len(rest), sha256_lines(rest)) != (base.get("global_symbols"), base.get("global_symbols_sha256")):
+        out.append(f"{name}: defined global symbols besides {added} changed ({base.get('global_symbols')} -> "
+                   f"{len(rest)}, sha256 {base.get('global_symbols_sha256')} -> {sha256_lines(rest)})")
+    return out
+
+
 def compare(name: str, base: dict, cand: dict, base_exports: dict, cand_exports: dict,
-            size_pct) -> tuple[list[str], list[str]]:
+            size_pct, cand_archives: dict | None = None, static_added: dict | None = None) -> tuple[list[str], list[str]]:
     """(problems, notes) of candidate tree facts against baseline ones. Problems: a different library
     set, symlink, SONAME, DT_NEEDED, RUNPATH, RPATH, version definitions or needs, export list, defined
-    global symbols of an archive, or a
+    global symbols of an archive (for an archive in static_added: the baseline's plus exactly those, from
+    cand_archives), or a
     normalized size above baseline * (1 + size_pct / 100); size_pct not a number is itself a problem.
     Notes: file bytes or sha256 that differ (a build is not bit-reproducible)."""
     problems, notes = [], []
@@ -212,7 +227,10 @@ def compare(name: str, base: dict, cand: dict, base_exports: dict, cand_exports:
                         f"{name}/{lib}: export list order or duplicates differ"]
                 elif b["exports_sha256"] != c["exports_sha256"]:
                     problems.append(f"{name}/{lib}: export list sha256 {b['exports_sha256']} -> {c['exports_sha256']}")
-            if kind == "static" and (b.get("global_symbols"), b.get("global_symbols_sha256")) != (
+            added = (static_added or {}).get(lib) if kind == "static" else None
+            if added is not None:
+                problems += static_delta(f"{name}/{lib}", b, (cand_archives or {}).get(lib), added)
+            elif kind == "static" and (b.get("global_symbols"), b.get("global_symbols_sha256")) != (
                     c.get("global_symbols"), c.get("global_symbols_sha256")):
                 problems.append(f"{name}/{lib}: defined global symbols changed ({b.get('global_symbols')} -> "
                                 f"{c.get('global_symbols')}, sha256 {b.get('global_symbols_sha256')} -> "

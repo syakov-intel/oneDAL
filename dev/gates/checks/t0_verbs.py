@@ -17,7 +17,7 @@
 
 One rule records every run (t0.run): the gate's entry becomes `started` (exit 1) first, then the
 outcome of a verb that returns, `failed` for one that raises (a refusal, a crash, an interrupt), and
-stays `started` for one that is killed; --scratch writes __work_t0/scratch/T0.json instead, so the
+stays `started` for one that is killed; --scratch writes __work_t0/scratch/<tracer>.json instead, so the
 gate's own entry stays. The verbs refuse a host that misses a T0 preflight row; a Bazel test step
 fails on a nonzero exit, no test or a test not PASSED (from --build_event_json_file); a package smoke
 test fails on a nonzero exit, a missing static or dynamic run, no passed example, a FAILED example or
@@ -75,9 +75,9 @@ def _rule(name: str, case: dict, repo: Path) -> list[str]:
     `error`, an error naming it; the gate's entry in the other file must be as seeded."""
     argv, scratch = case["argv"], "--scratch" in case["argv"]
     verb, gate, out = argv[0], case["gate"], case["outcome"]
-    seeded = {"name": "T0", "entries": [{"gate": gate, "status": "passed", "exit_code": 0, "seeded": True}]}
+    seeded = {"name": results.CURRENT, "entries": [{"gate": gate, "status": "passed", "exit_code": 0, "seeded": True}]}
     for s in (False, True):
-        path = results.location("T0", s, repo)
+        path = results.location(results.CURRENT, s, repo)
         path.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(seeded)
         if s == scratch and case.get("seed"):
@@ -114,7 +114,7 @@ def _rule(name: str, case: dict, repo: Path) -> list[str]:
     want_rc = 9 if out == "killed" else 0 if case["status"] == "passed" else 1
     problems = [] if rc == want_rc else [f"rule {name}: x {verb} exited {rc}, not {want_rc}"]
     for s in (scratch, not scratch):
-        entry = next((e for e in json.loads(results.location("T0", s, repo).read_text(encoding="utf-8"))["entries"]
+        entry = next((e for e in json.loads(results.location(results.CURRENT, s, repo).read_text(encoding="utf-8"))["entries"]
                       if e.get("gate") == gate), {})
         got = "seeded" if entry.get("seeded") else f"{entry.get('status')}, exit {entry.get('exit_code')}"
         want = (f"{case['status']}, exit {0 if case['status'] == 'passed' else 1}" if s == scratch else "seeded")

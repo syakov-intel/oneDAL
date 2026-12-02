@@ -1,0 +1,48 @@
+# Fixtures of `x check rust_args`, run by `x check --fixtures` (format: dev/gates/README.md).
+
+[common.files]
+'tree/rust/ffi/rustc.args' = '''
+--edition=2024
+--crate-type=staticlib
+--crate-name=onedal_rs
+--emit=obj
+-Cpanic=abort
+-Copt-level=3
+-Ccodegen-units=1
+-Clto=fat
+'''
+'tree/makefile' = '''
+RUST.rustc := RUSTUP_TOOLCHAIN=$(RUST.channel) $(RUSTC)
+'''
+'tree/docs/adr/0005-x.md' = '''
+Not a build file: RUSTC_BOOTSTRAP may be named here.
+'''
+
+[case.pass]
+
+[case.fail_flags]
+expect = ["rust/ffi/rustc.args: no -Cpanic=abort", "rust/ffi/rustc.args: no -Clto=fat",
+          "rust/ffi/rustc.args: -Zshare-generics=y is unstable",
+          "rust/ffi/rustc.args: target-cpu=native builds for the build host",
+          "makefile: sets RUSTC_BOOTSTRAP", "dev/bazel/rust.bzl: sets RUSTC_BOOTSTRAP"]
+[case.fail_flags.files]
+'tree/rust/ffi/rustc.args' = '''
+--edition=2024
+--crate-type=staticlib
+--emit=obj
+-Ccodegen-units=1
+-Zshare-generics=y
+-C
+target-cpu=native
+'''
+'tree/makefile' = '''
+RUST.rustc := RUSTC_BOOTSTRAP=1 RUSTUP_TOOLCHAIN=$(RUST.channel) $(RUSTC)
+'''
+'tree/dev/bazel/rust.bzl' = '''
+env = {"RUSTC_BOOTSTRAP": "1"}
+'''
+
+[case.fail_missing]
+expect = ["rust/ffi/rustc.args is missing"]
+[case.fail_missing.files]
+'tree/rust/ffi/rustc.args' = false

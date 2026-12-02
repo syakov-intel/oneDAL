@@ -1,0 +1,39 @@
+# Fixtures of `x check rust_lints`, run by `x check --fixtures` (format: dev/gates/README.md).
+# inputs.toml records one `clippy-driver <rust/ffi/rustc.args> -D warnings` run: exit code (absent: not started), output.
+
+[common.files]
+'inputs.toml' = '''
+exit_code = 0
+output = "$ (cd /r && clippy-driver --edition=2024 --crate-type=staticlib -D warnings -o /r/__work_t0/lint/lint.o rust/ffi/src/lib.rs)\n"
+'''
+
+[case.pass]
+
+[case.fail_lint]
+expect = ["clippy-driver: exit 1", "clippy-driver: error: this function has too many arguments (8/7)",
+          "clippy-driver: error[E0308]: mismatched types"]
+[case.fail_lint.files]
+'inputs.toml' = '''
+exit_code = 1
+output = """error: this function has too many arguments (8/7)
+  --> rust/ffi/src/lib.rs:24:1
+   = note: `-D clippy::too-many-arguments` implied by `-D warnings`
+error[E0308]: mismatched types
+error: aborting due to 2 previous errors
+"""
+'''
+
+[case.fail_warning_exit_zero]
+expect = ["clippy-driver: warning: ignoring -C extra-filename because -o is passed"]
+[case.fail_warning_exit_zero.files]
+'inputs.toml' = '''
+exit_code = 0
+output = "warning: ignoring -C extra-filename because -o is passed\n"
+'''
+
+[case.fail_not_started]
+expect = ["clippy-driver did not run"]
+[case.fail_not_started.files]
+'inputs.toml' = '''
+output = "cannot start"
+'''
