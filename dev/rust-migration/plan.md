@@ -269,11 +269,15 @@ Reordered reductions are a numerical-contract choice, recorded in the spec.
 
 Raised by T0 (`dev/gates/results/T0.json`): none open; D5 to D9 are decided below.
 
-Open follow-up: the dispatcher fix of D3, a separate C++ change with its own gate and review, after
-T0. It lets the host policy's CPU-extension limit reach the batch covariance kernel through the
-universal-SPMD dispatcher (T0.md, Commands); the sse2 and avx2 cells then leave `[pending]` in
-`dev/gates/bench/covariance.toml` and the A/A run is repeated. Until then gate G lists them as not
-measured (D9).
+Owner item: open the upstream PR of branch `fix/dispatcher-cpu-extensions` (7d0de1b70). Once upstream
+merges an equivalent fix, the pin moves past it and the deviation goes (`dev/gates/pin.toml`, `drop`).
+
+D3 closed on 2 Dec 2026: the dispatcher fix, a separate C++ change reviewed to AGREE on its own, is
+merged unchanged (7d0de1b70, a deviation of `dev/gates/pin.toml` that `x check pin` verifies) and
+rebaselined (`dev/gates/red-zone-changes.toml`). The host policy's CPU-extension limit now reaches the
+batch covariance kernel through the universal-SPMD dispatcher (T0.md, Commands), so the sse2 and avx2
+cells left `[pending]` in `dev/gates/bench/covariance.toml`; their classes follow the D8 rule from an
+A/A estimation run of those cells, fixed in the config before one confirming A/A run of the full grid.
 
 Decided on 1 Dec 2026:
 

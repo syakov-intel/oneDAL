@@ -99,7 +99,7 @@ The A/A run only shows the harness reaches the required precision; it does not s
 - `.ci/scripts/abi_check.sh` covers `lib*.so` only and ignores `abidiff` status 4.
 - 26 algorithms with CPU backends, 102 `cpp/oneapi/dal` files include DAAL headers, 1522 files in
   `cpp/daal` (inventory). `daal::` classes are public ABI used by scikit-learn-intelex.
-- Cited PRs, their merge SHAs and what is applied: `dev/gates/pin.toml`.
+- Cited PRs, their merge SHAs, what is applied, and `cpp/`'s one deviation (7d0de1b70): `dev/gates/pin.toml`.
 
 ## After gate G
 
