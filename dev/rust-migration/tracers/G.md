@@ -8,9 +8,9 @@ Question: does the Rust track continue?
   `dev/gates/budgets.toml`, ADR 0013.
 - Rust must show the predeclared minimum benefit at no performance or size cost. A tie favors C++.
 - Only gated cells decide (ADR 0013): the cells of the `[reported]` classes of
-  `dev/gates/bench/covariance.toml` are shown with their numbers and the `[pending]` ones listed as
-  not measured; neither blocks. The decision is as broad as the gated coverage and says nothing
-  about the other cells; the record names them.
+  `dev/gates/bench/covariance.toml` are shown with their numbers and those of `[pending]` ISAs (none
+  since deviation 7d0de1b70) listed as not measured; neither blocks. The decision is as broad as the
+  gated coverage and says nothing about the other cells; the record names them.
 
 ## Gate
 

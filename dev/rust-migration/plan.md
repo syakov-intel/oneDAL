@@ -278,7 +278,13 @@ unchanged (7d0de1b70, a deviation of `dev/gates/pin.toml` that `x check pin` ver
 covariance kernel through the universal-SPMD dispatcher (T0.md, Commands), so the sse2 and avx2 cells
 left `[pending]` in `dev/gates/bench/covariance.toml`; their classes follow the D8 rule from an A/A
 estimation run of those cells, fixed in the config before one confirming A/A run of the full grid.
-D3 is closed once that run passes and is recorded in `dev/gates/results/T0.json`.
+D3 is closed once that run passes and is recorded in `dev/gates/results/T0.json`. Estimation at
+ddcce1039 (gate `bench-estimate`): every cell's probe ran its ISA's kernel; 29 of the 80 cells are below
+0.98, three in gated regimes (medium.f32.sse2.t8 0.011, medium.f64.avx2.t8 0.850, nonbatched.f32.sse2.t8
+0.938), so medium and nonbatched at 8 threads joined the 8-thread class with their four avx512 cells:
+42 of the 140 cells are gated (18 avx512, 12 sse2, 12 avx2; lowest chance 0.997), 22 of 60 before.
+Not taken: classes naming ISAs, which would keep those four avx512 cells gated; a class is thread
+counts and shapes (`x check bench_config`), and changing that is the owner's call.
 
 Decided on 1 Dec 2026:
 
