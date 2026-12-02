@@ -2,6 +2,7 @@
 # -sW and -SW output, archive symbols (nm), per-build facts, consumer runs, and stub logs (ran*/ of the case).
 
 [common.files]
+'release/include/a.h' = 'a'
 'inputs.toml' = '''
 declared = ["onedal_rs_abi_version"]
 header = """
@@ -54,13 +55,17 @@ path = ["/opt/cargo/bin", "/usr/bin"]
 vars = {RUSTC = "/t/rustc", RUSTUP_TOOLCHAIN = "1.100.1", RUSTUP_HOME = "/t/rustup", CARGO_HOME = "/t/cargo", HOME = "/h", LD_LIBRARY_PATH = "/l"}
 kept = ["HOME", "LD_LIBRARY_PATH"]
 
-[untouched."__release_lnx/daal/latest/lib/intel64"]
+[untouched.__release_lnx]
 before = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
 after = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
 
 [untouched.absent]
 before = {}
 after = {}
+
+[tree.release]
+"include/a.h" = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+[tree.none]
 
 [rustc.pinned]
 pin = "1.100.1"
@@ -281,8 +286,9 @@ symtab = "    15: 0000000000001208     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_a
 '''
 
 [case.fail_untouched_and_ran]
-expect = ["__release_lnx/daal/latest/lib/intel64: the build of the other flag value changed libonedal_core.a, libonedal_core.so.4",
+expect = ["__release_lnx: the build of the other flag value changed daal/latest/lib/intel64/libonedal_core.a, daal/latest/lib/intel64/libonedal_core.so.4",
           "appeared: the build of the other flag value changed libonedal_core.a", "tool exit 3: ",
+          "tree release: {'include/a.h': 'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb'}, not",
           "a Rust tool ran without the Rust backend: /r/__work_t0/no-rust/rustc --print sysroot"]
 [case.fail_untouched_and_ran.files]
 'ran-bazel/ran.log' = '''
@@ -292,12 +298,14 @@ expect = ["__release_lnx/daal/latest/lib/intel64: the build of the other flag va
 declared = ["onedal_rs_abi_version"]
 ran = ["ran-bazel"]
 tool_exits = [3]
-[untouched."__release_lnx/daal/latest/lib/intel64"]
-before = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
-after = {"libonedal_core.a" = "cc", "libonedal_core.so.4.0" = "bb", "libonedal_core.so.4" = "bb"}
+[untouched.__release_lnx]
+before = {"daal/latest/lib/intel64/libonedal_core.a" = "aa", "daal/latest/lib/intel64/libonedal_core.so.4.0" = "bb"}
+after = {"daal/latest/lib/intel64/libonedal_core.a" = "cc", "daal/latest/lib/intel64/libonedal_core.so.4.0" = "bb", "daal/latest/lib/intel64/libonedal_core.so.4" = "-> libonedal_core.so.4.0"}
 [untouched.appeared]
 before = {}
 after = {"libonedal_core.a" = "aa"}
+[tree.release]
+"include/a.h" = "00"
 '''
 
 [case.fail_run]

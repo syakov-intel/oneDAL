@@ -38,9 +38,9 @@ INCLUDE = "rust/ffi/include"
 HEADER = f"{INCLUDE}/onedal_rs.h"
 # The object each build makes from CRATE_ROOT: Make's WORKDIR for icx on lnx32e; //rust:onedal_rs, in
 # the configuration the release rule's transition gives it.
-OBJECTS = {"make": "__work_rust/md/lnx32e/rust/onedal_rs.o", "bazel": "bazel-out/*/bin/rust/onedal_rs.o"}
-# Make builds each value of the flag into its own directories (makefile RUST.dirsuff), as each compiler.
-MAKE_DIRS = {False: ("__work", "__release_lnx"), True: ("__work_rust", "__release_lnx_rust")}
+OBJECTS = {"make": "__work/md/lnx32e_rust/rust/onedal_rs.o", "bazel": "bazel-out/*/bin/rust/onedal_rs.o"}
+# The Make WORKDIR and RELEASEDIR of each flag value: RUST_BACKEND=yes appends _rust to both (makefile).
+MAKE_DIRS = {False: ("__work", "__release_lnx"), True: ("__work/md/lnx32e_rust", "__release_lnx_rust")}
 MAKE_LIBDIRS = {r: MAKE_LIBDIR.replace("__release_lnx/", f"{d[1]}/", 1) for r, d in MAKE_DIRS.items()}
 MEMBER = "onedal_rs.o"
 PROBED = "onedal_rs_abi_version"  # the function the probes call
@@ -245,10 +245,26 @@ def builds_problems(builds: list[dict], want: list[str], base_members: dict[str,
     return out
 
 
-def untouched_problems(libdir: str, before: dict, after: dict) -> list[str]:
-    """A build of one flag value leaves the release of the other as it found it (sha256 per library)."""
+def tree_digests(root: Path) -> dict[str, str]:
+    """Every file of a release tree, by its path under root: sha256, or `-> target` for a symlink; {} if
+    root is absent."""
+    out = {}
+    for p in sorted(root.rglob("*")) if root.is_dir() else []:
+        if p.is_symlink():
+            out[p.relative_to(root).as_posix()] = "-> " + os.readlink(p)
+        elif p.is_file():
+            out[p.relative_to(root).as_posix()] = sha256_file(p)
+    return out
+
+
+def untouched_problems(release: str, before: dict, after: dict) -> list[str]:
+    """A build of one flag value leaves the release tree of the other as it found it, file by file
+    (tree_digests)."""
     changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
-    return [f"{libdir}: the build of the other flag value changed {', '.join(changed)}"] if changed else []
+    if not changed:
+        return []
+    shown = ", ".join(changed[:5]) + (f" and {len(changed) - 5} more" if len(changed) > 5 else "")
+    return [f"{release}: the build of the other flag value changed {shown}"]
 
 
 def library(libdir: Path, prefix: str) -> Path:

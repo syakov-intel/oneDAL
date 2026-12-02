@@ -21,8 +21,8 @@ libonedal_core.so holds each declared function as a LOCAL FUNC of .symtab and ex
 (t1.shared_problems); libonedal_core.a adds exactly those functions to the baseline's defined globals
 (artifacts.compare, static_added) and one member (t1.member_problems); all of it in every build, the
 object of each having the bytes of build 1's Make object (t1.builds_problems); a failed binutils query
-fails the gate (t1.tool); a build of one flag value leaves the other's release as it was, the two
-building into their own directories (t1.untouched_problems); a consumer exits 0 and prints its line
+fails the gate (t1.tool); a build of one flag value leaves every file of the other's release tree
+as it was (t1.tree_digests, t1.untouched_problems); a consumer exits 0 and prints its line
 (t1.run_problems);
 runs without the Rust backend find only failing Rust tools that log their calls (t1.no_rust_env,
 t1.ran_problems); rustc is the pinned one (t1.channel, t1.rustc_problems); the user library's native
@@ -84,6 +84,9 @@ def run(ctx):
         out += t1.ran_problems(ctx.case / d)
     for name, u in sorted(inputs.get("untouched", {}).items()):
         out += t1.untouched_problems(name, u["before"], u["after"])
+    for name, want_digests in sorted(inputs.get("tree", {}).items()):
+        if t1.tree_digests(ctx.case / name) != want_digests:
+            out.append(f"tree {name}: {t1.tree_digests(ctx.case / name)}, not {want_digests}")
     for name, r in sorted(inputs.get("rustc", {}).items()):
         out += t1.rustc_problems(r["pin"], r.get("exit_code"), r.get("output", ""))
     for name, t in sorted(inputs.get("toolchain", {}).items()):

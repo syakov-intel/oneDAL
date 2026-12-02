@@ -353,8 +353,8 @@ def build(args, r: Run) -> int:
     make_cmd = MAKE + [RUST_FLAG["make"][rust]]
     bazel_cmd = BAZEL_RELEASE + [RUST_FLAG["bazel"][rust]]
     baseline = None if args.record_baseline else artifacts.read_baseline(REPO)
-    libdir, other = REPO / t1.MAKE_LIBDIRS[rust], REPO / t1.MAKE_LIBDIRS[not rust]
-    other_before = _lib_digests(other) if other.is_dir() else {}
+    libdir, other = REPO / t1.MAKE_LIBDIRS[rust], t1.MAKE_DIRS[not rust][1]
+    other_before = t1.tree_digests(REPO / other)
     for i in range(1, args.repeat + 1):
         for d in t1.MAKE_DIRS[rust]:
             shutil.rmtree(REPO / d, ignore_errors=True)
@@ -391,6 +391,11 @@ def build(args, r: Run) -> int:
              for t in ("make", "bazel")}
     data.update(wall_s={t: _stat(w) for t, w in walls.items()}, host_after=host_conditions())
     if len(reps) == args.repeat:
+        other_after = t1.tree_digests(REPO / other)
+        data["other_release"] = {"path": other, "files_before": len(other_before), "files_after": len(other_after),
+                                 "sha256_before": artifacts.sha256_lines(sorted(f"{k} {v}" for k, v in other_before.items())),
+                                 "sha256_after": artifacts.sha256_lines(sorted(f"{k} {v}" for k, v in other_after.items()))}
+        problems += t1.untouched_problems(other, other_before, other_after)
         last = reps[-1]
         repro = {"problems": [], "notes": []}
         for k, rep in enumerate(reps[1:], 2):
@@ -421,8 +426,6 @@ def build(args, r: Run) -> int:
                                         " (not frozen: the owner has not approved these budgets)"))
         if rust:
             problems += _rust_checks(baseline, builds, want, data)
-        other_after = _lib_digests(other) if other.is_dir() else {}
-        problems += t1.untouched_problems(t1.MAKE_LIBDIRS[not rust], other_before, other_after)
     elif args.record_baseline:
         data["baseline"] = {"mode": "not written", "path": artifacts.BASELINE}
     data["problems"] = problems
