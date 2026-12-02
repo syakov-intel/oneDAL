@@ -278,7 +278,10 @@ unchanged (7d0de1b70, a deviation of `dev/gates/pin.toml` that `x check pin` ver
 covariance kernel through the universal-SPMD dispatcher (T0.md, Commands), so the sse2 and avx2 cells
 left `[pending]` in `dev/gates/bench/covariance.toml`; their classes follow the D8 rule from an A/A
 estimation run of those cells, fixed in the config before one confirming A/A run of the full grid.
-D3 is closed once that run passes and is recorded in `dev/gates/results/T0.json`. Estimation at
+D3 is closed: the confirming A/A run at a72cac5cf (`dev/gates/results/T0.json`, gate `bench`) reaches
++-1 % in all 42 gated cells and in 56 of the 98 reported ones. Seen there, not gated: single-threaded,
+sse2 takes 1.9 to 3.3 times the avx512 time in medium, wide and nonbatched, but small.f32 runs in 28 us
+with sse2 against 123 us with avx512 and 139 us with avx2 (for T2). Estimation at
 ddcce1039 (gate `bench-estimate`): every cell's probe ran its ISA's kernel; 31 of the 80 cells are below
 0.98, four in gated regimes (medium.f32.sse2.t8 0.0105, medium.f64.avx2.t8 0.85, nonbatched.f32.sse2.t8
 0.9375, nonbatched.f64.sse2.t8 0.9795), so medium and nonbatched at 8 threads joined the 8-thread class
