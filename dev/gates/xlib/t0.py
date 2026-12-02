@@ -277,11 +277,18 @@ def release_problems(stamp: dict | None, state: dict, digests: dict) -> list[str
     return out
 
 
-def baseline_tree_problems(changes: list[list[str]]) -> list[str]:
-    """Why builds may not become the baseline: build i's tree differed from HEAD at its start or changed by
-    its end (tree_state). The manifest names HEAD as the measured commit, which x check pin reads."""
-    return [f"build {i}: the tree differs from HEAD ({_listed(c)}); a baseline is recorded only from a clean "
-            "tree, so that its sha is the commit it measured" for i, c in enumerate(changes, 1) if c]
+def baseline_tree_problems(builds: list[dict]) -> list[str]:
+    """Why builds may not become the baseline: build i (its tree_state at the start: `sha`, `changes`, plus a
+    note if the state changed by its end) differed from HEAD, or was built at another commit than build 1.
+    The manifest's sha is that one commit, which x check pin reads."""
+    out = []
+    for i, b in enumerate(builds, 1):
+        if b["changes"]:
+            out.append(f"build {i}: the tree differs from HEAD ({_listed(b['changes'])}); a baseline is recorded "
+                       "only from a clean tree, so that its sha is the commit it measured")
+        if b["sha"] != builds[0]["sha"]:
+            out.append(f"build {i}: built at {b['sha']}, build 1 at {builds[0]['sha']}; a baseline measures one commit")
+    return out
 
 
 def _release(verb: str) -> dict:
@@ -351,7 +358,8 @@ def build(args, r: Run) -> int:
                   roots=(pid,) if pid else ()).exit_code != 0:
             break
         reps.append({"make": mk, "bazel": artifacts.describe(REPO / artifacts.BAZEL_LIBDIR)})
-        dirty.append(stamp["changes"] + (["(the tree changed during the Bazel build)"] if tree_state() != before else []))
+        dirty.append({"sha": before["sha"], "changes": stamp["changes"] + (
+            ["(the tree changed during the Bazel build)"] if tree_state() != before else [])})
     problems = step_problems(steps) + problems + (baseline_tree_problems(dirty) if args.record_baseline else [])
     walls = {t: [s.wall_s for s in steps if re.fullmatch(t + r"-\d+", s.name) and s.exit_code == 0]
              for t in ("make", "bazel")}
@@ -376,7 +384,7 @@ def build(args, r: Run) -> int:
             data["baseline"] = {"mode": "not written", "path": artifacts.BASELINE}
             print(f"x build: {artifacts.BASELINE} not written: the builds have problems")
         elif args.record_baseline:
-            _write_baseline(last, walls, host, data["host_before"], logs / f"abi-{args.repeat}")
+            _write_baseline(last, walls, host, data["host_before"], logs / f"abi-{args.repeat}", dirty[0]["sha"])
             data["baseline"] = {"mode": "recorded", "path": artifacts.BASELINE}
         else:
             data["baseline"] = _compare_baseline(baseline, reps, walls, s1)
@@ -410,7 +418,8 @@ def _abi_checks(i: int, tree: dict, logs: Path, abi: dict, against_baseline: boo
     return problems
 
 
-def _write_baseline(last: dict, walls: dict, host: dict, conditions: dict, abi_dir: Path) -> None:
+def _write_baseline(last: dict, walls: dict, host: dict, conditions: dict, abi_dir: Path, head: str) -> None:
+    """The baseline files from the last build; head is the one commit every build was verified at."""
     base_dir = REPO / artifacts.BASELINE_DIR
     shutil.rmtree(base_dir, ignore_errors=True)
     for t in ("make", "bazel"):
@@ -418,7 +427,6 @@ def _write_baseline(last: dict, walls: dict, host: dict, conditions: dict, abi_d
     (base_dir / "abi").mkdir(parents=True, exist_ok=True)
     for f in sorted(abi_dir.glob("*.abi")):
         (base_dir / "abi" / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
-    head = capture(["git", "rev-parse", "HEAD"], cwd=REPO)[1].strip()
     manifest = {"sha": head, "recorded_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                 "commands": {"make": " ".join(MAKE) + " -j<nproc>", "bazel": " ".join(BAZEL_RELEASE)},
                 "libdirs": {"make": artifacts.MAKE_LIBDIR, "bazel": artifacts.BAZEL_LIBDIR},
