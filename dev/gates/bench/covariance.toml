@@ -48,9 +48,9 @@ isas = []
 reason = ""
 
 # Measured and reported, not part of the gate (A/A precision or A/B verdict): the classes below, selected
-# once for D8 by the reason's criterion before the confirming A/A run (plan.md B6, D6 and D8).
+# by the reason's criterion for D8 and again with the sse2 and avx2 cells (D3), each before its confirming A/A run.
 [reported]
-reason = "selected once for D8 on onedal-gnr: each class has a cell whose chance of +-1 % at 60 pairs is below 0.98 (symmetric bootstrap of the pairs of the A/A run at 3ac4d87d6), each gated cell at least 0.98; x bench applies the classes, not the criterion"
+reason = "selected by the D8 rule on onedal-gnr: each class has a cell whose chance of +-1 % at 60 pairs is below 0.98, each gated cell at least 0.98 (symmetric bootstrap of the pairs, 2000 resamples: avx512 cells from the A/A run at 3ac4d87d6, sse2 and avx2 cells from the A/A estimation run at ddcce1039, gate bench-estimate of dev/gates/results/T0.json); with them medium and nonbatched at 8 threads joined; x bench applies the classes, not the criterion"
 [[reported.class]]
 threads = [96]
 [[reported.class]]
@@ -58,7 +58,7 @@ threads = [32]
 shapes = ["tall", "medium", "wide"]
 [[reported.class]]
 threads = [8]
-shapes = ["tall", "wide"]
+shapes = ["tall", "medium", "wide", "nonbatched"]
 [[reported.class]]
 threads = [1]
 shapes = ["small", "tall"]
