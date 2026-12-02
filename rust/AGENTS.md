@@ -1,7 +1,7 @@
 # AGENTS.md - Rust backend (rust/)
 
 ## Purpose
-Rust CPU kernels for oneDAL, linked into `libonedal_core` behind the C ABI. Built only with the flag of [ADR 0005](../docs/adr/0005-rust-runtime-panic-and-link-model.md): `make ... RUST_BACKEND=yes`, `bazel build --rust_backend=true`; gates `x build --rust`, `x test --rust`.
+Rust CPU kernels for oneDAL, linked into `libonedal_core` behind the C ABI. Built only with the flag of [ADR 0005](../docs/adr/0005-rust-runtime-panic-and-link-model.md): `make ... RUST_BACKEND=yes`, `bazel build --rust_backend=true`; gates `x build --rust`, `x test --rust`. Make then builds into `__work_rust` and `__release_lnx_rust` and refuses a given WORKDIR or RELEASEDIR; flag-off builds into user-chosen directories are the user's responsibility, as upstream treats them, and the gates cover only the default directories.
 
 ## Layout
 - `rust-toolchain.toml`: the pinned stable toolchain, the one Make, Bazel and `x` accept.

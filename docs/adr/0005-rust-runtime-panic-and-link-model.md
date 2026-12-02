@@ -16,10 +16,11 @@ visibility, so any shared library that links the object would export it; the ass
   Bazel (`dev/bazel/deps/rust.bzl`) and `x` read; each refuses another rustc. An update changes that
   line and passes `x build --rust`, `x test --rust` and review.
 - Flag: `RUST_BACKEND=yes` (Make), `--rust_backend=true` (Bazel), off by default. Off, no Rust tool
-  runs and the build equals the T0 baseline (S1). On: Linux x86-64 only, and Make builds into
-  `__work_rust` and `__release_lnx_rust`; a WORKDIR or RELEASEDIR, default or given, holds `_rust`
-  exactly when the flag is on (Make refuses others), so the two values share no output. Elsewhere
-  the build stops and the flag stays off, the fallback, until T6 validates that platform.
+  runs and the build equals the T0 baseline (S1). On: Linux x86-64 only; Make builds into
+  `__work_rust` and `__release_lnx_rust` and refuses a given WORKDIR or RELEASEDIR, so the two
+  values share no default output. Flag-off builds into user-chosen directories are the user's
+  responsibility, as upstream treats them, and the gates cover only the default directories.
+  Elsewhere the build stops and the flag stays off, the fallback, until T6 validates the platform.
 - Build: rustc without Cargo, crate root `rust/ffi/src/lib.rs`, the arguments of
   `rust/ffi/rustc.args` in both builds: `no_std`, `--emit=obj`, `-Clto=fat`, `-Ccodegen-units=1`,
   `-Cpanic=abort`. The output is one object, `onedal_rs.o`, with the code it uses from core as local
