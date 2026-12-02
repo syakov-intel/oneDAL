@@ -289,8 +289,8 @@ Decided on 1 Dec 2026:
   short stay reported, the lost coverage stated in T0.md. Applied: the window moves `system.slice`,
   `user.slice` and `init.scope` to socket 0 and `x bench` runs in `onedalbench.slice` (T0.md,
   Runners). Selection, once for D8: a class stays reported if one of its cells has a chance of +-1 % at
-  60 pairs below 0.98 (symmetric bootstrap of the pairs of the A/A run at 3ac4d87d6, in
-  `dev/gates/results/T0.json`); every reported class has such a cell, every gated cell is at 0.98 or
+  60 pairs below 0.98 (symmetric bootstrap of the pairs of the A/A run at 3ac4d87d6,
+  `git show 83ee9de46:dev/gates/results/T0.json`); every reported class has such a cell, every gated cell is at 0.98 or
   above (lowest 0.981), so the classes stay as they were. `x bench` applies the classes, not the
   criterion. Observed in diagnostic runs on the runner, raw logs there (`logs/tuning/exp-20261201`)
   and not in this repository, so unverified here: the isolation, DAAL thread pinning and huge pages
@@ -298,6 +298,8 @@ Decided on 1 Dec 2026:
   the environment size alone sets +2 to +5 % at fixed offsets), so fixing the layout would bias A/B
   runs; multi-threaded calls fall on a few discrete levels (up to +50 % for tall at 8 threads) that
   track the call's L2 misses and page walks; tall at 1 thread varies per process with its LLC misses.
+  Confirming A/A run at 8ed48b008 (`dev/gates/results/T0.json`): all 22 gated cells within +-1 %, 20 of
+  the 38 reported ones; gated coverage unchanged, 22 of the 60 measured cells.
 
 Decided on 30 Nov 2026:
 
@@ -312,7 +314,7 @@ Decided on 30 Nov 2026:
   pinning and huge pages helped some cells and hurt others, so neither is used; the classes are 96
   threads, tall, medium and wide at 32, tall and wide at 8, small and tall at 1 (commit 362d357fe
   gives the tuning runs); the A/A run at 3ac4d87d6 reaches +-1 % in all 22 gated cells and in 21 of
-  the 38 reported ones (`dev/gates/results/T0.json`).
+  the 38 reported ones (`git show 83ee9de46:dev/gates/results/T0.json`).
 - D7, repetitions of S2 to S4: option A, `perf_repetitions = 60`, the A/A run's pairs too. Not
   taken: B, C.
 - D5, `[gate_g]`: option B, frozen with S2 to S4 once `x bench` passes its gate (`budgets.toml`;

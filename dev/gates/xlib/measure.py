@@ -175,8 +175,7 @@ def cpu_list(cpus) -> str:
 
 def _cgroup(proc: str) -> str:
     """The cgroup v2 path of /proc/<pid> or /proc/<pid>/task/<tid>: the bytes after `0::` up to LF, as UTF-8
-    with surrogateescape (os.fsdecode on Linux), so no byte is lost or merged (colons, U+2028, trailing
-    spaces, bytes not UTF-8)."""
+    with surrogateescape, so no byte is lost or merged (colons, U+2028, trailing spaces, bytes not UTF-8)."""
     try:
         raw = Path(proc, "cgroup").read_bytes()
     except OSError:
