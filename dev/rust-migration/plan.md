@@ -279,15 +279,15 @@ covariance kernel through the universal-SPMD dispatcher (T0.md, Commands), so th
 left `[pending]` in `dev/gates/bench/covariance.toml`; their classes follow the D8 rule from an A/A
 estimation run of those cells, fixed in the config before one confirming A/A run of the full grid.
 D3 is closed once that run passes and is recorded in `dev/gates/results/T0.json`. Estimation at
-ddcce1039 (gate `bench-estimate`): every cell's probe ran its ISA's kernel; 29 of the 80 cells are below
-0.98, three in gated regimes (medium.f32.sse2.t8 0.011, medium.f64.avx2.t8 0.850, nonbatched.f32.sse2.t8
-0.938), so medium and nonbatched at 8 threads joined the 8-thread class with their four avx512 cells:
-42 of the 140 cells are gated (18 avx512, 12 sse2, 12 avx2; lowest chance 0.997), 22 of 60 before.
-Not taken: classes naming ISAs, which would keep those four avx512 cells gated; a class is thread
-counts and shapes (`x check bench_config`), and changing that is the owner's call. A cell's chance,
-as for D8: Python `random.Random(1)` over the run's cells in name order, 2000 draws per cell of 60
-values with replacement from its `d` and their negatives, a pass when d(22) and d(39) lie within
-ln(1 +- 0.01); the entry's `d` reproduces the values (stated to three decimals).
+ddcce1039 (gate `bench-estimate`): every cell's probe ran its ISA's kernel; 31 of the 80 cells are below
+0.98, four in gated regimes (medium.f32.sse2.t8 0.0105, medium.f64.avx2.t8 0.85, nonbatched.f32.sse2.t8
+0.9375, nonbatched.f64.sse2.t8 0.9795), so medium and nonbatched at 8 threads joined the 8-thread class
+with their four avx512 cells: 42 of the 140 cells are gated (18 avx512, 12 sse2, 12 avx2; lowest chance
+0.997), 22 of 60 before. Not taken: classes naming ISAs, which would keep those four avx512 cells gated;
+a class is thread counts and shapes (`x check bench_config`), and changing that is the owner's call. A
+cell's chance, as for D8: one `random.Random(1)` over the run's cells in name order; per cell, `pool` is
+its `d` (pair order) then their negatives, and each of 2000 trials sorts 60 draws `rng.choice(pool)` and
+passes when the 22nd and the 39th lie within ln(1 +- 0.01); the unrounded rate is compared with 0.98.
 
 Decided on 1 Dec 2026:
 
