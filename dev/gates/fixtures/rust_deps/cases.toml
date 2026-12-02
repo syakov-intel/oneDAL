@@ -86,7 +86,7 @@ expect = ["rust/ffi/rustc.args:4: --extern libm=/x/liblibm.rlib adds a crate or 
 
 [case.fail_hidden_forms]
 expect = ["rust/ffi/src/shim.rs:1: extern crate alloc, not in ALLOWED", "rust/ffi/src/shim.rs:3: extern crate libm",
-          "rust/ffi/src/shim.rs:4: #[link] adds a native library",
+          "rust/ffi/src/shim.rs:4: #[link] adds a native library", "rust/ffi/src/shim.rs:6: #[link] adds",
           "rust/kernels/covariance/src/lib.rs: a crate root without #![no_std] among its opening attributes"]
 [case.fail_hidden_forms.files]
 'tree/rust/ffi/src/shim.rs' = '''
@@ -95,6 +95,8 @@ const C: &core::ffi::CStr = cr#"a " quote"#;
 extern crate libm;
 #[link(kind = "dylib", name = "m")]
 unsafe extern "C" { fn cos(x: f64) -> f64; }
+#[r#link(name = "m")]
+unsafe extern "C" { fn sin(x: f64) -> f64; }
 '''
 'tree/rust/kernels/covariance/src/lib.rs' = '''
 #![forbid(unsafe_code)]

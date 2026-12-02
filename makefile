@@ -220,8 +220,13 @@ DIR:=.
 CPPDIR:=$(DIR)/cpp
 CPPDIR.daal:=$(CPPDIR)/daal
 CPPDIR.onedal:=$(CPPDIR)/oneapi/dal
-WORKDIR    ?= $(DIR)/__work$(CMPLRDIRSUFF.$(COMPILER))/$(if $(MSVC_RT_is_release),md,mdd)/$(PLAT)
-RELEASEDIR ?= $(DIR)/__release_$(_OS)$(CMPLRDIRSUFF.$(COMPILER))
+# RUST_BACKEND=yes (ADR 0005) builds into its own directories, as each compiler does, so switching the
+# flag never reuses outputs of the other value.
+RUST_BACKEND ?= no
+$(if $(filter $(RUST_BACKEND),yes no),,$(error RUST_BACKEND must be yes or no))
+RUST.dirsuff := $(if $(filter yes,$(RUST_BACKEND)),_rust)
+WORKDIR    ?= $(DIR)/__work$(CMPLRDIRSUFF.$(COMPILER))$(RUST.dirsuff)/$(if $(MSVC_RT_is_release),md,mdd)/$(PLAT)
+RELEASEDIR ?= $(DIR)/__release_$(_OS)$(CMPLRDIRSUFF.$(COMPILER))$(RUST.dirsuff)
 RELEASEDIR.daal        := $(RELEASEDIR)/daal/latest
 RELEASEDIR.data        := $(RELEASEDIR.daal)/data
 RELEASEDIR.lib         := $(RELEASEDIR.daal)/lib
@@ -542,12 +547,6 @@ $(WORKDIR.lib)/$(core_y):                   $(daaldep.math_backend.shared_link_d
 
 # RUST_BACKEND=yes adds rust/ffi to libonedal_core; its functions are hidden in the object (ADR 0005).
 # With the default, no, no Rust tool runs.
-RUST_BACKEND ?= no
-$(if $(filter $(RUST_BACKEND),yes no),,$(error RUST_BACKEND must be yes or no))
-# <lib>.rust, touched after a RUST_BACKEND=yes link of a core library, tells which way it was linked,
-# so that switching the flag either way relinks it (phony for this run).
-RUST.core    := $(WORKDIR.lib)/$(core_a) $(WORKDIR.lib)/$(core_y)
-RUST.newer    = $(shell find $1 -newer $2 2>/dev/null)
 ifeq ($(RUST_BACKEND),yes)
 $(if $(PLAT_is_lnx32e),,$(error RUST_BACKEND=yes is supported on lnx32e only (dev/rust-migration/tracers/T6.md)))
 RUSTC        ?= rustc
@@ -566,11 +565,6 @@ $(WORKDIR.lib)/$(core_a): $(RUST.lib)
 $(WORKDIR.lib)/$(core_y): $(RUST.lib)
 # Nothing calls the Rust code yet, so the link keeps it as a root (-u: GNU ld, gold and lld).
 $(WORKDIR.lib)/$(core_y): LOPT += -Wl,-u,onedal_rs_abi_version
-.PHONY: $(foreach l,$(RUST.core),$(if $(wildcard $l),$(if $(wildcard $l.rust),$(call RUST.newer,$l,$l.rust),$l)))
-$(addsuffix .rust,$(RUST.core)): %.rust: % ; touch $@
-_daal_core: $(addsuffix .rust,$(RUST.core))
-else
-.PHONY: $(foreach l,$(RUST.core),$(if $(call RUST.newer,$l.rust,$l),$l))
 endif
 
 $(CORE.objs_a): $(CORE.tmpdir_a)/inc_a_folders.txt
@@ -1183,6 +1177,8 @@ _release_nuspec: update_headers_version _release_cmake_configs
 # but keep the dependency sources that CI scripts unpack into __work (e.g. __work/openblas).
 # The suffixes are the CMPLRDIRSUFF.<compiler> values from dev/make/compiler_definitions/*.mk; icx has none.
 CMPLRDIRSUFFs := _gnu _clang _dpcpp _vc
+# RUST_BACKEND=yes appends _rust to each (RUST.dirsuff).
+CMPLRDIRSUFFs += _rust $(addsuffix _rust,$(CMPLRDIRSUFFs))
 clean:    ; -rm -rf $(sort $(WORKDIR) $(wildcard $(addprefix $(DIR)/__work,$(CMPLRDIRSUFFs)) $(DIR)/__work/md $(DIR)/__work/mdd))
 cleanrel: ; -rm -rf $(sort $(RELEASEDIR) $(wildcard $(DIR)/__release_$(_OS) $(addprefix $(DIR)/__release_$(_OS),$(CMPLRDIRSUFFs))))
 cleanall: clean cleanrel

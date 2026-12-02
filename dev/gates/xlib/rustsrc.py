@@ -128,10 +128,11 @@ def _top_level(s: str) -> list[str]:
 def attribute_paths(content: str) -> list[str]:
     """The path of an attribute, `link` for `link(name = "m")`, and for `cfg_attr(<predicate>, ...)` or
     `unsafe(...)` the paths of the attributes they apply; `doc = stringify!(link(x))` is `doc` alone."""
-    m = re.match(r"\s*([A-Za-z_]\w*(?:\s*::\s*[A-Za-z_]\w*)*)\s*", content)
+    m = re.match(r"\s*((?:r#)?[A-Za-z_]\w*(?:\s*::\s*(?:r#)?[A-Za-z_]\w*)*)\s*", content)
     if not m:
         return []
-    path, rest = re.sub(r"\s+", "", m.group(1)), content[m.end():].strip()
+    # A raw identifier, r#link, names the same attribute as link.
+    path, rest = re.sub(r"\s+|r#", "", m.group(1)), content[m.end():].strip()
     if path in ("cfg_attr", "unsafe") and rest.startswith("(") and rest.endswith(")"):
         applied = _top_level(rest[1:-1])[1 if path == "cfg_attr" else 0:]
         return [p for a in applied for p in attribute_paths(a)]

@@ -38,11 +38,13 @@ INCLUDE = "rust/ffi/include"
 HEADER = f"{INCLUDE}/onedal_rs.h"
 # The object each build makes from CRATE_ROOT: Make's WORKDIR for icx on lnx32e; //rust:onedal_rs, in
 # the configuration the release rule's transition gives it.
-OBJECTS = {"make": "__work/md/lnx32e/rust/onedal_rs.o", "bazel": "bazel-out/*/bin/rust/onedal_rs.o"}
+OBJECTS = {"make": "__work_rust/md/lnx32e/rust/onedal_rs.o", "bazel": "bazel-out/*/bin/rust/onedal_rs.o"}
+# Make builds each value of the flag into its own directories (makefile RUST.dirsuff), as each compiler.
+MAKE_DIRS = {False: ("__work", "__release_lnx"), True: ("__work_rust", "__release_lnx_rust")}
+MAKE_LIBDIRS = {r: MAKE_LIBDIR.replace("__release_lnx/", f"{d[1]}/", 1) for r, d in MAKE_DIRS.items()}
 MEMBER = "onedal_rs.o"
 PROBED = "onedal_rs_abi_version"  # the function the probes call
 CORE_ARCHIVE = "libonedal_core.a"
-WORK_CORE_ARCHIVE = f"__work/md/lnx32e/daal/lib/{CORE_ARCHIVE}"  # Make's own target, before the release copy
 CORE_SHARED = "libonedal_core.so."
 THREAD_SHARED = "libonedal_thread.so."
 LINK_SOURCES = "dev/gates/link"
@@ -210,13 +212,13 @@ def object_facts(repo: Path, pattern: str) -> dict:
             "symtab": tool(["readelf", "-sW", str(path)]), "sections": tool(["readelf", "-SW", str(path)])}
 
 
-def build_facts(repo: Path) -> dict:
+def build_facts(repo: Path, make_libdir: Path) -> dict:
     """What the rules read of one clean build, per tree: its Rust object (object_facts), the core .so's
     `readelf -sW` and the core archive's members (`ar t`)."""
     out = {}
-    for t, libdir in (("make", MAKE_LIBDIR), ("bazel", BAZEL_LIBDIR)):
-        core = library(repo / libdir, CORE_SHARED)
-        members = tool(["ar", "t", str(repo / libdir / CORE_ARCHIVE)])
+    for t, libdir in (("make", make_libdir), ("bazel", repo / BAZEL_LIBDIR)):
+        core = library(libdir, CORE_SHARED)
+        members = tool(["ar", "t", str(libdir / CORE_ARCHIVE)])
         out[t] = {"object": object_facts(repo, OBJECTS[t]),
                   "shared": {"name": core.name, "symtab": tool(["readelf", "-sW", str(core)])},
                   "members": [m for m in members.splitlines() if m.strip()]}
@@ -243,19 +245,10 @@ def builds_problems(builds: list[dict], want: list[str], base_members: dict[str,
     return out
 
 
-def restore_problems(clean: dict, after: dict) -> list[str]:
-    """Switching the flag off and on again in incremental builds gives back the clean build's libraries:
-    the same names, each with the same sha256."""
-    changed = sorted(k for k in set(clean) | set(after) if clean.get(k) != after.get(k))
-    return [f"switching the flag off and on changed {', '.join(changed)}"] if changed else []
-
-
-def switch_problems(name: str, exit_code: int | None, symbols: str, want: list[str]) -> list[str]:
-    """After an incremental build switches the flag off, `nm -a` of a core library ran and names no
-    declared function."""
-    if exit_code != 0:
-        return [f"{name}: nm exit {exit_code}: {symbols.strip()[:200]}"]
-    return [f"{name}: still holds {n} after RUST_BACKEND=no" for n in want if re.search(rf"\b{n}\b", symbols)]
+def untouched_problems(libdir: str, before: dict, after: dict) -> list[str]:
+    """A build of one flag value leaves the release of the other as it found it (sha256 per library)."""
+    changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+    return [f"{libdir}: the build of the other flag value changed {', '.join(changed)}"] if changed else []
 
 
 def library(libdir: Path, prefix: str) -> Path:

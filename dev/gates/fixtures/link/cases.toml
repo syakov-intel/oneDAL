@@ -54,13 +54,13 @@ path = ["/opt/cargo/bin", "/usr/bin"]
 vars = {RUSTC = "/t/rustc", RUSTUP_TOOLCHAIN = "1.100.1", RUSTUP_HOME = "/t/rustup", CARGO_HOME = "/t/cargo", HOME = "/h", LD_LIBRARY_PATH = "/l"}
 kept = ["HOME", "LD_LIBRARY_PATH"]
 
-[switch.core]
-exit_code = 0
-output = "0000000000001109 T main\n00000000000010f9 t foo_internal\n"
-
-[restore.on_again]
-clean = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
+[untouched."__release_lnx/daal/latest/lib/intel64"]
+before = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
 after = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
+
+[untouched.absent]
+before = {}
+after = {}
 
 [rustc.pinned]
 pin = "1.100.1"
@@ -183,7 +183,8 @@ ONEDAL_RS_API int32_t onedal_rs_new(const double* x, size_t n);
 
 [case.fail_shared_exported]
 expect = ["shared make: onedal_rs_abi_version is GLOBAL DEFAULT, not hidden",
-          "shared gone: 0 LOCAL FUNC onedal_rs_abi_version in .symtab, not 1"]
+          "shared gone: 0 LOCAL FUNC onedal_rs_abi_version in .symtab, not 1",
+          "shared versioned: onedal_rs_abi_version is GLOBAL DEFAULT, not hidden"]
 [case.fail_shared_exported.files]
 'inputs.toml' = '''
 declared = ["onedal_rs_abi_version"]
@@ -198,6 +199,13 @@ Symbol table '.symtab' contains 28 entries:
 [shared.gone]
 symtab = """
     23: 00000000000010f9    15 FUNC    GLOBAL DEFAULT    9 foo_api
+"""
+[shared.versioned]
+symtab = """
+Symbol table '.dynsym' contains 7 entries:
+     6: 0000000000001108     6 FUNC    GLOBAL DEFAULT    9 onedal_rs_abi_version@@ONEDAL_RS_1
+Symbol table '.symtab' contains 28 entries:
+    17: 0000000000001108     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version
 """
 '''
 
@@ -272,11 +280,11 @@ name = "libonedal_core.so.4.0"
 symtab = "    15: 0000000000001208     6 FUNC    LOCAL  DEFAULT    9 onedal_rs_abi_version"
 '''
 
-[case.fail_switch_and_ran]
-expect = ["switch core: still holds onedal_rs_abi_version after RUST_BACKEND=no",
-          "switch unread: nm exit 1: nm: libonedal_core.a: no such file", "tool exit 3: ",
+[case.fail_untouched_and_ran]
+expect = ["__release_lnx/daal/latest/lib/intel64: the build of the other flag value changed libonedal_core.a, libonedal_core.so.4",
+          "appeared: the build of the other flag value changed libonedal_core.a", "tool exit 3: ",
           "a Rust tool ran without the Rust backend: /r/__work_t0/no-rust/rustc --print sysroot"]
-[case.fail_switch_and_ran.files]
+[case.fail_untouched_and_ran.files]
 'ran-bazel/ran.log' = '''
 /r/__work_t0/no-rust/rustc --print sysroot
 '''
@@ -284,12 +292,12 @@ expect = ["switch core: still holds onedal_rs_abi_version after RUST_BACKEND=no"
 declared = ["onedal_rs_abi_version"]
 ran = ["ran-bazel"]
 tool_exits = [3]
-[switch.core]
-exit_code = 0
-output = "0000000000001108 t onedal_rs_abi_version\n0000000000001109 T main\n"
-[switch.unread]
-exit_code = 1
-output = "nm: libonedal_core.a: no such file\n"
+[untouched."__release_lnx/daal/latest/lib/intel64"]
+before = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
+after = {"libonedal_core.a" = "cc", "libonedal_core.so.4.0" = "bb", "libonedal_core.so.4" = "bb"}
+[untouched.appeared]
+before = {}
+after = {"libonedal_core.a" = "aa"}
 '''
 
 [case.fail_run]
@@ -317,16 +325,12 @@ vars = {CARGO = "/t/cargo", HOME = "/h"}
 kept = []
 '''
 
-[case.fail_restore_and_toolchain]
-expect = ["switching the flag off and on changed libonedal_core.a, libonedal_core.so.4",
-          "rustc 1.100.1 (rust/rust-toolchain.toml) needed, found: rustc 1.100.0 (abc 2026-11-01)",
+[case.fail_toolchain]
+expect = ["rustc 1.100.1 (rust/rust-toolchain.toml) needed, found: rustc 1.100.0 (abc 2026-11-01)",
           "rustc 1.100.1 (rust/rust-toolchain.toml) needed, found: none",
           "toolchain nightly: rust/rust-toolchain.toml: no `channel = \"<version>\"` line, not 1.100.1"]
-[case.fail_restore_and_toolchain.files]
+[case.fail_toolchain.files]
 'inputs.toml' = '''
-[restore.on_again]
-clean = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
-after = {"libonedal_core.a" = "cc", "libonedal_core.so.4.0" = "bb", "libonedal_core.so.4" = "bb"}
 [rustc.older]
 pin = "1.100.1"
 exit_code = 0
