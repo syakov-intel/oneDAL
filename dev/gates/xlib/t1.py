@@ -42,6 +42,15 @@ OBJECTS = {"make": "__work_rust/md/lnx32e/rust/onedal_rs.o", "bazel": "bazel-out
 # The Make work and release directories of each flag value (makefile RUST.dirsuff); neither holds the other.
 MAKE_DIRS = {False: ("__work", "__release_lnx"), True: ("__work_rust", "__release_lnx_rust")}
 MAKE_LIBDIRS = {r: MAKE_LIBDIR.replace("__release_lnx/", f"{d[1]}/", 1) for r, d in MAKE_DIRS.items()}
+# `make -n clean` with the flag and directories given in the environment: (variables, exits 0, a line of its
+# output); a directory holds _rust exactly when the flag is on (makefile).
+DIR_PROBES = [
+    ({"RUST_BACKEND": "no"}, True, "./__work/md/lnx32e"),
+    ({"RUST_BACKEND": "yes"}, True, "./__work_rust/md/lnx32e"),
+    ({"RUST_BACKEND": "yes", "WORKDIR": "w_rust", "RELEASEDIR": "out_rust"}, True, " w_rust"),
+    ({"RUST_BACKEND": "no", "WORKDIR": "w_rust"}, False, "WORKDIR=w_rust: with RUST_BACKEND=no it must not contain _rust"),
+    ({"RUST_BACKEND": "yes", "RELEASEDIR": "out"}, False, "RELEASEDIR=out: with RUST_BACKEND=yes it must contain _rust"),
+]
 MEMBER = "onedal_rs.o"
 PROBED = "onedal_rs_abi_version"  # the function the probes call
 CORE_ARCHIVE = "libonedal_core.a"
@@ -176,6 +185,12 @@ def tool_problems(tool: str, exit_code: int | None, output: str) -> list[str]:
     lines = [s for s in output.splitlines() if re.match(r"(warning|error)(\[|:)|Diff in ", s)]
     out = [f"{tool}: exit {exit_code}"] if exit_code != 0 else []
     return out + [f"{tool}: {s[:200]}" for s in lines[:5]]
+
+
+def probe_problems(name: str, exit_code: int | None, output: str, ok: bool, text: str) -> list[str]:
+    """A DIR_PROBES run exited 0 exactly when it should and printed its line."""
+    out = [] if (exit_code == 0) == ok else [f"{name}: exit {exit_code}, expected {'0' if ok else 'an error'}"]
+    return out + ([] if text in output else [f"{name}: no {text!r} in its output"])
 
 
 def run_problems(name: str, exit_code: int | None, output: str, expect: str) -> list[str]:

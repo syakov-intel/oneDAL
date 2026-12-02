@@ -227,8 +227,8 @@ $(if $(filter $(RUST_BACKEND),yes no),,$(error RUST_BACKEND must be yes or no))
 RUST.dirsuff := $(if $(filter yes,$(RUST_BACKEND)),_rust)
 WORKDIR    ?= $(DIR)/__work$(CMPLRDIRSUFF.$(COMPILER))$(RUST.dirsuff)/$(if $(MSVC_RT_is_release),md,mdd)/$(PLAT)
 RELEASEDIR ?= $(DIR)/__release_$(_OS)$(CMPLRDIRSUFF.$(COMPILER))$(RUST.dirsuff)
-# A directory given on the command line or in the environment gets the suffix too, once (sub-makes).
-$(foreach v,WORKDIR RELEASEDIR,$(if $(and $(RUST.dirsuff),$(filter-out file,$(origin $v))),$(eval override $v := $$($v:%_rust=%)_rust)))
+# A WORKDIR or RELEASEDIR holds _rust exactly when RUST_BACKEND=yes, given or default, so none is shared.
+$(foreach v,WORKDIR RELEASEDIR,$(if $(filter-out $(RUST_BACKEND),$(if $(findstring _rust,$($v)),yes,no)),$(error $v=$($v): with RUST_BACKEND=$(RUST_BACKEND) it must $(if $(RUST.dirsuff),,not )contain _rust)))
 RELEASEDIR.daal        := $(RELEASEDIR)/daal/latest
 RELEASEDIR.data        := $(RELEASEDIR.daal)/data
 RELEASEDIR.lib         := $(RELEASEDIR.daal)/lib

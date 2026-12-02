@@ -63,6 +63,18 @@ after = {"libonedal_core.a" = "aa", "libonedal_core.so.4.0" = "bb"}
 before = {}
 after = {}
 
+[probe.rust_default]
+exit_code = 0
+output = "rm -rf ./__work/md ./__work_rust ./__work_rust/md/lnx32e\n"
+ok = true
+text = "./__work_rust/md/lnx32e"
+
+[probe.off_refuses_rust_dir]
+exit_code = 2
+output = "makefile:231: *** WORKDIR=w_rust: with RUST_BACKEND=no it must not contain _rust.  Stop.\n"
+ok = false
+text = "WORKDIR=w_rust: with RUST_BACKEND=no it must not contain _rust"
+
 [tree.release]
 "include/a.h" = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
 [tree.none]
@@ -348,4 +360,21 @@ pin = "1.100.1"
 [toolchain.nightly]
 text = "[toolchain]\nchannel = 'nightly'\n"
 pin = "1.100.1"
+'''
+
+[case.fail_probes]
+expect = ["probe shared_dir: exit 0, expected an error", "probe shared_dir: no 'WORKDIR=w_rust: with RUST_BACKEND=no it must not contain _rust' in its output",
+          "probe broken: exit 2, expected 0"]
+[case.fail_probes.files]
+'inputs.toml' = '''
+[probe.shared_dir]
+exit_code = 0
+output = "rm -rf ./__work/md w_rust\n"
+ok = false
+text = "WORKDIR=w_rust: with RUST_BACKEND=no it must not contain _rust"
+[probe.broken]
+exit_code = 2
+output = "makefile:231: *** RELEASEDIR=out: with RUST_BACKEND=yes it must contain _rust.  Stop.\n"
+ok = true
+text = "RELEASEDIR=out"
 '''

@@ -448,7 +448,7 @@ def _no_rust(data: dict) -> dict:
 def _build_env(rust: bool, logs: Path, data: dict, problems: list) -> tuple[dict, list, list, list[str]]:
     """(the builds' environment, the Rust tool steps, the list for each build's facts, the declared
     symbols). Without the Rust backend every Rust tool in PATH is a stub that fails and logs its call;
-    with it the pinned toolchain must be there, and rustfmt and clippy-driver run first."""
+    with it the pinned toolchain must be there, and rustfmt, clippy-driver and t1.DIR_PROBES run first."""
     if not rust:
         return _no_rust(data), [], [], []
     env = dict(os.environ)
@@ -465,6 +465,11 @@ def _build_env(rust: bool, logs: Path, data: dict, problems: list) -> tuple[dict
     lint_dir.mkdir(parents=True, exist_ok=True)
     lint = _timed(steps, data, "clippy", t1.lint_cmd(REPO, lint_dir), REPO, logs / "clippy.log", env=renv)
     problems += t1.tool_problems("clippy-driver", lint.exit_code, _text(lint.log))
+    for k, (variables, ok, text) in enumerate(t1.DIR_PROBES, 1):
+        given = {v: x for v, x in variables.items() if v != "RUST_BACKEND"}
+        s = _timed(steps, data, f"make-dirs-{k}", MAKE[:3] + ["-n", "PLAT=lnx32e", f"RUST_BACKEND={variables['RUST_BACKEND']}",
+                                                             "clean"], REPO, logs / f"make-dirs-{k}.log", env={**env, **given})
+        problems += t1.probe_problems(f"make-dirs-{k} {variables}", s.exit_code, _text(s.log), ok, text)
     return env, steps, [], want
 
 

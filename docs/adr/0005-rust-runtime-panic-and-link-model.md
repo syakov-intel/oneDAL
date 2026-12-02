@@ -17,9 +17,9 @@ visibility, so any shared library that links the object would export it; the ass
   line and passes `x build --rust`, `x test --rust` and review.
 - Flag: `RUST_BACKEND=yes` (Make), `--rust_backend=true` (Bazel), off by default. Off, no Rust tool
   runs and the build equals the T0 baseline (S1). On: Linux x86-64 only, and Make builds into
-  `__work_rust` and `__release_lnx_rust` (a given WORKDIR or RELEASEDIR gets `_rust` once), so the
-  two values share no output; elsewhere the build stops and the flag stays off, the fallback,
-  until T6 validates that platform.
+  `__work_rust` and `__release_lnx_rust`; a WORKDIR or RELEASEDIR, default or given, holds `_rust`
+  exactly when the flag is on (Make refuses others), so the two values share no output. Elsewhere
+  the build stops and the flag stays off, the fallback, until T6 validates that platform.
 - Build: rustc without Cargo, crate root `rust/ffi/src/lib.rs`, the arguments of
   `rust/ffi/rustc.args` in both builds: `no_std`, `--emit=obj`, `-Clto=fat`, `-Ccodegen-units=1`,
   `-Cpanic=abort`. The output is one object, `onedal_rs.o`, with the code it uses from core as local
