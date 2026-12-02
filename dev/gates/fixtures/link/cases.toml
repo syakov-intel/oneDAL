@@ -64,8 +64,14 @@ before = {}
 after = {}
 
 [refusal.workdir]
+variable = "WORKDIR"
 exit_code = 2
-output = "makefile:229: *** RUST_BACKEND=yes builds into its own directories and takes no WORKDIR.  Stop.\n"
+output = "makefile:228: *** RUST_BACKEND=yes builds into its own directories and takes no WORKDIR.  Stop.\n"
+
+[refusal.releasedir]
+variable = "RELEASEDIR"
+exit_code = 2
+output = "makefile:228: *** RUST_BACKEND=yes builds into its own directories and takes no RELEASEDIR.  Stop.\n"
 
 [tree.release]
 "include/a.h" = "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
@@ -355,13 +361,21 @@ pin = "1.100.1"
 '''
 
 [case.fail_refusal]
-expect = ["refusal accepted: exit 0 without the refusal: rm -rf ./__work/md w", "refusal other_error: exit 2 without the refusal"]
+expect = ["refusal accepted: exit 0, not Make's refusal of WORKDIR: rm -rf ./__work/md w",
+          "refusal other_error: exit 2, not Make's refusal of WORKDIR",
+          "refusal other_variable: exit 2, not Make's refusal of RELEASEDIR"]
 [case.fail_refusal.files]
 'inputs.toml' = '''
 [refusal.accepted]
+variable = "WORKDIR"
 exit_code = 0
 output = "rm -rf ./__work/md w\n"
 [refusal.other_error]
+variable = "WORKDIR"
 exit_code = 2
 output = "makefile:251: *** Can`t find TBB.  Stop.\n"
+[refusal.other_variable]
+variable = "RELEASEDIR"
+exit_code = 2
+output = "makefile:228: *** RUST_BACKEND=yes builds into its own directories and takes no WORKDIR.  Stop.\n"
 '''

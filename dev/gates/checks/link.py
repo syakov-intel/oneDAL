@@ -22,9 +22,9 @@ libonedal_core.so holds each declared function as a LOCAL FUNC of .symtab and ex
 (artifacts.compare, static_added) and one member (t1.member_problems); all of it in every build, the
 object of each having the bytes of build 1's Make object (t1.builds_problems); a failed binutils query
 fails the gate (t1.tool); a build of one flag value leaves every file of the other's release tree
-as it was (t1.tree_digests, t1.untouched_problems), and Make stops when RUST_BACKEND=yes is given a
-WORKDIR or RELEASEDIR (t1.REFUSALS, t1.refusal_problems); a consumer exits 0 and prints its line
-(t1.run_problems);
+as it was (t1.tree_digests, t1.untouched_problems), and Make stops with its refusal of that variable
+when RUST_BACKEND=yes is given a WORKDIR or RELEASEDIR (t1.REFUSALS, t1.refusal_problems); a consumer
+exits 0 and prints its line (t1.run_problems);
 runs without the Rust backend find only failing Rust tools that log their calls (t1.no_rust_env,
 t1.ran_problems); rustc is the pinned one (t1.channel, t1.rustc_problems); the user library's native
 libraries come from rustc (t1.native_libs).
@@ -84,7 +84,7 @@ def run(ctx):
     for d in inputs.get("ran", []):
         out += t1.ran_problems(ctx.case / d)
     for name, r in sorted(inputs.get("refusal", {}).items()):
-        out += t1.refusal_problems(f"refusal {name}", r.get("exit_code"), r.get("output", ""))
+        out += t1.refusal_problems(f"refusal {name}", r["variable"], r.get("exit_code"), r.get("output", ""))
     for name, u in sorted(inputs.get("untouched", {}).items()):
         out += t1.untouched_problems(name, u["before"], u["after"])
     for name, want_digests in sorted(inputs.get("tree", {}).items()):

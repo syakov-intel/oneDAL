@@ -465,11 +465,11 @@ def _build_env(rust: bool, logs: Path, data: dict, problems: list) -> tuple[dict
     lint_dir.mkdir(parents=True, exist_ok=True)
     lint = _timed(steps, data, "clippy", t1.lint_cmd(REPO, lint_dir), REPO, logs / "clippy.log", env=renv)
     problems += t1.tool_problems("clippy-driver", lint.exit_code, _text(lint.log))
-    for k, (given_args, given_env) in enumerate(t1.REFUSALS, 1):
+    for k, (variable, given_args, given_env) in enumerate(t1.REFUSALS, 1):
         s = _timed(steps, data, f"make-refuses-{k}", MAKE[:3] + ["-n", "PLAT=lnx32e", RUST_FLAG["make"][True],
                                                                 *given_args, "clean"], REPO,
                    logs / f"make-refuses-{k}.log", env={**env, **given_env})
-        problems += t1.refusal_problems(f"make-refuses-{k}", s.exit_code, _text(s.log))
+        problems += t1.refusal_problems(f"make-refuses-{k}", variable, s.exit_code, _text(s.log))
     return env, steps, [], want
 
 

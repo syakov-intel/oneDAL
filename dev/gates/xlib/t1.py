@@ -42,9 +42,12 @@ OBJECTS = {"make": "__work_rust/md/lnx32e/rust/onedal_rs.o", "bazel": "bazel-out
 # The Make work and release directories of each flag value; RUST_BACKEND=yes takes no others (makefile).
 MAKE_DIRS = {False: ("__work", "__release_lnx"), True: ("__work_rust", "__release_lnx_rust")}
 MAKE_LIBDIRS = {False: MAKE_LIBDIR, True: "__release_lnx_rust/daal/latest/lib/intel64"}
-# `make -n clean` with RUST_BACKEND=yes and a directory given on the command line or in the environment.
-REFUSALS = [(["WORKDIR=w"], {}), ([], {"RELEASEDIR": "r"})]
-REFUSED = "RUST_BACKEND=yes builds into its own directories and takes no "
+# `make -n clean` with RUST_BACKEND=yes and one directory given: (it, command line, environment); the
+# last also empties RUST.dirsuff, which the makefile overrides.
+REFUSALS = [("WORKDIR", ["WORKDIR=w"], {}), ("WORKDIR", [], {"WORKDIR": "w"}),
+            ("RELEASEDIR", ["RELEASEDIR=r"], {}), ("RELEASEDIR", [], {"RELEASEDIR": "r"}),
+            ("WORKDIR", ["RUST.dirsuff=", "WORKDIR=w"], {})]
+REFUSED = "RUST_BACKEND=yes builds into its own directories and takes no {}."
 MEMBER = "onedal_rs.o"
 PROBED = "onedal_rs_abi_version"  # the function the probes call
 CORE_ARCHIVE = "libonedal_core.a"
@@ -181,10 +184,10 @@ def tool_problems(tool: str, exit_code: int | None, output: str) -> list[str]:
     return out + [f"{tool}: {s[:200]}" for s in lines[:5]]
 
 
-def refusal_problems(name: str, exit_code: int | None, output: str) -> list[str]:
-    """A REFUSALS run stopped with Make's refusal of the given directory."""
-    return [] if exit_code not in (0, None) and REFUSED in output else [
-        f"{name}: exit {exit_code} without the refusal: {output.strip()[-200:]}"]
+def refusal_problems(name: str, variable: str, exit_code: int | None, output: str) -> list[str]:
+    """A REFUSALS run stopped with Make's refusal of that variable."""
+    return [] if exit_code not in (0, None) and REFUSED.format(variable) in output else [
+        f"{name}: exit {exit_code}, not Make's refusal of {variable}: {output.strip()[-200:]}"]
 
 
 def run_problems(name: str, exit_code: int | None, output: str, expect: str) -> list[str]:

@@ -220,11 +220,11 @@ DIR:=.
 CPPDIR:=$(DIR)/cpp
 CPPDIR.daal:=$(CPPDIR)/daal
 CPPDIR.onedal:=$(CPPDIR)/oneapi/dal
-# RUST_BACKEND=yes (ADR 0005) builds only into __work_rust and __release_<os>_rust, as each compiler has
-# its own directories, so the two values of the flag share no default output; it takes no other.
+# RUST_BACKEND=yes (ADR 0005) builds only into __work_rust and __release_<os>_rust, so the two values of
+# the flag share no default output; a given WORKDIR or RELEASEDIR is refused, a given RUST.dirsuff ignored.
 RUST_BACKEND ?= no
 $(if $(filter $(RUST_BACKEND),yes no),,$(error RUST_BACKEND must be yes or no))
-RUST.dirsuff := $(if $(filter yes,$(RUST_BACKEND)),_rust)
+override RUST.dirsuff := $(if $(filter yes,$(RUST_BACKEND)),_rust)
 $(foreach v,WORKDIR RELEASEDIR,$(if $(and $(RUST.dirsuff),$(filter-out undefined,$(origin $v))),$(error RUST_BACKEND=yes builds into its own directories and takes no $v)))
 WORKDIR    ?= $(DIR)/__work$(CMPLRDIRSUFF.$(COMPILER))$(RUST.dirsuff)/$(if $(MSVC_RT_is_release),md,mdd)/$(PLAT)
 RELEASEDIR ?= $(DIR)/__release_$(_OS)$(CMPLRDIRSUFF.$(COMPILER))$(RUST.dirsuff)
