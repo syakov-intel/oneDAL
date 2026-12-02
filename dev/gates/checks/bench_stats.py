@@ -22,8 +22,8 @@ and margin, refused unless they are a positive integer, a number in (0, 1) and a
 Too few pairs for the confidence, a run on the wrong number of threads or not mapping exactly the
 oneDAL library files of its arm fail (xlib/stats.py); a cell of a [reported] class keeps its A/A or
 A/B verdict out of the gate, not its run problems, and in an A/B run only after an A/A run passed
-with the same config (bench.exempt). A request for a gated ISA is honored only if
-the probe saw that kernel instantiation run (a pending ISA's probe is a note); a driver whose output
+with the same config (bench.exempt). A cell's request is honored only if the probe of its own call
+saw that kernel instantiation run, else it is not measured (a pending ISA's probe is a note); a driver whose output
 is not one complete JSON line fails the run, and distinct A and B must map oneDAL libraries of
 different content (xlib/bench.py). The host conditions read a /proc status and cgroup file whatever bytes a
 thread name or a cgroup path holds (xlib/measure.py). The config's schema: check bench_config.
@@ -43,15 +43,19 @@ RUNS_IN = "x bench, on the T0 host"
 
 
 def _probe_problems(probe: dict) -> list[str]:
-    """bench.dispatch_lines on probe["config"], each driver process replaced by the recorded exit code and
-    output of its ISA (probe["runs"]), then the problems bench.dispatch_problems finds."""
+    """bench.dispatch_lines on every cell of probe["config"], each driver process replaced by the recorded
+    exit code and output of its call (probe["runs"]: `<isa>.<rows>x<cols>.<options>`, else `<isa>`), then
+    the problems bench.dispatch_problems finds."""
     def process(cmd, **_):
-        r = probe["runs"][cmd[cmd.index("--isa") + 1]]
+        arg = {k: cmd[cmd.index(f"--{k}") + 1] for k in ("isa", "rows", "cols", "options")}
+        call = f"{arg['isa']}.{arg['rows']}x{arg['cols']}.{arg['options']}"
+        r = probe["runs"].get(call, probe["runs"].get(arg["isa"]))
         return r["code"], r["out"]
     arm = {"tag": "a", "driver": Path("/fixture/covariance_bench"), "libdir": Path("/fixture/lib")}
     real, bench.capture = bench.capture, process
     try:
-        return bench.dispatch_problems(bench.dispatch_lines(arm, probe["config"]), bench.pending(probe["config"])[0])[0]
+        cfg = probe["config"]
+        return bench.dispatch_problems(bench.dispatch_lines(arm, cfg, bench.cells(cfg)), bench.pending(cfg)[0])[0]
     except GateError as e:
         return [f"x bench stops: {e}"]
     finally:

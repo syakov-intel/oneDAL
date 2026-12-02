@@ -41,11 +41,11 @@ sse2 = "SSE4_2"
 avx2 = "AVX2"
 avx512 = "AVX512"
 
-# The batch kernel ignores the ISA limit (dev/rust-migration/tracers/T0.md), so cells of these ISAs
-# are not run and no part of the gate until the dispatcher fix (plan.md B6); the probe still runs.
+# ISAs whose cells are not run and no part of the gate (their probe still runs); none since the dispatcher
+# fix, deviation 7d0de1b70 of dev/gates/pin.toml (plan.md B6, D3), lets every cell's ISA limit reach the kernel.
 [pending]
-isas = ["sse2", "avx2"]
-reason = "pending dispatcher fix"
+isas = []
+reason = ""
 
 # Measured and reported, not part of the gate (A/A precision or A/B verdict): the classes below, selected
 # once for D8 by the reason's criterion before the confirming A/A run (plan.md B6, D6 and D8).

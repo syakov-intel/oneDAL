@@ -13,20 +13,30 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Pin (E1): merged PRs are ancestors of the pin; applied PR files hold the post-image or record a deviation.
+"""Pin (E1): merged PRs are ancestors of the pin; applied PR files hold the post-image or record a deviation; cpp/ is the pin's plus each [[deviation]].
 
 An applied file has the PR pre-image at the pin and had the post-image blob with its mode (`mode`, default
 100644) in the work tree or a commit after the pin. The work tree must still hold that post-image, or the
 file records its deviation: `now`, the blob it holds instead (same mode), and `deviation`, the reason.
+
+A [[deviation]] is a change to the pinned sources that no PR import brings: one commit whose only parent
+is the pin, merged so HEAD descends from it, with its subject, branch, what, why and drop (when it goes).
+Its files are exactly the paths the commit changes, each with the pre blob (all zeros: new), post blob
+and post mode of the commit, and the work tree holds each post-image. A file under cpp/ that differs from
+the pin (tracked or untracked, ignored files aside) must be a file of a [[deviation]]. The work tree is the
+repository's; a fixture with deviations has a git/ repository, whose first commit is its pin.
 """
 
 import re
 
-from xlib.core import PIN, git, git_ok, normalize
+from xlib.core import PIN, Ctx, git, git_ok, normalize
 
 STATES = ("merged", "open")
 BLOB = re.compile(r"^[0-9a-f]{7,40}$")
 APPLIED = ("full", "partial", "no")
+SHA = re.compile(r"[0-9a-f]{40}")
+PINNED = "cpp/"  # the pinned sources whose every change is a recorded deviation
+DEVIATION_TEXT = ("branch", "subject", "what", "why", "drop")
 
 
 def _now(ctx, path):
@@ -116,4 +126,85 @@ def run(ctx):
                 errors.append(f"{where}: {path} is the PR post-image again; drop its now and deviation")
             elif dev is not None and not _holds(now, want, dev):
                 errors.append(f"{where}: {path} is {got}, not its recorded deviation {dev} with mode {want}")
+    return errors + _deviations(ctx, data.get("deviation", []), pin)
+
+
+def _commit_files(ctx, pin, commit):
+    """path -> (status, old blob, new blob, new mode) of the paths commit changes against the pin."""
+    out = {}
+    for line in git("diff-tree", "-r", "--no-renames", pin, commit, cwd=ctx.repo).splitlines():
+        meta, _, path = line.partition("\t")
+        w = meta.lstrip(":").split()
+        if len(w) == 5 and path:
+            out[path] = (w[4][0], w[2], w[3], w[1])
+    return out
+
+
+def _deviation(ctx, dv, pin, tree) -> tuple[list[str], set[str]]:
+    """(errors, paths) of one [[deviation]]: its commit and record against git, its post-images in the tree."""
+    commit = dv.get("commit") if isinstance(dv, dict) else None
+    if not (isinstance(commit, str) and SHA.fullmatch(commit) and git_ok("cat-file", "-e", f"{commit}^{{commit}}",
+                                                                          cwd=ctx.repo)):
+        return [f"{PIN}: [[deviation]] commit {commit!r} is not the full SHA of a commit in this repository"], set()
+    where, errors = f"deviation {commit[:12]}", []
+    errors += [f"{where}: {k} must be a non-empty string" for k in DEVIATION_TEXT
+               if not (isinstance(dv.get(k), str) and dv[k].strip())]
+    parents = git("rev-list", "--parents", "-n", "1", commit, cwd=ctx.repo).split()[1:]
+    if parents != [pin]:
+        errors.append(f"{where}: its parents are {', '.join(p[:12] for p in parents) or 'none'}, not the pin "
+                      f"{pin[:12]} alone; a deviation is one commit on the pin")
+    subject = git("log", "-1", "--format=%s", commit, cwd=ctx.repo).strip()
+    if isinstance(dv.get("subject"), str) and dv["subject"] != subject:
+        errors.append(f"{where}: subject {dv['subject']!r} is not the commit's, {subject!r}")
+    if not git_ok("merge-base", "--is-ancestor", commit, "HEAD", cwd=ctx.repo):
+        errors.append(f"{where}: HEAD does not descend from it; merge it, so the commit stays the one recorded")
+    files = dv.get("files")
+    if not (isinstance(files, list) and files and all(isinstance(f, dict) and isinstance(f.get("path"), str)
+                                                      for f in files)):
+        return errors + [f"{where}: files must list each changed path with pre and post blobs"], set()
+    paths = [f["path"] for f in files]
+    have = _commit_files(ctx, pin, commit)
+    if sorted(paths) != sorted(have):
+        errors.append(f"{where}: files lists {', '.join(sorted(paths))}; the commit changes "
+                      f"{', '.join(sorted(have)) or 'nothing'}")
+    for f in files:
+        path, pre, post, mode = f["path"], f.get("pre", ""), f.get("post", ""), f.get("mode", "100644")
+        if not (isinstance(pre, str) and BLOB.match(pre) and isinstance(post, str) and BLOB.match(post)
+                and post.strip("0")):
+            errors.append(f"{where}: {path}: pre and post must be blob ids of 7 to 40 hex digits "
+                          "(pre all zeros for a new file; post not)")
+            continue
+        if path in have:
+            _, old, new, new_mode = have[path]
+            for name, rec, real in (("pre", pre, old), ("post", post, new)):
+                if not (real.startswith(rec) if real.strip("0") else rec.strip("0") == ""):
+                    errors.append(f"{where}: {path}: {name} {rec} is not the commit's {name}-image {real[:11]}")
+            if mode != new_mode:
+                errors.append(f"{where}: {path}: mode {mode} is not the commit's {new_mode}")
+        held = (tree.mode(path), git("hash-object", "--no-filters", "--", str(tree.path(path)),
+                                     cwd=ctx.repo).strip()) if tree.exists(path) else None
+        if not _holds(held, mode, post):
+            got = f"{held[1][:11]} mode {held[0]}" if held else "absent"
+            errors.append(f"{where}: {path} is {got}, not the deviation's post-image {post} with mode {mode}")
+    return errors, set(paths)
+
+
+def _deviations(ctx, deviations, pin) -> list[str]:
+    """Each [[deviation]] (_deviation), then every file of cpp/ that differs from the pin is one of theirs."""
+    if not isinstance(deviations, list) or not all(isinstance(d, dict) for d in deviations):
+        return [f"{PIN}: deviation must be an array of tables"]
+    if ctx.fixture and ctx.repo_head is None:
+        return [f"{PIN}: a fixture with [[deviation]] needs a git/ repository"] if deviations else []
+    tree = ctx if not ctx.fixture else Ctx(root=ctx.repo, repo=ctx.repo)
+    errors, listed = [], {}
+    for dv in deviations:
+        e, paths = _deviation(ctx, dv, pin, tree)
+        errors += e
+        for p in sorted(paths & set(listed)):
+            errors.append(f"{PIN}: {p} is a file of deviations {listed[p][:12]} and {dv['commit'][:12]}")
+        listed.update({p: dv["commit"] for p in paths})
+    changed = git("diff", "--name-only", "--no-renames", "-z", pin, "--", PINNED, cwd=ctx.repo).split("\0")
+    changed += git("ls-files", "--others", "--exclude-standard", "-z", "--", PINNED, cwd=ctx.repo).split("\0")
+    errors += [f"{p} differs from the pin {pin[:12]}, and no [[deviation]] lists it" for p in sorted(set(changed) - {""})
+               if p not in listed]
     return errors

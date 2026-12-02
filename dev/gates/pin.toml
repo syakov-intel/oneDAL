@@ -103,3 +103,18 @@ files = [
     { path = "dev/formal/tla/MergeBlocks.tla", pre = "00000000000", post = "c411f6bf6aa" },
     { path = "dev/formal/tla/run.sh", pre = "00000000000", post = "8e438994f18", mode = "100755" },
 ]
+
+# Changes to the pinned cpp/ that no PR import brings, each one commit on the pin merged as is; cpp/ is the
+# pin's plus these files.
+[[deviation]]
+commit = "7d0de1b70118cd72f8ffcb229a441d9e2e892f09"
+branch = "fix/dispatcher-cpu-extensions"
+subject = "fix(dispatcher): pass the host policy to universal SPMD CPU kernels"
+what = "the universal SPMD CPU kernel dispatcher builds context_cpu from the host policy passed (as the single-node one does), so its enabled CPU extensions reach batch covariance, PCA training and linear regression training and inference; with a private Bazel test of both dispatchers"
+why = "so x bench can measure the sse2 and avx2 cells (plan.md B6, D3); a no-regret C++ change, rebaselined explicitly (plan.md B5); reviewed cross-vendor to AGREE on its own as the branch, and a candidate upstream PR"
+drop = "when upstream merges an equivalent fix: move the pin past it and remove this entry"
+files = [
+    { path = "cpp/oneapi/dal/BUILD", pre = "4195724d5d9", post = "d8a563de614" },
+    { path = "cpp/oneapi/dal/backend/dispatcher.hpp", pre = "26d96930f3d", post = "145915aed97" },
+    { path = "cpp/oneapi/dal/backend/test/kernel_dispatcher.cpp", pre = "00000000000", post = "42b7be088b2" },
+]

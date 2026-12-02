@@ -365,40 +365,37 @@ def mkl_isa_lines(arm: dict, cfg: dict) -> dict:
     return out
 
 
-def dispatch_lines(arm: dict, cfg: dict) -> dict:
-    """dtype.isa -> the DAAL kernel instantiations libisa_probe.so saw run when the arm's driver asked for
-    that ISA; a request the dispatch does not honor shows another instantiation."""
+def dispatch_lines(arm: dict, cfg: dict, todo: list[dict]) -> dict:
+    """cell name -> the DAAL kernel instantiations libisa_probe.so saw run in one call of that cell (its shape,
+    threads, dtype, ISA and options) by the arm's driver; a request the dispatch does not honor shows another
+    instantiation."""
     probe = arm["driver"].parent / "libisa_probe.so"
     out = {}
-    for c in cells(cfg):
-        key = f"{c['dtype']}.{c['isa']}"
-        if key in out:
-            continue
-        cell = {**c, "name": f"probe-{key}", "rows": 1000, "cols": 16, "threads": probe_threads(cfg), "options": "cov",
-                "seed": 1}
-        run = _probe(arm, cfg, cell, {"LD_PRELOAD": str(probe)})
-        out[key] = [run] if isinstance(run, str) else (
+    for c in todo:
+        run = _probe(arm, cfg, {**c, "name": f"probe-{c['name']}"}, {"LD_PRELOAD": str(probe)})
+        out[c["name"]] = [run] if isinstance(run, str) else (
             sorted({s.split(": ", 1)[1] for s in run["other"] if s.startswith("isa_probe: ")}) or ["no probe line"])
     return dict(sorted(out.items()))
 
 
 def dispatch_problems(lines: dict, pend: set) -> tuple[list[str], list[str]]:
-    """(problems, notes): a request of a gated ISA that the probe does not show honored fails the run; one
-    of a pending ISA, a failed probe included, is only a note."""
-    gated = {k: v for k, v in lines.items() if k.split(".")[1] not in pend}
-    return dispatch_mismatches(gated), dispatch_mismatches({k: lines[k] for k in sorted(set(lines) - set(gated))})
+    """(problems, notes): a cell of an ISA not pending whose probe does not show its request honored is not
+    measured and fails the run; one of a pending ISA, a failed probe included, is only a note."""
+    bad = dispatch_mismatches(lines)
+    return ([m for k, m in bad.items() if k.split(".")[2] not in pend],
+            [m for k, m in bad.items() if k.split(".")[2] in pend])
 
 
-def dispatch_mismatches(lines: dict) -> list[str]:
-    """Requests whose probe lines do not name exactly the requested dtype and ISA: the cell does not
-    measure the ISA it is named for."""
+def dispatch_mismatches(lines: dict) -> dict[str, str]:
+    """Cell name -> why, for cells whose probe lines do not name exactly the cell's dtype and ISA: the cell
+    does not measure the ISA it is named for."""
     names = {"f32": "float", "f64": "double"}
-    out = []
-    for key, seen in lines.items():
-        dtype, isa = key.split(".")
+    out = {}
+    for name, seen in lines.items():
+        dtype, isa = name.split(".")[1:3]
         want = f"CovarianceDenseBatchKernel<{names[dtype]}, {isa}>::compute"
         if seen != [want]:
-            out.append(f"{key}: requested {want}, ran {', '.join(seen)}")
+            out[name] = f"{name}: requested {want}, ran {', '.join(seen)}"
     return out
 
 

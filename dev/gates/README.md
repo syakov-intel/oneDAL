@@ -35,8 +35,8 @@ expect = ["dev/gates/budgets.toml: stale"]
 "base/dev/gates/budgets.toml" = false      # drops it
 ```
 
-Files under `git/` are committed to a throwaway repository (`ctx.repo`); `merge/side/` and `merge/main/`
-add a side-branch and a main-line commit merged with `-s ours`, then `work/` files change the work tree.
+Files under `git/` are committed to a throwaway repository (`ctx.repo`); `unmerged/` adds a commit on a branch never merged,
+`merge/side/` and `merge/main/` a side-branch and a main-line commit merged with `-s ours`, then `work/` files change the work tree.
 `modes.txt` lines `base|tree|work <git mode> <path>` set file modes (default 100644; `tree` is the index,
 `work` the work tree, default `tree`), and `config core.fileMode false` turns mode tracking off.
 `history.txt` lines `<git mode> <blob> <path>` are a path's entries in commits after the pin (`pin`).

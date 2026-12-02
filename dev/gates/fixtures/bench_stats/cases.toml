@@ -43,8 +43,8 @@ t_iter = 0.0001268
 measure_s = 1e308
 iters = 20000
 [dispatch]
-"f64.avx512" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
-"f32.avx2" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]
+"small.f64.avx512.t1.cov" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"tall.f32.avx2.t8.cov_ac" = ["CovarianceDenseBatchKernel<float, avx2>::compute"]
 [[parse]]
 name = "ok"
 code = 0
@@ -330,7 +330,7 @@ run = { threads = 1, affinity = 1, times_s = [], loaded = ["/r/a/daal/latest/lib
 '''
 
 [case.fail_dispatch_not_honored]
-expect = ["f64.sse2: requested CovarianceDenseBatchKernel<double, sse2>::compute, ran CovarianceDenseBatchKernel<double, avx512>::compute", "f32.avx2: requested CovarianceDenseBatchKernel<float, avx2>::compute, ran no probe line"]
+expect = ["small.f64.sse2.t1.cov: requested CovarianceDenseBatchKernel<double, sse2>::compute, ran CovarianceDenseBatchKernel<double, avx512>::compute", "wide.f32.avx2.t96.cor: requested CovarianceDenseBatchKernel<float, avx2>::compute, ran no probe line"]
 [case.fail_dispatch_not_honored.files]
 'inputs.toml' = '''
 [protocol]
@@ -340,8 +340,8 @@ measure_s = 0.3
 min_iters = 3
 max_iters = 20000
 [dispatch]
-"f64.sse2" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
-"f32.avx2" = ["no probe line"]
+"small.f64.sse2.t1.cov" = ["CovarianceDenseBatchKernel<double, avx512>::compute"]
+"wide.f32.avx2.t96.cor" = ["no probe line"]
 '''
 
 [case.fail_ab_margin_nan]
@@ -484,7 +484,7 @@ out = "{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"maxrss_kib\": 1
 '''
 
 [case.fail_probe_gated_failed]
-expect = ["x bench stops: probe-f64.avx512: driver exited 134: Aborted"]
+expect = ["x bench stops: probe-small.f64.avx512.t1.cov: driver exited 134: Aborted"]
 [case.fail_probe_gated_failed.files]
 'inputs.toml' = '''
 [protocol]
@@ -577,7 +577,7 @@ d = [-0.001409, -0.002793, 0.001207, -0.003421, 0.000287, -0.001074, -0.003536, 
 '''
 
 
-# Round 17 B3: the probes run at the grid's smallest thread count, so a grid without 1 thread needs no "1" pin.
+# Round 17 B3: a cell's probe runs at its thread count, so a grid without 1 thread needs no "1" pin.
 [case.pass_probe_eight_threads]
 [case.pass_probe_eight_threads.files]
 'inputs.toml' = '''
@@ -630,4 +630,41 @@ config_sha256 = "c2"
 classes = [{ threads = [96] }]
 cells = [{ name = "tall.f64.avx512.t96.cov", shape = "tall", threads = 96 }]
 reported = []
+'''
+
+# Each cell's probe is its own call: the tall cell ran another kernel than the small one of the same ISA.
+[case.fail_probe_per_cell]
+expect = ["tall.f64.avx512.t1.cov: requested CovarianceDenseBatchKernel<double, avx512>::compute, ran CovarianceDenseBatchKernel<double, sse2>::compute"]
+[case.fail_probe_per_cell.files]
+'inputs.toml' = '''
+[protocol]
+confidence = 0.95
+precision_pct = 1.0
+measure_s = 0.3
+min_iters = 3
+max_iters = 20000
+[probe.config.protocol]
+seed = 1
+[probe.config.shapes]
+small = [1000, 16]
+tall = [1000000, 32]
+[probe.config.isa]
+avx512 = "AVX512"
+[probe.config.pending]
+isas = []
+reason = ""
+[probe.config.runner.pinning]
+"1" = ["--physcpubind=96"]
+[[probe.config.grid]]
+shapes = ["small", "tall"]
+threads = [1]
+dtypes = ["f64"]
+isas = ["avx512"]
+options = ["cov"]
+[probe.runs.avx512]
+code = 0
+out = "{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"maxrss_kib\": 1, \"loaded\": [\"/fixture/lib/libonedal_core.so.4\"], \"times_s\": [0.1]}\nisa_probe: CovarianceDenseBatchKernel<double, avx512>::compute\n"
+[probe.runs."avx512.1000000x32.cov"]
+code = 0
+out = "{\"threads\": 1, \"affinity\": 1, \"checksum\": \"ab\", \"maxrss_kib\": 1, \"loaded\": [\"/fixture/lib/libonedal_core.so.4\"], \"times_s\": [0.1]}\nisa_probe: CovarianceDenseBatchKernel<double, sse2>::compute\n"
 '''

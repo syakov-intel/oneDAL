@@ -48,7 +48,8 @@ from .measure import capture, host_conditions, timed
 MAKE = ["make", "-f", "makefile", "daal", "oneapi_c", "PLAT=lnx32e"]
 BAZEL_RELEASE = ["bazel", "build", "//:release", "--release_dpc=false"]
 BAZEL_TEST = ["bazel", "test", "--config=host", "--cpu=avx2", "--test_output=errors"]
-BAZEL_TARGETS = {"covariance": "//cpp/oneapi/dal/algo/covariance:tests", "pca": "//cpp/oneapi/dal/algo/pca:tests"}
+BAZEL_TARGETS = {"covariance": "//cpp/oneapi/dal/algo/covariance:tests", "pca": "//cpp/oneapi/dal/algo/pca:tests",
+                 "dispatcher": "//cpp/oneapi/dal:private_tests"}  # the test of deviation 7d0de1b70 (pin.toml)
 BAZEL_COMPILED = "bazel-bin/cpp/oneapi/dal/algo/covariance/test_batch_host"
 SMOKE = [".ci/scripts/test.sh", "--test-kind", "examples", "--build-dir", "__release_lnx", "--compiler", "icx",
          "--build-system", "cmake"]
@@ -508,7 +509,8 @@ def bench_cmd(args, r: Run) -> int:
     grid = bench.cells(cfg)
     pend, reason = cfg["pending"]["isas"], cfg["pending"]["reason"]
     skipped = [c["name"] for c in grid if c["isa"] in pend]
-    todo = [c for c in grid if c["isa"] not in pend and (not args.cells or fnmatch.fnmatch(c["name"], args.cells))]
+    chosen = [c for c in grid if not args.cells or fnmatch.fnmatch(c["name"], args.cells)]
+    todo = [c for c in chosen if c["isa"] not in pend]
     if not todo:
         raise GateError(f"no measured cell matches {args.cells}")
     if skipped:
@@ -521,7 +523,8 @@ def bench_cmd(args, r: Run) -> int:
         print("x bench: no passing A/A run of this config in dev/gates/results/T0.json, so every cell is gated")
     logs = _logs("bench")
     start = time.monotonic()
-    data.update(not_measured={"isas": sorted(pend), "reason": reason, "cells": skipped, "dispatch": []},
+    data.update(not_measured={"isas": sorted(pend), "reason": reason, "cells": skipped, "dispatch": [],
+                              "not_honored": []},
                 reported={**cfg["reported"], "cells": reported}, runs_log=_shown(logs / "runs.jsonl"))
     data["release"] = _release("bench") if a == REPO / "__release_lnx" else None
     data["trees"] = {k: {"path": _shown(t), "libraries": _lib_digests(t / "daal/latest/lib/intel64")}
@@ -538,16 +541,22 @@ def bench_cmd(args, r: Run) -> int:
                                               list(data["loaded"]["b"].values()))
     if same:
         raise GateError(same)
-    print(f"x bench: {data['mode']}, {len(todo)} cells, {protocol['pairs']} pairs each; runs in {logs / 'runs.jsonl'}")
     data["mkl_isa"] = bench.mkl_isa_lines(arm_a, cfg)
-    data["kernel_dispatch"] = {arm["tag"]: bench.dispatch_lines(arm, cfg) for arm in ([arm_a] if aa else [arm_a, arm_b])}
-    problems = []
+    # Each cell's own call shows the kernel it runs; a cell that does not run the ISA it asks for is not measured.
+    probed = todo + [c for c in chosen if c["isa"] in pend]
+    data["kernel_dispatch"] = {arm["tag"]: bench.dispatch_lines(arm, cfg, probed)
+                               for arm in ([arm_a] if aa else [arm_a, arm_b])}
+    problems, honored = [], {c["name"] for c in todo}
     for tag, lines in data["kernel_dispatch"].items():
         bad, notes = bench.dispatch_problems(lines, set(pend))
-        problems += [f"ISA not honored ({tag}): {m}" for m in bad]
+        problems += [f"ISA not honored ({tag}), so not measured: {m}" for m in bad]
+        data["not_measured"]["not_honored"] += [f"({tag}) {m}" for m in bad]
         data["not_measured"]["dispatch"] += [f"({tag}) {m}" for m in notes]
+        honored -= set(bench.dispatch_mismatches(lines))
     for m in data["not_measured"]["dispatch"]:
         print(f"note: not measured: {reason}: {m}")
+    todo = [c for c in todo if c["name"] in honored]
+    print(f"x bench: {data['mode']}, {len(todo)} cells, {protocol['pairs']} pairs each; runs in {logs / 'runs.jsonl'}")
     rec: dict = {}
     bench.run_pairs(arm_a, arm_b, cfg, todo, logs / "runs.jsonl", protocol, rec)
     summary, cell_problems = bench.summarize(rec, protocol, aa, None if aa else stage["perf_margin_pct"], set(reported))

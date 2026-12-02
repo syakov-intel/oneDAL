@@ -339,8 +339,9 @@ def write_case(case: dict, dest: Path) -> None:
 
 def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
     """Context for one fixture case; a `git/` directory becomes a throwaway repository (its first commit
-    is opts["root_commit"]); `merge/side/` and `merge/main/` then add a commit on a side branch and one
-    on the main line, merged with `-s ours`; `work/` files change the work tree, uncommitted."""
+    is opts["root_commit"]); `unmerged/` adds a commit on a branch from it that is never merged;
+    `merge/side/` and `merge/main/` then add a commit on a side branch and one on the main line, merged
+    with `-s ours`; `work/` files change the work tree, uncommitted."""
     ctx = Ctx(root=case / "tree", case=case)
     src = case / "git"
     if not src.is_dir():
@@ -361,8 +362,14 @@ def fixture_ctx(case: Path) -> tuple[Ctx, Callable[[], None]]:
             if f.is_file():
                 (repo / f.relative_to(src)).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(f, repo / f.relative_to(src))
+    main = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo, env=env).stdout.decode().strip()
+    if (case / "unmerged").is_dir():
+        run(["git", *ident, "checkout", "-q", "-b", "unmerged"], cwd=repo, env=env)
+        overlay(case / "unmerged")
+        run(["git", *ident, "add", "-A"], cwd=repo, env=env)
+        run(["git", *ident, "commit", "-q", "-m", "unmerged"], cwd=repo, env=env)
+        run(["git", *ident, "checkout", "-q", main], cwd=repo, env=env)
     if (case / "merge").is_dir():
-        main = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo, env=env).stdout.decode().strip()
         for branch, flags in (("side", ["checkout", "-q", "-b", "side"]), ("main", ["checkout", "-q", main])):
             run(["git", *ident, *flags], cwd=repo, env=env)
             overlay(case / "merge" / branch)

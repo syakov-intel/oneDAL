@@ -165,11 +165,11 @@ def _verify(args) -> int:
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="x", description="One entry point: python dev/gates/x <verb>.")
     sub = ap.add_subparsers(dest="verb", required=True)
-    p = sub.add_parser("build", help="clean Make and Bazel release builds at the pin, compared with the T0 baseline (T0)")
+    p = sub.add_parser("build", help="clean Make and Bazel release builds of the tree, compared with the T0 baseline (T0)")
     p.add_argument("--repeat", type=int, default=1, help="clean builds in a row; each later one is compared with the first")
     p.add_argument("--record-baseline", action="store_true",
                    help="write dev/gates/baselines/T0* from the last build (results gate `baseline`, not `build`)")
-    p = sub.add_parser("test", help="covariance and PCA Bazel CPU tests, smoke test of the Make packages (T0)")
+    p = sub.add_parser("test", help="covariance, PCA and dispatcher Bazel CPU tests, smoke test of the Make packages (T0)")
     p = sub.add_parser("bench", help="per-cell paired benchmark of dense covariance; A/A, or A/B with --b (T0)")
     p.add_argument("--a", help="release tree A (default: __release_lnx)")
     p.add_argument("--b", help="release tree B: an A/B run, refused if B maps the same libraries as A")

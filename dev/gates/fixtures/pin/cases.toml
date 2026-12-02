@@ -281,3 +281,528 @@ number = 2
 state = "open"
 applied = "no"
 '''
+
+# Deviations: git/ is the pin (first commit e688edda43c0), merge/side/ the deviation b113eae81fde and unmerged/
+# 5ca1b1e1dd9d, SHAs fixed by the fixture runner's names and dates; work/ is the work tree.
+
+# The deviation commit merged, its post-images in the work tree: a changed and an untracked new file.
+[case.pass_cpp_deviation]
+[case.pass_cpp_deviation.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# Files of cpp/ that differ from the pin, tracked or untracked, with no deviation.
+[case.fail_cpp_unlisted]
+expect = [
+    'cpp/b.txt differs from the pin e688edda43c0, and no [[deviation]] lists it',
+    'cpp/stray.txt differs from the pin e688edda43c0, and no [[deviation]] lists it',
+]
+[case.fail_cpp_unlisted.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/b.txt' = "b, edited\n"
+'work/cpp/new.txt' = "new\n"
+'work/cpp/stray.txt' = "stray\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# The work tree lacks a post-image of the deviation.
+[case.fail_cpp_not_applied]
+expect = [
+    "deviation b113eae81fde: cpp/a.txt is 78981922613 mode 100644, not the deviation's post-image a6b72216699 with mode 100644",
+]
+[case.fail_cpp_not_applied.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# The record omits a file the commit changes.
+[case.fail_cpp_files]
+expect = [
+    'deviation b113eae81fde: files lists cpp/a.txt; the commit changes cpp/a.txt, cpp/new.txt',
+    'cpp/new.txt differs from the pin e688edda43c0, and no [[deviation]] lists it',
+]
+[case.fail_cpp_files.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+]
+'''
+
+# Blobs that are not the commit's, and one that is no blob id.
+[case.fail_cpp_blobs]
+expect = [
+    "deviation b113eae81fde: cpp/a.txt: post 1234567 is not the commit's post-image a6b72216699",
+    "deviation b113eae81fde: cpp/new.txt: pre 1111111 is not the commit's pre-image 00000000000",
+    'deviation b113eae81fde: cpp/b.txt: pre and post must be blob ids of 7 to 40 hex digits (pre all zeros for a new file; post not)',
+]
+[case.fail_cpp_blobs.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "1234567" },
+    { path = "cpp/new.txt", pre = "1111111", post = "3e757656cf3" },
+    { path = "cpp/b.txt", pre = "61780798228", post = "00000000000" },
+]
+'''
+
+# A mode the commit does not give.
+[case.fail_cpp_mode]
+expect = [
+    "deviation b113eae81fde: cpp/a.txt: mode 100755 is not the commit's 100644",
+    "deviation b113eae81fde: cpp/a.txt is a6b72216699 mode 100644, not the deviation's post-image a6b72216699 with mode 100755",
+]
+[case.fail_cpp_mode.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699", mode = "100755" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# The pin itself is no commit on the pin.
+[case.fail_cpp_parents]
+expect = [
+    'deviation e688edda43c0: its parents are none, not the pin e688edda43c0 alone; a deviation is one commit on the pin',
+]
+[case.fail_cpp_parents.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+branch = "side"
+subject = "fixture"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# A subject that is not the commit's.
+[case.fail_cpp_subject]
+expect = [
+    "deviation b113eae81fde: subject 'fixed' is not the commit's, 'side'",
+]
+[case.fail_cpp_subject.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "fixed"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# A commit on the pin that HEAD does not descend from (a cherry-pick would be another commit).
+[case.fail_cpp_not_merged]
+expect = [
+    'deviation 5ca1b1e1dd9d: HEAD does not descend from it; merge it, so the commit stays the one recorded',
+]
+[case.fail_cpp_not_merged.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "5ca1b1e1dd9dc20e67d8155e2f19511f35d0b823"
+branch = "side"
+subject = "unmerged"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# No reason, no drop condition, no files.
+[case.fail_cpp_incomplete]
+expect = [
+    'deviation b113eae81fde: why must be a non-empty string',
+    'deviation b113eae81fde: drop must be a non-empty string',
+    'deviation b113eae81fde: files must list each changed path with pre and post blobs',
+]
+[case.fail_cpp_incomplete.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+'''
+
+# A commit this repository does not have.
+[case.fail_cpp_not_commit]
+expect = [
+    "dev/gates/pin.toml: [[deviation]] commit '0123456789012345678901234567890123456789' is not the full SHA of a commit in this repository",
+]
+[case.fail_cpp_not_commit.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "0123456789012345678901234567890123456789"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# Two deviations claim one file.
+[case.fail_cpp_twice]
+expect = [
+    'dev/gates/pin.toml: cpp/a.txt is a file of deviations b113eae81fde and b113eae81fde',
+]
+[case.fail_cpp_twice.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+
+[[deviation]]
+commit = "b113eae81fdeac392f4e4a252ef7757758837f37"
+branch = "side"
+subject = "side"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
+
+# deviation is not an array of tables.
+[case.fail_cpp_not_table]
+expect = [
+    'dev/gates/pin.toml: deviation must be an array of tables',
+]
+[case.fail_cpp_not_table.files]
+'git/README.md' = "readme\n"
+'git/cpp/a.txt' = "a\n"
+'git/cpp/b.txt' = "b\n"
+'merge/main/README.md' = "readme, edited\n"
+'merge/side/cpp/a.txt' = "a, fixed\n"
+'merge/side/cpp/new.txt' = "new\n"
+'unmerged/cpp/a.txt' = "a, fixed\n"
+'unmerged/cpp/new.txt' = "new\n"
+'work/cpp/a.txt' = "a, fixed\n"
+'work/cpp/new.txt' = "new\n"
+'tree/dev/gates/pin.toml' = '''
+deviation = ["x"]
+
+[pin]
+sha = "e688edda43c007f05e6eabd7a1aaca81e6e018d2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+'''
+
+# A deviation needs the tree's repository: a fixture without git/ has none.
+[case.fail_cpp_no_git]
+expect = ['dev/gates/pin.toml: a fixture with [[deviation]] needs a git/ repository']
+[case.fail_cpp_no_git.files]
+'tree/dev/gates/pin.toml' = '''
+[pin]
+sha = "10a5e5364b91d4c2d29d2c742af1afabb3086ab2"
+
+[[pr]]
+number = 1
+state = "open"
+applied = "no"
+
+[[deviation]]
+commit = "7d0de1b70118cd72f8ffcb229a441d9e2e892f09"
+branch = "side"
+subject = "x"
+what = "a fixed, new added"
+why = "fixture"
+drop = "never"
+files = [
+    { path = "cpp/a.txt", pre = "78981922613", post = "a6b72216699" },
+    { path = "cpp/new.txt", pre = "00000000000", post = "3e757656cf3" },
+]
+'''
