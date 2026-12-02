@@ -229,7 +229,7 @@ template <typename CpuKernel>
 struct kernel_dispatcher<kernel_spec<universal_spmd_cpu_kernel, CpuKernel>> {
     template <typename... Args>
     auto operator()(const detail::host_policy& policy, Args&&... args) const {
-        return CpuKernel{}(context_cpu{}, std::forward<Args>(args)...);
+        return CpuKernel{}(context_cpu{ policy }, std::forward<Args>(args)...);
     }
 
     template <typename... Args>

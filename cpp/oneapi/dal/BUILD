@@ -293,6 +293,16 @@ dal_test_suite(
 )
 
 dal_test_suite(
+    name = "private_tests",
+    framework = "catch2",
+    private = True,
+    srcs = [
+        "backend/test/kernel_dispatcher.cpp",
+    ],
+    dal_deps = [":common"],
+)
+
+dal_test_suite(
     name = "mpi_communicator_test",
     mpi = True,
     mpi_ranks = 2,
@@ -332,6 +342,7 @@ dal_collect_test_suites(
     ],
     tests = [
         ":common_tests",
+        ":private_tests",
         # TODO: Temporary disabled due to
         #       unexpectedly high build time
         # "@onedal//cpp/oneapi:dal_hpp_test",
