@@ -190,6 +190,14 @@ def native_libs(output: str) -> list[str]:
     return m.group(1).split()
 
 
+def tool(cmd: list[str]) -> str:
+    """The stdout of a binutils query; GateError if it fails, so that no rule reads the output of a failed run."""
+    code, out = capture(cmd, stdout_only=True)
+    if code != 0:
+        raise GateError(f"{' '.join(cmd)}: exit {code}: {out.strip()[:200]}")
+    return out
+
+
 def object_facts(repo: Path, pattern: str) -> dict:
     """sha256, readelf -sW and -SW of the one Rust object matching pattern."""
     found = sorted(repo.glob(pattern))
@@ -197,7 +205,7 @@ def object_facts(repo: Path, pattern: str) -> dict:
         return {"path": pattern, "missing": f"{len(found)} files"}
     path = found[0]
     return {"path": str(path.relative_to(repo)), "sha256": sha256_file(path),
-            "symtab": capture(["readelf", "-sW", str(path)])[1], "sections": capture(["readelf", "-SW", str(path)])[1]}
+            "symtab": tool(["readelf", "-sW", str(path)]), "sections": tool(["readelf", "-SW", str(path)])}
 
 
 def build_facts(repo: Path) -> dict:
@@ -206,9 +214,9 @@ def build_facts(repo: Path) -> dict:
     out = {}
     for t, libdir in (("make", MAKE_LIBDIR), ("bazel", BAZEL_LIBDIR)):
         core = library(repo / libdir, CORE_SHARED)
-        members = capture(["ar", "t", str(repo / libdir / CORE_ARCHIVE)], stdout_only=True)[1]
+        members = tool(["ar", "t", str(repo / libdir / CORE_ARCHIVE)])
         out[t] = {"object": object_facts(repo, OBJECTS[t]),
-                  "shared": {"name": core.name, "symtab": capture(["readelf", "-sW", str(core)])[1]},
+                  "shared": {"name": core.name, "symtab": tool(["readelf", "-sW", str(core)])},
                   "members": [m for m in members.splitlines() if m.strip()]}
     return out
 
@@ -231,6 +239,13 @@ def builds_problems(builds: list[dict], want: list[str], base_members: dict[str,
             out += shared_problems(f"{where}/{b[t]['shared']['name']}", b[t]["shared"]["symtab"], want)[0]
             out += member_problems(f"{where}/{CORE_ARCHIVE}", base_members[t], b[t]["members"])
     return out
+
+
+def restore_problems(clean: dict, after: dict) -> list[str]:
+    """Switching the flag off and on again in incremental builds gives back the clean build's libraries:
+    the same names, each with the same sha256."""
+    changed = sorted(k for k in set(clean) | set(after) if clean.get(k) != after.get(k))
+    return [f"switching the flag off and on changed {', '.join(changed)}"] if changed else []
 
 
 def switch_problems(name: str, symbols: str, want: list[str]) -> list[str]:
@@ -261,14 +276,20 @@ def rust_files(repo: Path) -> list[str]:
     return sorted(f for f in out.splitlines() if f.strip())
 
 
+def rustc_problems(pin: str, exit_code: int | None, output: str) -> list[str]:
+    """`rustc --version` ran and names the pinned version, as Make's and Bazel's checks require."""
+    if exit_code == 0 and output.startswith(f"rustc {pin} "):
+        return []
+    return [f"rustc {pin} ({TOOLCHAIN}) needed, found: {output.strip()[:200] or 'none'}"]
+
+
 def preflight(repo: Path, environ: dict) -> tuple[str, list[str]]:
     """The pinned version and the problems of this host's toolchain: rustc of that version, rustfmt and
     clippy-driver present."""
     pin = channel((repo / TOOLCHAIN).read_text(encoding="utf-8"))
     env = rust_env(environ, pin)
     code, out = capture([environ.get("RUSTC", "rustc"), "--version"], env=env)
-    problems = [] if code == 0 and out.startswith(f"rustc {pin} ") else [
-        f"rustc {pin} ({TOOLCHAIN}) needed, found: {out.strip()[:200] or 'none'}"]
+    problems = rustc_problems(pin, code, out)
     problems += [f"{t} not found" for t in ("rustfmt", "clippy-driver") if not shutil.which(t, path=env.get("PATH"))]
     return pin, problems
 
@@ -306,7 +327,7 @@ def consumers(repo: Path, libdir: Path, logs: Path, full: dict, clean: dict, pin
     step("probe-user-so-build", ["cc", "-fPIC", "-shared", "-DONEDAL_RS_API=", *inc, str(src / "probe_static.c"),
                                  str(core_a), "-o", str(user_so)], clean)
     if user_so.is_file():
-        problems.extend(shared_problems(user_so.name, capture(["readelf", "-sW", str(user_so)])[1], sorted(offsets))[0])
+        problems.extend(shared_problems(user_so.name, tool(["readelf", "-sW", str(user_so)]), sorted(offsets))[0])
     step("probe-shared-build", ["c++", *inc, str(src / "probe_shared.cpp"), "-ldl", "-o", str(work / "probe_shared")],
          clean)
     step("probe-shared-run", [str(work / "probe_shared"), str(thread_so), str(core_so), offsets[PROBED]], clean, want)

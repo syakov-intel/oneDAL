@@ -15,13 +15,17 @@
 #===============================================================================
 """rustc arguments (T1): rust/ffi/rustc.args, which Make and Bazel both pass, keeps the link model of ADR 0005.
 
-Read as rustc reads them, one argument per line: a `-C` option takes its last value, `--emit` and
-`--crate-type` add up. The result must be CODEGEN (one codegen unit under fat LTO, panics abort),
-EMIT and CRATE_TYPES exactly, no unstable `-Z` option and no `target-cpu=native`; no build file of
-Make, Bazel or rust/ sets RUSTC_BOOTSTRAP, which would let a stable rustc take unstable options.
+rustc reads one argument per line. Each must have one of the forms FORMS, so that no other option
+(a clustered short one such as `-vCpanic=unwind` included) can change what the build does; a `-C`
+option takes its last value, `--emit` and `--crate-type` add up. The result must be CODEGEN (one
+codegen unit under fat LTO, panics abort), EMIT and CRATE_TYPES exactly, without `target-cpu=native`;
+no build file of Make, Bazel or rust/ sets RUSTC_BOOTSTRAP, which would let rustc take unstable options.
 """
 
+import re
+
 ARGS = "rust/ffi/rustc.args"
+FORMS = re.compile(r"--(edition|crate-name|crate-type|emit)=([A-Za-z0-9_,=.-]+)|-C([a-z0-9-]+)=([A-Za-z0-9_.-]+)")
 CODEGEN = {"panic": "abort", "lto": "fat", "codegen-units": "1"}
 EMIT = {"obj"}
 CRATE_TYPES = {"staticlib"}
@@ -29,46 +33,26 @@ BUILD_FILES = ("makefile", "makefile.lst", ".bazelrc", "MODULE.bazel")
 BUILD_DIRS = ("dev/make/", "dev/bazel/", "rust/")
 
 
-def parse(args: list[str]) -> tuple[dict, set, set, list[str]]:
-    """(last value of each -C option, --emit kinds, --crate-type values, -Z options)."""
-    codegen, emit, types, unstable = {}, set(), set(), []
-    i = 0
-    while i < len(args):
-        a = args[i]
-        for flag, prefixes in (("-C", ("-C", "--codegen")), ("--emit", ("--emit",)), ("--crate-type", ("--crate-type",)),
-                               ("-Z", ("-Z",))):
-            p = next((p for p in prefixes if a == p or a.startswith(p + "=") or (len(p) == 2 and a.startswith(p))), None)
-            if p is None:
-                continue
-            if a == p:
-                value, i = (args[i + 1] if i + 1 < len(args) else ""), i + 1
-            else:
-                value = a[len(p):].removeprefix("=")
-            if flag == "-C":
-                key, _, val = value.partition("=")
-                codegen[key] = val
-            elif flag == "--emit":
-                emit |= {v.split("=", 1)[0] for v in value.split(",") if v}
-            elif flag == "--crate-type":
-                types |= {v for v in value.split(",") if v}
-            else:
-                unstable.append(value)
-            break
-        i += 1
-    return codegen, emit, types, unstable
-
-
 def run(ctx):
     if not ctx.exists(ARGS):
         return [f"{ARGS} is missing"]
-    codegen, emit, types, unstable = parse([a.strip() for a in ctx.text(ARGS).splitlines() if a.strip()])
-    errors = [f"{ARGS}: -C {k} is {codegen.get(k, 'unset')!r}, not {v!r}" for k, v in CODEGEN.items()
-              if codegen.get(k) != v]
+    errors, codegen, emit, types = [], {}, set(), set()
+    for k, a in enumerate(ctx.text(ARGS).splitlines(), 1):
+        m = FORMS.fullmatch(a)
+        if not m:
+            errors.append(f"{ARGS}:{k}: {a!r} is not --edition=, --crate-name=, --crate-type=, --emit= or -C<key>=<value>")
+        elif m.group(3):
+            codegen[m.group(3)] = m.group(4)
+        elif m.group(1) == "emit":
+            emit |= {v.split("=", 1)[0] for v in m.group(2).split(",")}
+        elif m.group(1) == "crate-type":
+            types |= set(m.group(2).split(","))
+    errors += [f"{ARGS}: -C {k} is {codegen.get(k, 'unset')!r}, not {v!r}" for k, v in CODEGEN.items()
+               if codegen.get(k) != v]
     if emit != EMIT:
         errors.append(f"{ARGS}: --emit gives {sorted(emit)}, not {sorted(EMIT)}")
     if types != CRATE_TYPES:
         errors.append(f"{ARGS}: --crate-type gives {sorted(types)}, not {sorted(CRATE_TYPES)}")
-    errors += [f"{ARGS}: -Z {z} is unstable" for z in unstable]
     if codegen.get("target-cpu") == "native":
         errors.append(f"{ARGS}: -C target-cpu=native builds for the build host")
     for f in ctx.files():

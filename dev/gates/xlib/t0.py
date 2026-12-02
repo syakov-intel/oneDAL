@@ -50,8 +50,9 @@ from .measure import capture, host_conditions, timed
 MAKE = ["make", "-f", "makefile", "daal", "oneapi_c", "PLAT=lnx32e"]
 BAZEL_RELEASE = ["bazel", "build", "//:release", "--release_dpc=false"]
 BAZEL_TEST = ["bazel", "test", "--config=host", "--cpu=avx2", "--test_output=errors"]
-# The flag of the Rust backend, off by default (ADR 0005).
-RUST_FLAG = {"make": "RUST_BACKEND=yes", "bazel": "--rust_backend=true"}
+# The flag of the Rust backend (ADR 0005), given either way, so that no environment or rc file sets it.
+RUST_FLAG = {"make": {True: "RUST_BACKEND=yes", False: "RUST_BACKEND=no"},
+             "bazel": {True: "--rust_backend=true", False: "--rust_backend=false"}}
 BAZEL_TARGETS = {"covariance": "//cpp/oneapi/dal/algo/covariance:tests", "pca": "//cpp/oneapi/dal/algo/pca:tests",
                  "dispatcher": "//cpp/oneapi/dal:private_tests"}  # the test of deviation 7d0de1b70 (pin.toml)
 BAZEL_COMPILED = "bazel-bin/cpp/oneapi/dal/algo/covariance/test_batch_host"
@@ -348,8 +349,8 @@ def build(args, r: Run) -> int:
     data.update({"jobs": jobs, "repeat": args.repeat, f"budgets_{stage_name}": s1, "rust_backend": rust,
                  "host_before": host_conditions(), "abidiff_status": abi})
     env, rust_steps, builds, want = _build_env(rust, logs, data, problems)
-    make_cmd = MAKE + ([RUST_FLAG["make"]] if rust else [])
-    bazel_cmd = BAZEL_RELEASE + ([RUST_FLAG["bazel"]] if rust else [])
+    make_cmd = MAKE + [RUST_FLAG["make"][rust]]
+    bazel_cmd = BAZEL_RELEASE + [RUST_FLAG["bazel"][rust]]
     baseline = None if args.record_baseline else artifacts.read_baseline(REPO)
     for i in range(1, args.repeat + 1):
         for d in ("__work", "__release_lnx"):
@@ -474,14 +475,15 @@ def _flag_switch(jobs: int, logs: Path, data: dict, want: list[str]) -> list[str
     back the clean build's libraries."""
     libdir, steps = REPO / artifacts.MAKE_LIBDIR, []
     clean = _lib_digests(libdir)
-    _timed(steps, data, "make-switch-off", MAKE + [f"-j{jobs}"], REPO, logs / "make-switch-off.log", env=_no_rust(data))
-    problems = t1.ran_problems(REPO / t1.STUBS)
-    for lib in (t1.library(libdir, t1.CORE_SHARED), libdir / t1.CORE_ARCHIVE):
-        problems += t1.switch_problems(lib.name, capture(["nm", "-a", str(lib)], stdout_only=True)[1], want)
-    _timed(steps, data, "make-switch-on", MAKE + [RUST_FLAG["make"], f"-j{jobs}"], REPO, logs / "make-switch-on.log")
-    after = _lib_digests(libdir)
-    changed = sorted(k for k in set(clean) | set(after) if clean.get(k) != after.get(k))
-    problems += step_problems(steps) + ([f"switching the flag off and on changed {', '.join(changed)}"] if changed else [])
+    _timed(steps, data, "make-switch-off", MAKE + [RUST_FLAG["make"][False], f"-j{jobs}"], REPO,
+           logs / "make-switch-off.log", env=_no_rust(data))
+    problems = step_problems(steps) + t1.ran_problems(REPO / t1.STUBS)
+    if not problems:
+        for lib in (t1.library(libdir, t1.CORE_SHARED), libdir / t1.CORE_ARCHIVE):
+            problems += t1.switch_problems(lib.name, t1.tool(["nm", "-a", str(lib)]), want)
+    _timed(steps, data, "make-switch-on", MAKE + [RUST_FLAG["make"][True], f"-j{jobs}"], REPO,
+           logs / "make-switch-on.log")
+    problems += step_problems(steps[1:]) + t1.restore_problems(clean, _lib_digests(libdir))
     data["rust"]["switch"] = {"problems": problems}
     return problems
 
@@ -554,7 +556,7 @@ def test(args, r: Run) -> int:
     clean = _no_rust(data)
     for name, target in BAZEL_TARGETS.items():
         bep = logs / f"bep-{name}.json"
-        _timed(steps, data, f"bazel-test-{name}", BAZEL_TEST + ([RUST_FLAG["bazel"]] if rust else []) +
+        _timed(steps, data, f"bazel-test-{name}", BAZEL_TEST + [RUST_FLAG["bazel"][rust]] +
                [f"--build_event_json_file={bep}", target], REPO, logs / f"bazel-test-{name}.log")
         summary = bep_summary(bep.read_text(encoding="utf-8") if bep.is_file() else "")
         data["bazel"][name] = {"tests": summary, "passed": sum(s == "PASSED" for s in summary.values())}
@@ -574,7 +576,7 @@ def test(args, r: Run) -> int:
             raise GateError("this host cannot build T1's consumers: " + "; ".join(missing))
         libdir, want = REPO / artifacts.MAKE_LIBDIR, t1.declared((REPO / t1.HEADER).read_text(encoding="utf-8"))
         core = t1.library(libdir, t1.CORE_SHARED)
-        p, offsets = t1.shared_problems(core.name, capture(["readelf", "-sW", str(core)])[1], want)
+        p, offsets = t1.shared_problems(core.name, t1.tool(["readelf", "-sW", str(core)]), want)
         problems += p
         data["rust"] = {"pin": pin, "declared": want, "offsets": offsets}
         if t1.PROBED in offsets:

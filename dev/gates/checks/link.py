@@ -21,15 +21,18 @@ libonedal_core.so holds each declared function as a LOCAL FUNC of .symtab and ex
 (t1.shared_problems); libonedal_core.a adds exactly those functions to the baseline's defined globals
 (artifacts.compare, static_added) and one member (t1.member_problems); all of it in every build, the
 object of each having the bytes of build 1's Make object (t1.builds_problems); switching the flag off
-leaves no declared function (t1.switch_problems); a consumer exits 0 and prints its line
-(t1.run_problems); runs without the Rust backend find only failing Rust tools that log their calls
-(t1.no_rust_env, t1.ran_problems).
+leaves no declared function (t1.switch_problems) and switching it on again restores the clean
+build's libraries (t1.restore_problems); a consumer exits 0 and prints its line (t1.run_problems);
+runs without the Rust backend find only failing Rust tools that log their calls (t1.no_rust_env,
+t1.ran_problems); rustc is the pinned one (t1.channel, t1.rustc_problems); the user library's native
+libraries come from rustc (t1.native_libs).
 """
 
 import os
 import tomllib
 
 from xlib import artifacts, t1
+from xlib.core import GateError
 
 # Inputs are built libraries and consumer runs, which only x build --rust and x test --rust have.
 TREE_CHECK = False
@@ -74,4 +77,18 @@ def run(ctx):
             out.append(f"env {name}: kept variables {sorted(set(env) - {'PATH'})}, not {sorted(e['kept'])}")
     for d in inputs.get("ran", []):
         out += t1.ran_problems(ctx.case / d)
+    for name, r in sorted(inputs.get("restore", {}).items()):
+        out += t1.restore_problems(r["clean"], r["after"])
+    for name, r in sorted(inputs.get("rustc", {}).items()):
+        out += t1.rustc_problems(r["pin"], r.get("exit_code"), r.get("output", ""))
+    for name, t in sorted(inputs.get("toolchain", {}).items()):
+        try:
+            got = t1.channel(t["text"])
+        except GateError as e:
+            got = str(e)
+        if got != t["pin"]:
+            out.append(f"toolchain {name}: {got}, not {t['pin']}")
+    for name, n in sorted(inputs.get("native", {}).items()):
+        if t1.native_libs(n["output"]) != n["libs"]:
+            out.append(f"native {name}: {t1.native_libs(n['output'])}, not {n['libs']}")
     return out

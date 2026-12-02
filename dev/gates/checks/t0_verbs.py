@@ -190,7 +190,7 @@ def run(ctx):
         stamp = r.get("stamp")
         if stamp and stamp.get("sha") == "HEAD":
             stamp = {**stamp, "sha": ctx.repo_head}
-        out += [f"release {name}: {m}" for m in t0.release_problems(stamp, state, r["digests"])]
+        out += [f"release {name}: {m}" for m in t0.release_problems(stamp, state, r["digests"], r.get("rust", False))]
     if "baseline_tree" in inputs:
         out += t0.baseline_tree_problems(inputs["baseline_tree"])
     for name, case in sorted(inputs.get("rule", {}).items()):

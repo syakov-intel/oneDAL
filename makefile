@@ -562,9 +562,11 @@ $(WORKDIR.lib)/$(core_a): $(RUST.lib)
 $(WORKDIR.lib)/$(core_y): $(RUST.lib)
 # Nothing calls the Rust code yet, so the link keeps it as a root (-u: GNU ld, gold and lld).
 $(WORKDIR.lib)/$(core_y): LOPT += -Wl,-u,onedal_rs_abi_version
-else
-# Switching the flag off relinks the core libraries an earlier RUST_BACKEND=yes build left in WORKDIR.
-$(if $(wildcard $(WORKDIR)/rust),$(shell rm -rf $(WORKDIR)/rust $(WORKDIR.lib)/$(core_a) $(WORKDIR.lib)/$(core_y)))
+else ifneq ($(wildcard $(WORKDIR)/rust),)
+# An earlier RUST_BACKEND=yes build left WORKDIR/rust: relink the core libraries without it, then drop it.
+.PHONY: $(WORKDIR.lib)/$(core_a) $(WORKDIR.lib)/$(core_y) _rust_backend_off
+$(WORKDIR.lib)/$(core_a) $(WORKDIR.lib)/$(core_y): | _rust_backend_off
+_rust_backend_off: ; rm -rf $(WORKDIR)/rust
 endif
 
 $(CORE.objs_a): $(CORE.tmpdir_a)/inc_a_folders.txt

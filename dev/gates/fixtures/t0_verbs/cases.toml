@@ -36,6 +36,12 @@ max_rss_kib = 12288
 stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [], libraries = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "aa" } }
 state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
 digests = { "libonedal_core.so.4.0" = "aa", "libonedal_core.so.4" = "aa" }
+# T1: x test --rust takes only a release x build --rust made.
+[release.rust_on]
+rust = true
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [], rust_backend = true, libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
+digests = { "libonedal_core.so.4.0" = "aa" }
 # Review round 2 B2: two builds of a clean tree may become the baseline.
 [[baseline_tree]]
 sha = "640281107da07b130babd9d949aa1a70ae84608c"
@@ -52,6 +58,16 @@ status = "passed"
 [rule.test_fails]
 argv = ["test"]
 gate = "test"
+outcome = "return 1"
+status = "failed"
+[rule.build_rust_passes]
+argv = ["build", "--rust"]
+gate = "build-rust"
+outcome = "return 0"
+status = "passed"
+[rule.test_rust_fails]
+argv = ["test", "--rust"]
+gate = "test-rust"
 outcome = "return 1"
 status = "failed"
 [rule.build_refused]
@@ -438,4 +454,20 @@ changes = ["(the tree changed during the Bazel build)"]
 [[baseline_tree]]
 sha = "bccd11492fd974f9ae0463027f44ed678a2f0107"
 changes = []
+'''
+
+[case.fail_release_rust_backend]
+expect = ["release off: the release was built with the Rust backend off; run x build --rust",
+          "release on: the release was built with the Rust backend on; run x build"]
+[case.fail_release_rust_backend.files]
+'inputs.toml' = '''
+[release.off]
+rust = true
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [], libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
+digests = { "libonedal_core.so.4.0" = "aa" }
+[release.on]
+stamp = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [], rust_backend = true, libraries = { "libonedal_core.so.4.0" = "aa" } }
+state = { sha = "640281107da07b130babd9d949aa1a70ae84608c", changes = [] }
+digests = { "libonedal_core.so.4.0" = "aa" }
 '''

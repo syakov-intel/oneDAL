@@ -18,17 +18,17 @@
 A line holds `unsafe` when the keyword is in its code: comments, string literals and character
 literals do not count. Its SAFETY comment is on the same line or in the run of `//` lines right above
 it (an `unsafe` block, function, impl, extern block or attribute alike). Every
-`rust/kernels/<algo>/src/lib.rs` forbids unsafe code with `#![forbid(unsafe_code)]` (rust/AGENTS.md).
+`rust/kernels/<algo>/src/lib.rs` forbids unsafe code: `#![forbid(unsafe_code)]`, or `unsafe_code` in
+another `forbid`, among the inner attributes that open it (rust/AGENTS.md).
 """
 
 import re
 
-from xlib.rustsrc import split
+from xlib.rustsrc import crate_attributes, split
 
 UNSAFE_DIRS = ("rust/ffi/", "rust/isa/")
 KERNEL_ROOT = re.compile(r"rust/kernels/[^/]+/src/lib\.rs")
 KEYWORD = re.compile(r"\bunsafe\b")
-FORBID = re.compile(r"#!\s*\[\s*forbid\s*\(\s*unsafe_code\s*\)\s*\]")
 
 
 def problems(path: str, text: str) -> list[str]:
@@ -45,7 +45,9 @@ def problems(path: str, text: str) -> list[str]:
             j -= 1
         if not any("SAFETY:" in c for c in above):
             out.append(f"{path}:{k + 1}: unsafe without a // SAFETY: comment on its line or right above it")
-    if KERNEL_ROOT.fullmatch(path) and not FORBID.search("\n".join(c for c, _ in lines)):
+    forbidden = [a[len("forbid("):-1].split(",") for a in crate_attributes("\n".join(c for c, _ in lines))
+                 if a.startswith("forbid(") and a.endswith(")")]
+    if KERNEL_ROOT.fullmatch(path) and not any("unsafe_code" in lints for lints in forbidden):
         out.append(f"{path}: a kernel crate root needs #![forbid(unsafe_code)]")
     return out
 

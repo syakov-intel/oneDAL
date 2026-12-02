@@ -13,19 +13,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #===============================================================================
-"""Rust source split into code and comments, for the checks that read Rust (rust_unsafe, rust_deps)."""
+"""Rust source split into code and comments, and the attributes of the code, for the checks that read
+Rust (rust_unsafe, rust_deps)."""
 
 from __future__ import annotations
 
 import re
 
-_RAW = re.compile(r'b?r(#*)"')
+# Raw strings, plain, byte and C ones (r"", br"", cr""), with any number of #.
+_RAW = re.compile(r'[bc]?r(#*)"')
 _CHAR = re.compile(r"'(\\.[^']*|[^\\'])'")
+_ATTR = re.compile(r"#\s*(!?)\s*\[")
 
 
 def split(text: str) -> list[tuple[str, str]]:
-    """(code, comment) of each line. Block comments nest, as in Rust; string literals (raw and byte ones
-    too) and character literals become spaces in the code, line breaks inside them kept."""
+    """(code, comment) of each line. A comment is whitespace in the code, as for rustc: a block comment
+    (they nest) becomes one space; string literals (any prefix, raw or not) and character literals
+    become spaces, line breaks inside them kept."""
     out: list[tuple[str, str]] = []
     code: list[str] = []
     comment: list[str] = []
@@ -42,7 +46,8 @@ def split(text: str) -> list[tuple[str, str]]:
     i, depth, n = 0, 0, len(text)
     while i < n:
         c = text[i]
-        raw = _RAW.match(text, i) if c in "br" and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")) else None
+        word = i > 0 and (text[i - 1].isalnum() or text[i - 1] == "_")
+        raw = _RAW.match(text, i) if c in "bcr" and not word else None
         char = _CHAR.match(text, i) if c == "'" else None
         if c == "\n":
             newline()
@@ -61,6 +66,7 @@ def split(text: str) -> list[tuple[str, str]]:
             comment.append(text[i:j])
             i = j
         elif text.startswith("/*", i):
+            code.append(" ")
             depth, i = 1, i + 2
         elif raw:
             end = text.find('"' + raw.group(1), raw.end())
@@ -86,3 +92,32 @@ def split(text: str) -> list[tuple[str, str]]:
 def code(text: str) -> str:
     """The code of text, comments and literals removed, one line per source line."""
     return "\n".join(c for c, _ in split(text))
+
+
+def _closing(code_: str, start: int) -> int:
+    """The offset after the `]` that closes the `[` before start."""
+    depth, j = 1, start
+    while j < len(code_) and depth:
+        depth += {"[": 1, "]": -1}.get(code_[j], 0)
+        j += 1
+    return j
+
+
+def attributes(code_: str) -> list[tuple[int, str]]:
+    """(offset, content) of every attribute, `#[...]` or `#![...]`, of code, its brackets matched."""
+    out = []
+    for m in _ATTR.finditer(code_):
+        j = _closing(code_, m.end())
+        out.append((m.start(), code_[m.end():j - 1]))
+    return out
+
+
+def crate_attributes(code_: str) -> list[str]:
+    """The contents, whitespace removed, of the inner attributes that open a crate root before its
+    first item: the attributes of the crate itself."""
+    out, i = [], 0
+    while m := re.compile(r"\s*#\s*!\s*\[").match(code_, i):
+        j = _closing(code_, m.end())
+        out.append(re.sub(r"\s+", "", code_[m.end():j - 1]))
+        i = j
+    return out

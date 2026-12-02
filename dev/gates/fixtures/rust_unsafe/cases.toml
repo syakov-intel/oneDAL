@@ -74,3 +74,25 @@ expect = ["rust/kernels/covariance/src/lib.rs: a kernel crate root needs #![forb
 // SAFETY: p is valid.
 pub unsafe fn read(p: *const f64) -> f64 { unsafe { *p } }
 '''
+
+[case.pass_forbid_list]
+[case.pass_forbid_list.files]
+'tree/rust/kernels/covariance/src/lib.rs' = '''
+//! A kernel crate root.
+#![no_std]
+#![forbid(missing_docs, unsafe_code)]
+/// The sum.
+pub fn sum(x: &[f64]) -> f64 { x.iter().sum() }
+'''
+
+[case.fail_forbid_not_crate_level]
+expect = ["rust/kernels/covariance/src/lib.rs: a kernel crate root needs #![forbid(unsafe_code)]"]
+[case.fail_forbid_not_crate_level.files]
+'tree/rust/kernels/covariance/src/lib.rs' = '''
+#![no_std]
+#![deny(unsafe_code)]
+pub fn sum(x: &[f64]) -> f64 { x.iter().sum() }
+mod inner {
+    #![forbid(unsafe_code)]
+}
+'''

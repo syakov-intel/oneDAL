@@ -8,9 +8,9 @@
 --emit=obj
 -Cpanic=abort
 -Copt-level=3
--C
-codegen-units=1
---codegen=lto=fat
+-Ccodegen-units=1
+-Clto=fat
+-Cdebuginfo=0
 '''
 'tree/makefile' = '''
 RUST.rustc := RUSTUP_TOOLCHAIN=$(RUST.channel) $(RUSTC)
@@ -34,28 +34,32 @@ expect = ["rust/ffi/rustc.args: -C panic is 'unwind', not 'abort'", "rust/ffi/ru
 -Cpanic=abort
 -Clto=fat
 -Ccodegen-units=1
--C
-panic=unwind
---codegen=lto=thin
---emit
-link
+-Cpanic=unwind
+-Clto=thin
+--emit=link
 --crate-type=rlib
 -Ctarget-cpu=native
 '''
 
-[case.fail_unstable]
-expect = ["rust/ffi/rustc.args: -Z share-generics=y is unstable", "rust/ffi/rustc.args: -Z threads=8 is unstable",
-          "rust/ffi/rustc.args: -C codegen-units is 'unset', not '1'",
+[case.fail_other_forms]
+expect = ["rust/ffi/rustc.args:7: '-vCpanic=unwind' is not --edition=", "rust/ffi/rustc.args:8: '-C' is not",
+          "rust/ffi/rustc.args:9: 'codegen-units=16' is not", "rust/ffi/rustc.args:10: '-Zshare-generics=y' is not",
+          "rust/ffi/rustc.args:11: '-O' is not", "rust/ffi/rustc.args:12: '--codegen=lto=thin' is not",
           "makefile: sets RUSTC_BOOTSTRAP", "dev/bazel/rust.bzl: sets RUSTC_BOOTSTRAP"]
-[case.fail_unstable.files]
+[case.fail_other_forms.files]
 'tree/rust/ffi/rustc.args' = '''
 --crate-type=staticlib
 --emit=obj
 -Cpanic=abort
 -Clto=fat
+-Ccodegen-units=1
+--edition=2024
+-vCpanic=unwind
+-C
+codegen-units=16
 -Zshare-generics=y
--Z
-threads=8
+-O
+--codegen=lto=thin
 '''
 'tree/makefile' = '''
 RUST.rustc := RUSTC_BOOTSTRAP=1 RUSTUP_TOOLCHAIN=$(RUST.channel) $(RUSTC)

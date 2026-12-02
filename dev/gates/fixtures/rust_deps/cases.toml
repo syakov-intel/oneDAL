@@ -12,6 +12,13 @@ pub fn f() {}
 'tree/rust/ffi/src/shim.rs' = '''
 pub fn g() {}
 '''
+'tree/rust/kernels/covariance/src/lib.rs' = '''
+//! Doc comments and the forbid attribute may come first.
+#![forbid(unsafe_code)]
+#![no_std]
+fn link(name: u8) -> u8 { name }
+pub fn f(name: u8) -> u8 { link(name) }
+'''
 'tree/rust/ffi/rustc.args' = '''
 --edition=2024
 --crate-type=staticlib
@@ -28,7 +35,7 @@ version = "0.1.0"
 [case.fail_crates]
 expect = ["rust/ffi/src/lib.rs:2: extern crate alloc, not in ALLOWED",
           "rust/ffi/src/lib.rs:3: #[link] adds a native library",
-          "rust/ffi/src/lib.rs: a crate root without #![no_std] depends on std",
+          "rust/ffi/src/lib.rs: a crate root without #![no_std] among its opening attributes depends on std",
           "dev/formal/numeric/Cargo.toml: depends on crate num-rational, not in ALLOWED",
           "dev/formal/numeric/Cargo.toml: depends on crate libc, not in ALLOWED"]
 [case.fail_crates.files]
@@ -73,4 +80,25 @@ expect = ["rust/ffi/rustc.args:4: --extern libm=/x/liblibm.rlib adds a crate or 
 --extern libm=/x/liblibm.rlib
 -Lnative=/opt/lib
 -lm
+'''
+
+[case.fail_hidden_forms]
+expect = ["rust/ffi/src/shim.rs:1: extern crate alloc, not in ALLOWED", "rust/ffi/src/shim.rs:3: extern crate libm",
+          "rust/ffi/src/shim.rs:4: #[link] adds a native library",
+          "rust/kernels/covariance/src/lib.rs: a crate root without #![no_std] among its opening attributes"]
+[case.fail_hidden_forms.files]
+'tree/rust/ffi/src/shim.rs' = '''
+extern/**/crate alloc;
+const C: &core::ffi::CStr = cr#"a " quote"#;
+extern crate libm;
+#[link(kind = "dylib", name = "m")]
+unsafe extern "C" { fn cos(x: f64) -> f64; }
+'''
+'tree/rust/kernels/covariance/src/lib.rs' = '''
+#![forbid(unsafe_code)]
+pub fn sum(x: &[f64]) -> f64 { x.iter().sum() }
+#[cfg(any())]
+mod unused {
+    #![no_std]
+}
 '''
