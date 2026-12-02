@@ -315,7 +315,7 @@ Decided on 1 Dec 2026:
   the environment size alone sets +2 to +5 % at fixed offsets), so fixing the layout would bias A/B
   runs; multi-threaded calls fall on a few discrete levels (up to +50 % for tall at 8 threads) that
   track the call's L2 misses and page walks; tall at 1 thread varies per process with its LLC misses.
-  Confirming A/A run at 8ed48b008 (`dev/gates/results/T0.json`): all 22 gated cells within +-1 %, 20 of
+  Confirming A/A run at 8ed48b008 (`git show b9d3dd86c:dev/gates/results/T0.json`): all 22 gated cells within +-1 %, 20 of
   the 38 reported ones; gated coverage unchanged, 22 of the 60 measured cells.
 
 Decided on 30 Nov 2026:
