@@ -2,585 +2,6 @@
   "name": "T0",
   "entries": [
     {
-      "gate": "baseline",
-      "status": "passed",
-      "sha": "1c9d24d09a766a8e0985570d39cfeaf22a5fb804",
-      "dirty": false,
-      "toolchain": {
-        "python": "3.12.3",
-        "git": "2.43.0",
-        "make": "4.3",
-        "bazel": "9.3.3",
-        "unzip": "6.00",
-        "unzstd": "1.5.5",
-        "cmake": "3.28.3",
-        "nm": "2.42",
-        "readelf": "2.42",
-        "abidiff": "2.4.0",
-        "abidw": "2.4.0",
-        "size": "2.42",
-        "ar": "2.42",
-        "numactl": "2.0.18",
-        "perf": "6.8.12",
-        "rustc": "1.100.1",
-        "cargo": "1.100.1",
-        "lake": "5.0.0-src+611c117",
-        "java": "21.0.13.1",
-        "icx": "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)",
-        "icpx": "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)",
-        "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-        "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-        "MKL": "2026.2.0",
-        "TBB": "2023.2.0",
-        "oneDPL": "2022.14.0"
-      },
-      "exit_code": 0,
-      "created_utc": "2026-11-29T17:58:12Z",
-      "data": {
-        "jobs": 384,
-        "repeat": 3,
-        "budgets_S1": {
-          "status": "proposed",
-          "frozen": false,
-          "size_growth_pct": 0,
-          "build_time_growth_pct": 15,
-          "perf_margin_pct": "n/a",
-          "perf_repetitions": "n/a",
-          "perf_confidence": "n/a",
-          "accuracy_rel_tol": "n/a",
-          "peak_memory_growth_pct": "n/a",
-          "extra_allocations": "n/a",
-          "extra_copies": "n/a"
-        },
-        "host_before": {
-          "governors": [
-            "powersave"
-          ],
-          "epp": [
-            "balance_performance"
-          ],
-          "no_turbo": "0",
-          "smt_active": "1",
-          "loadavg": "1.48 10.61 23.92 2/6657 1375109",
-          "uptime_s": 18546.95,
-          "kernel": "6.8.0-151-generic",
-          "services_last_cpu": {
-            "calico-node": [
-              17,
-              122,
-              261,
-              261,
-              339,
-              360
-            ],
-            "containerd": [
-              46
-            ],
-            "containerd-shim": [
-              38,
-              125,
-              173,
-              179,
-              229,
-              258,
-              266,
-              269,
-              276,
-              281,
-              297,
-              298,
-              304,
-              308,
-              319,
-              327,
-              344,
-              375,
-              382
-            ],
-            "etcd": [
-              321
-            ],
-            "kube-apiserver": [
-              235
-            ],
-            "kube-controller": [
-              147,
-              162
-            ],
-            "kube-proxy": [
-              225
-            ],
-            "kube-scheduler": [
-              136
-            ],
-            "kubelet": [
-              276
-            ]
-          },
-          "utc": "2026-11-29T17:54:37Z"
-        },
-        "commands": [
-          {
-            "name": "make-1",
-            "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e -j384",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 26.66,
-            "max_rss_kib": 1007860,
-            "tree_rss_peak_kib": 57882308,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/make-1.log"
-          },
-          {
-            "name": "bazel-clean-1",
-            "cmd": "bazel clean",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 3.7,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15076,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/bazel-1.log"
-          },
-          {
-            "name": "bazel-shutdown-1",
-            "cmd": "bazel shutdown",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 0.58,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 15012,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/bazel-1.log"
-          },
-          {
-            "name": "bazel-1",
-            "cmd": "bazel build //:release --release_dpc=false",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 32.53,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 61929084,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/bazel-1.log"
-          },
-          {
-            "name": "make-2",
-            "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e -j384",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 27.07,
-            "max_rss_kib": 1007800,
-            "tree_rss_peak_kib": 59984656,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/make-2.log"
-          },
-          {
-            "name": "bazel-clean-2",
-            "cmd": "bazel clean",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 3.94,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15156,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/bazel-2.log"
-          },
-          {
-            "name": "bazel-shutdown-2",
-            "cmd": "bazel shutdown",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 0.67,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15320,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/bazel-2.log"
-          },
-          {
-            "name": "bazel-2",
-            "cmd": "bazel build //:release --release_dpc=false",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 34.57,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 65244648,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/bazel-2.log"
-          },
-          {
-            "name": "make-3",
-            "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e -j384",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 27.69,
-            "max_rss_kib": 1007048,
-            "tree_rss_peak_kib": 60191992,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/make-3.log"
-          },
-          {
-            "name": "bazel-clean-3",
-            "cmd": "bazel clean",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 4.03,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 15152,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/bazel-3.log"
-          },
-          {
-            "name": "bazel-shutdown-3",
-            "cmd": "bazel shutdown",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 0.59,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 14356,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/bazel-3.log"
-          },
-          {
-            "name": "bazel-3",
-            "cmd": "bazel build //:release --release_dpc=false",
-            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
-            "exit_code": 0,
-            "wall_s": 32.03,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 60510672,
-            "log": "/home/sdp/onedal-rust/logs/t0/run-1c9d24d09/x/build-20261129T175437Z/bazel-3.log"
-          }
-        ],
-        "wall_s": {
-          "make": {
-            "n": 3,
-            "mean": 27.14,
-            "min": 26.66,
-            "max": 27.69,
-            "stdev": 0.52
-          },
-          "bazel": {
-            "n": 3,
-            "mean": 33.04,
-            "min": 32.03,
-            "max": 34.57,
-            "stdev": 1.35
-          }
-        },
-        "host_after": {
-          "governors": [
-            "powersave"
-          ],
-          "epp": [
-            "balance_performance"
-          ],
-          "no_turbo": "0",
-          "smt_active": "1",
-          "loadavg": "139.13 67.17 43.29 3/7147 1462822",
-          "uptime_s": 18761.51,
-          "kernel": "6.8.0-151-generic",
-          "services_last_cpu": {
-            "calico-node": [
-              17,
-              122,
-              261,
-              339,
-              339,
-              360
-            ],
-            "containerd": [
-              46
-            ],
-            "containerd-shim": [
-              38,
-              125,
-              173,
-              229,
-              266,
-              269,
-              274,
-              276,
-              281,
-              297,
-              298,
-              304,
-              308,
-              319,
-              327,
-              344,
-              375,
-              380,
-              382
-            ],
-            "etcd": [
-              321
-            ],
-            "kube-apiserver": [
-              235
-            ],
-            "kube-controller": [
-              147,
-              350
-            ],
-            "kube-proxy": [
-              64
-            ],
-            "kube-scheduler": [
-              379
-            ],
-            "kubelet": [
-              88
-            ]
-          },
-          "utc": "2026-11-29T17:58:12Z"
-        },
-        "abidiff_status": {
-          "self": {
-            "1/libonedal.so.4.0": 0,
-            "1/libonedal_core.so.4.0": 0,
-            "1/libonedal_parameters.so.4.0": 0,
-            "1/libonedal_thread.so.4.0": 0,
-            "2/libonedal.so.4.0": 0,
-            "2/libonedal_core.so.4.0": 0,
-            "2/libonedal_parameters.so.4.0": 0,
-            "2/libonedal_thread.so.4.0": 0,
-            "3/libonedal.so.4.0": 0,
-            "3/libonedal_core.so.4.0": 0,
-            "3/libonedal_parameters.so.4.0": 0,
-            "3/libonedal_thread.so.4.0": 0
-          },
-          "reproducible": {
-            "1-2/libonedal.so.4.0": 0,
-            "1-2/libonedal_core.so.4.0": 0,
-            "1-2/libonedal_parameters.so.4.0": 0,
-            "1-2/libonedal_thread.so.4.0": 0,
-            "1-3/libonedal.so.4.0": 0,
-            "1-3/libonedal_core.so.4.0": 0,
-            "1-3/libonedal_parameters.so.4.0": 0,
-            "1-3/libonedal_thread.so.4.0": 0
-          },
-          "baseline": {}
-        },
-        "reproducible": {
-          "problems": [],
-          "notes": []
-        },
-        "make_vs_bazel": [
-          [
-            "make vs bazel/libonedal.so.4.0: needed ['libm.so.6', 'libgcc_s.so.1', 'libc.so.6', 'ld-linux-x86-64.so.2'] -> ['libstdc++.so.6', 'libm.so.6', 'libgcc_s.so.1', 'libc.so.6', 'ld-linux-x86-64.so.2']",
-            "make vs bazel/libonedal.so.4.0: version_needs ['ld-linux-x86-64.so.2: GLIBC_2.3', 'libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.38', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libm.so.6: GLIBC_2.29'] -> ['ld-linux-x86-64.so.2: GLIBC_2.3', 'libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.38', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libm.so.6: GLIBC_2.29', 'libstdc++.so.6: CXXABI_1.3', 'libstdc++.so.6: CXXABI_1.3.11', 'libstdc++.so.6: CXXABI_1.3.13', 'libstdc++.so.6: CXXABI_1.3.3', 'libstdc++.so.6: CXXABI_1.3.9', 'libstdc++.so.6: GLIBCXX_3.4', 'libstdc++.so.6: GLIBCXX_3.4.11', 'libstdc++.so.6: GLIBCXX_3.4.15', 'libstdc++.so.6: GLIBCXX_3.4.19', 'libstdc++.so.6: GLIBCXX_3.4.20', 'libstdc++.so.6: GLIBCXX_3.4.21', 'libstdc++.so.6: GLIBCXX_3.4.26', 'libstdc++.so.6: GLIBCXX_3.4.32', 'libstdc++.so.6: GLIBCXX_3.4.9']",
-            "make vs bazel/libonedal_core.so.4.0: needed ['libm.so.6', 'libgcc_s.so.1', 'libc.so.6', 'ld-linux-x86-64.so.2'] -> ['libstdc++.so.6', 'libm.so.6', 'libgcc_s.so.1', 'libc.so.6', 'ld-linux-x86-64.so.2']",
-            "make vs bazel/libonedal_core.so.4.0: version_needs ['ld-linux-x86-64.so.2: GLIBC_2.3', 'libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.38', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libm.so.6: GLIBC_2.2.5', 'libm.so.6: GLIBC_2.29'] -> ['ld-linux-x86-64.so.2: GLIBC_2.3', 'libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.38', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libm.so.6: GLIBC_2.2.5', 'libm.so.6: GLIBC_2.29', 'libstdc++.so.6: CXXABI_1.3', 'libstdc++.so.6: CXXABI_1.3.5', 'libstdc++.so.6: CXXABI_1.3.9', 'libstdc++.so.6: GLIBCXX_3.4', 'libstdc++.so.6: GLIBCXX_3.4.11', 'libstdc++.so.6: GLIBCXX_3.4.19', 'libstdc++.so.6: GLIBCXX_3.4.21', 'libstdc++.so.6: GLIBCXX_3.4.26', 'libstdc++.so.6: GLIBCXX_3.4.32', 'libstdc++.so.6: GLIBCXX_3.4.9']",
-            "make vs bazel/libonedal_core.so.4.0: normalized size 97655551 -> 97727454, above +0%",
-            "make vs bazel/libonedal_parameters.so.4.0: needed ['libonedal.so.4', 'libm.so.6', 'libgcc_s.so.1', 'libc.so.6'] -> ['libonedal.so.4', 'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6']",
-            "make vs bazel/libonedal_parameters.so.4.0: version_needs ['libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0'] -> ['libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libstdc++.so.6: CXXABI_1.3', 'libstdc++.so.6: CXXABI_1.3.9', 'libstdc++.so.6: GLIBCXX_3.4', 'libstdc++.so.6: GLIBCXX_3.4.15', 'libstdc++.so.6: GLIBCXX_3.4.21', 'libstdc++.so.6: GLIBCXX_3.4.26', 'libstdc++.so.6: GLIBCXX_3.4.32', 'libstdc++.so.6: GLIBCXX_3.4.9']",
-            "make vs bazel/libonedal_parameters.so.4.0: normalized size 86308 -> 86559, above +0%",
-            "make vs bazel/libonedal_thread.so.4.0: needed ['libtbb.so.12', 'libtbbmalloc.so.2', 'libm.so.6', 'libgcc_s.so.1', 'libc.so.6'] -> ['libtbb.so.12', 'libtbbmalloc.so.2', 'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6']",
-            "make vs bazel/libonedal_thread.so.4.0: version_needs ['libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.4', 'libc.so.6: GLIBC_2.7', 'libgcc_s.so.1: GCC_3.0'] -> ['libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.4', 'libc.so.6: GLIBC_2.7', 'libgcc_s.so.1: GCC_3.0', 'libstdc++.so.6: CXXABI_1.3', 'libstdc++.so.6: CXXABI_1.3.11', 'libstdc++.so.6: CXXABI_1.3.5', 'libstdc++.so.6: CXXABI_1.3.9', 'libstdc++.so.6: GLIBCXX_3.4', 'libstdc++.so.6: GLIBCXX_3.4.14', 'libstdc++.so.6: GLIBCXX_3.4.22']",
-            "make vs bazel/libonedal_thread.so.4.0: export list: 3 removed, 0 added",
-            "  - __bss_start NOTYPE GLOBAL DEFAULT",
-            "  - _edata NOTYPE GLOBAL DEFAULT",
-            "  - _end NOTYPE GLOBAL DEFAULT",
-            "make vs bazel/libonedal_thread.so.4.0: normalized size 535226 -> 535344, above +0%",
-            "make vs bazel/libonedal.a: normalized size 9609674 -> 9609689, above +0%"
-          ],
-          [
-            "make vs bazel/libonedal.so.4.0: normalized size 8360432 -> 8357565",
-            "make vs bazel/libonedal.so.4.0: file differs (10503368 -> 10500888 bytes)",
-            "make vs bazel/libonedal_core.so.4.0: normalized size 97655551 -> 97727454",
-            "make vs bazel/libonedal_core.so.4.0: file differs (109817432 -> 109897096 bytes)",
-            "make vs bazel/libonedal_parameters.so.4.0: normalized size 86308 -> 86559",
-            "make vs bazel/libonedal_parameters.so.4.0: file differs (139384 -> 140000 bytes)",
-            "make vs bazel/libonedal_thread.so.4.0: normalized size 535226 -> 535344",
-            "make vs bazel/libonedal_thread.so.4.0: file differs (794256 -> 794472 bytes)",
-            "make vs bazel/libonedal.a: normalized size 9609674 -> 9609689",
-            "make vs bazel/libonedal.a: file differs (40764202 -> 40752098 bytes)",
-            "make vs bazel/libonedal_core.a: normalized size 57013011 -> 57011707",
-            "make vs bazel/libonedal_core.a: file differs (220928968 -> 220860042 bytes)",
-            "make vs bazel/libonedal_parameters.a: file differs (351634 -> 351190 bytes)",
-            "make vs bazel/libonedal_thread.a: file differs (1328694 -> 1328694 bytes)"
-          ]
-        ],
-        "libraries": {
-          "make": {
-            "libonedal.so.4.0": {
-              "export_count": 3574,
-              "soname": "libonedal.so.4",
-              "needed": [
-                "libm.so.6",
-                "libgcc_s.so.1",
-                "libc.so.6",
-                "ld-linux-x86-64.so.2"
-              ],
-              "normalized_bytes": 8360432,
-              "file_bytes": 10503368,
-              "comment": [
-                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
-              ]
-            },
-            "libonedal_core.so.4.0": {
-              "export_count": 7266,
-              "soname": "libonedal_core.so.4",
-              "needed": [
-                "libm.so.6",
-                "libgcc_s.so.1",
-                "libc.so.6",
-                "ld-linux-x86-64.so.2"
-              ],
-              "normalized_bytes": 97655551,
-              "file_bytes": 109817432,
-              "comment": [
-                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
-              ]
-            },
-            "libonedal_parameters.so.4.0": {
-              "export_count": 81,
-              "soname": "libonedal_parameters.so.4",
-              "needed": [
-                "libonedal.so.4",
-                "libm.so.6",
-                "libgcc_s.so.1",
-                "libc.so.6"
-              ],
-              "normalized_bytes": 86308,
-              "file_bytes": 139384,
-              "comment": [
-                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
-              ]
-            },
-            "libonedal_thread.so.4.0": {
-              "export_count": 72,
-              "soname": "libonedal_thread.so.4",
-              "needed": [
-                "libtbb.so.12",
-                "libtbbmalloc.so.2",
-                "libm.so.6",
-                "libgcc_s.so.1",
-                "libc.so.6"
-              ],
-              "normalized_bytes": 535226,
-              "file_bytes": 794256,
-              "comment": [
-                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
-              ]
-            },
-            "libonedal.a": {
-              "normalized_bytes": 9609674,
-              "file_bytes": 40764202,
-              "global_symbols": 13429
-            },
-            "libonedal_core.a": {
-              "normalized_bytes": 57013011,
-              "file_bytes": 220928968,
-              "global_symbols": 57526
-            },
-            "libonedal_parameters.a": {
-              "normalized_bytes": 81394,
-              "file_bytes": 351634,
-              "global_symbols": 213
-            },
-            "libonedal_thread.a": {
-              "normalized_bytes": 485738,
-              "file_bytes": 1328694,
-              "global_symbols": 957
-            }
-          },
-          "bazel": {
-            "libonedal.so.4.0": {
-              "export_count": 3574,
-              "soname": "libonedal.so.4",
-              "needed": [
-                "libstdc++.so.6",
-                "libm.so.6",
-                "libgcc_s.so.1",
-                "libc.so.6",
-                "ld-linux-x86-64.so.2"
-              ],
-              "normalized_bytes": 8357565,
-              "file_bytes": 10500888,
-              "comment": [
-                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
-              ]
-            },
-            "libonedal_core.so.4.0": {
-              "export_count": 7266,
-              "soname": "libonedal_core.so.4",
-              "needed": [
-                "libstdc++.so.6",
-                "libm.so.6",
-                "libgcc_s.so.1",
-                "libc.so.6",
-                "ld-linux-x86-64.so.2"
-              ],
-              "normalized_bytes": 97727454,
-              "file_bytes": 109897096,
-              "comment": [
-                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
-              ]
-            },
-            "libonedal_parameters.so.4.0": {
-              "export_count": 81,
-              "soname": "libonedal_parameters.so.4",
-              "needed": [
-                "libonedal.so.4",
-                "libstdc++.so.6",
-                "libgcc_s.so.1",
-                "libc.so.6"
-              ],
-              "normalized_bytes": 86559,
-              "file_bytes": 140000,
-              "comment": [
-                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
-              ]
-            },
-            "libonedal_thread.so.4.0": {
-              "export_count": 69,
-              "soname": "libonedal_thread.so.4",
-              "needed": [
-                "libtbb.so.12",
-                "libtbbmalloc.so.2",
-                "libstdc++.so.6",
-                "libgcc_s.so.1",
-                "libc.so.6"
-              ],
-              "normalized_bytes": 535344,
-              "file_bytes": 794472,
-              "comment": [
-                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
-                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
-              ]
-            },
-            "libonedal.a": {
-              "normalized_bytes": 9609689,
-              "file_bytes": 40752098,
-              "global_symbols": 13429
-            },
-            "libonedal_core.a": {
-              "normalized_bytes": 57011707,
-              "file_bytes": 220860042,
-              "global_symbols": 57526
-            },
-            "libonedal_parameters.a": {
-              "normalized_bytes": 81394,
-              "file_bytes": 351190,
-              "global_symbols": 213
-            },
-            "libonedal_thread.a": {
-              "normalized_bytes": 485738,
-              "file_bytes": 1328694,
-              "global_symbols": 957
-            }
-          }
-        },
-        "baseline": {
-          "mode": "recorded",
-          "path": "dev/gates/baselines/T0.json"
-        },
-        "problems": []
-      }
-    },
-    {
       "gate": "t0-preflight",
       "status": "passed",
       "sha": "8ed48b008b0c5f5f8710a40105519e96968f4300",
@@ -17068,6 +16489,655 @@
             "problems": []
           }
         ],
+        "problems": []
+      }
+    },
+    {
+      "gate": "baseline",
+      "status": "passed",
+      "sha": "cf0d7b5794b678e9a1aa449817d467d153a9c20f",
+      "dirty": false,
+      "toolchain": {
+        "python": "3.12.3",
+        "git": "2.43.0",
+        "make": "4.3",
+        "bazel": "9.3.3",
+        "unzip": "6.00",
+        "unzstd": "1.5.5",
+        "cmake": "3.28.3",
+        "nm": "2.42",
+        "readelf": "2.42",
+        "abidiff": "2.4.0",
+        "abidw": "2.4.0",
+        "size": "2.42",
+        "ar": "2.42",
+        "numactl": "2.0.18",
+        "perf": "6.8.12",
+        "rustc": "1.100.1",
+        "cargo": "1.100.1",
+        "lake": "5.0.0-src+611c117",
+        "java": "21.0.13.1",
+        "icx": "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)",
+        "icpx": "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)",
+        "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+        "g++": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+        "MKL": "2026.2.0",
+        "TBB": "2023.2.0",
+        "oneDPL": "2022.14.0"
+      },
+      "exit_code": 0,
+      "created_utc": "2026-12-02T01:33:22Z",
+      "data": {
+        "jobs": 384,
+        "repeat": 2,
+        "budgets_S1": {
+          "status": "frozen",
+          "frozen": true,
+          "size_growth_pct": 0,
+          "build_time_growth_pct": 15,
+          "perf_margin_pct": "n/a",
+          "perf_repetitions": "n/a",
+          "perf_confidence": "n/a",
+          "accuracy_rel_tol": "n/a",
+          "peak_memory_growth_pct": "n/a",
+          "extra_allocations": "n/a",
+          "extra_copies": "n/a"
+        },
+        "host_before": {
+          "governors": {
+            "powersave": "0-383"
+          },
+          "epp": {
+            "balance_performance": "0-383"
+          },
+          "uncore_khz": {
+            "uncore00": [
+              "800000",
+              "2200000"
+            ],
+            "uncore01": [
+              "800000",
+              "2200000"
+            ],
+            "uncore02": [
+              "800000",
+              "2200000"
+            ],
+            "uncore03": [
+              "800000",
+              "2500000"
+            ],
+            "uncore04": [
+              "800000",
+              "2500000"
+            ],
+            "uncore05": [
+              "800000",
+              "2200000"
+            ],
+            "uncore06": [
+              "800000",
+              "2200000"
+            ],
+            "uncore07": [
+              "800000",
+              "2200000"
+            ],
+            "uncore08": [
+              "800000",
+              "2500000"
+            ],
+            "uncore09": [
+              "800000",
+              "2500000"
+            ]
+          },
+          "no_turbo": "0",
+          "smt_active": "1",
+          "loadavg": "55.78 19.03 8.90 2/7375 3971241",
+          "uptime_s": 218727.36,
+          "kernel": "6.8.0-151-generic",
+          "kubernetes_cpus": "0-383",
+          "apt_timers": {
+            "apt-daily.timer": "active",
+            "apt-daily-upgrade.timer": "active"
+          },
+          "numa_balancing": "1",
+          "irq_default_affinity": "ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff",
+          "slice_cpus": {
+            "system.slice": "0-383",
+            "user.slice": "0-383",
+            "init.scope": "0-383",
+            "kubepods.slice": "0-383",
+            "onedalbench.slice": null
+          },
+          "own_cgroup": "/user.slice/user-1000.slice/session-2808.scope",
+          "own_cpus": "0-383",
+          "foreign_cpus": "0-383",
+          "services_last_cpu": {
+            "calico-node": [
+              35,
+              49,
+              75,
+              194,
+              269,
+              361
+            ],
+            "containerd": [
+              46
+            ],
+            "containerd-shim": [
+              1,
+              38,
+              38,
+              125,
+              173,
+              229,
+              232,
+              266,
+              269,
+              276,
+              281,
+              297,
+              304,
+              308,
+              319,
+              327,
+              344,
+              375,
+              382
+            ],
+            "etcd": [
+              321
+            ],
+            "kube-apiserver": [
+              235
+            ],
+            "kube-controller": [
+              48,
+              179
+            ],
+            "kube-proxy": [
+              143
+            ],
+            "kube-scheduler": [
+              125
+            ],
+            "kubelet": [
+              321
+            ]
+          },
+          "utc": "2026-12-02T01:30:58Z"
+        },
+        "abidiff_status": {
+          "self": {
+            "1/libonedal.so.4.0": 0,
+            "1/libonedal_core.so.4.0": 0,
+            "1/libonedal_parameters.so.4.0": 0,
+            "1/libonedal_thread.so.4.0": 0,
+            "2/libonedal.so.4.0": 0,
+            "2/libonedal_core.so.4.0": 0,
+            "2/libonedal_parameters.so.4.0": 0,
+            "2/libonedal_thread.so.4.0": 0
+          },
+          "reproducible": {
+            "1-2/libonedal.so.4.0": 0,
+            "1-2/libonedal_core.so.4.0": 0,
+            "1-2/libonedal_parameters.so.4.0": 0,
+            "1-2/libonedal_thread.so.4.0": 0
+          },
+          "baseline": {}
+        },
+        "commands": [
+          {
+            "name": "make-1",
+            "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e -j384",
+            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
+            "exit_code": 0,
+            "wall_s": 27.57,
+            "max_rss_kib": 1007348,
+            "tree_rss_peak_kib": 60107916,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T013057Z/make-1.log"
+          },
+          {
+            "name": "bazel-clean-1",
+            "cmd": "bazel clean",
+            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
+            "exit_code": 0,
+            "wall_s": 4.23,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 15084,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T013057Z/bazel-1.log"
+          },
+          {
+            "name": "bazel-shutdown-1",
+            "cmd": "bazel shutdown",
+            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
+            "exit_code": 0,
+            "wall_s": 0.62,
+            "max_rss_kib": 9216,
+            "tree_rss_peak_kib": 15312,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T013057Z/bazel-1.log"
+          },
+          {
+            "name": "bazel-1",
+            "cmd": "bazel build //:release --release_dpc=false",
+            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
+            "exit_code": 0,
+            "wall_s": 32.71,
+            "max_rss_kib": 9216,
+            "tree_rss_peak_kib": 60811116,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T013057Z/bazel-1.log"
+          },
+          {
+            "name": "make-2",
+            "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e -j384",
+            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
+            "exit_code": 0,
+            "wall_s": 27.31,
+            "max_rss_kib": 1007304,
+            "tree_rss_peak_kib": 60635772,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T013057Z/make-2.log"
+          },
+          {
+            "name": "bazel-clean-2",
+            "cmd": "bazel clean",
+            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
+            "exit_code": 0,
+            "wall_s": 4.07,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 15064,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T013057Z/bazel-2.log"
+          },
+          {
+            "name": "bazel-shutdown-2",
+            "cmd": "bazel shutdown",
+            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
+            "exit_code": 0,
+            "wall_s": 0.57,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 15128,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T013057Z/bazel-2.log"
+          },
+          {
+            "name": "bazel-2",
+            "cmd": "bazel build //:release --release_dpc=false",
+            "cwd": "/home/sdp/onedal-rust/src/oneDAL",
+            "exit_code": 0,
+            "wall_s": 32.97,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 63010100,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T013057Z/bazel-2.log"
+          }
+        ],
+        "wall_s": {
+          "make": {
+            "n": 2,
+            "mean": 27.44,
+            "min": 27.31,
+            "max": 27.57,
+            "stdev": 0.18
+          },
+          "bazel": {
+            "n": 2,
+            "mean": 32.84,
+            "min": 32.71,
+            "max": 32.97,
+            "stdev": 0.18
+          }
+        },
+        "host_after": {
+          "governors": {
+            "powersave": "0-383"
+          },
+          "epp": {
+            "balance_performance": "0-383"
+          },
+          "uncore_khz": {
+            "uncore00": [
+              "800000",
+              "2200000"
+            ],
+            "uncore01": [
+              "800000",
+              "2200000"
+            ],
+            "uncore02": [
+              "800000",
+              "2200000"
+            ],
+            "uncore03": [
+              "800000",
+              "2500000"
+            ],
+            "uncore04": [
+              "800000",
+              "2500000"
+            ],
+            "uncore05": [
+              "800000",
+              "2200000"
+            ],
+            "uncore06": [
+              "800000",
+              "2200000"
+            ],
+            "uncore07": [
+              "800000",
+              "2200000"
+            ],
+            "uncore08": [
+              "800000",
+              "2500000"
+            ],
+            "uncore09": [
+              "800000",
+              "2500000"
+            ]
+          },
+          "no_turbo": "0",
+          "smt_active": "1",
+          "loadavg": "173.94 72.17 29.70 1/7600 4030423",
+          "uptime_s": 218871.68,
+          "kernel": "6.8.0-151-generic",
+          "kubernetes_cpus": "0-383",
+          "apt_timers": {
+            "apt-daily.timer": "active",
+            "apt-daily-upgrade.timer": "active"
+          },
+          "numa_balancing": "1",
+          "irq_default_affinity": "ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff",
+          "slice_cpus": {
+            "system.slice": "0-383",
+            "user.slice": "0-383",
+            "init.scope": "0-383",
+            "kubepods.slice": "0-383",
+            "onedalbench.slice": null
+          },
+          "own_cgroup": "/user.slice/user-1000.slice/session-2808.scope",
+          "own_cpus": "0-383",
+          "foreign_cpus": "0-383",
+          "services_last_cpu": {
+            "calico-node": [
+              35,
+              49,
+              75,
+              194,
+              269,
+              361
+            ],
+            "containerd": [
+              46
+            ],
+            "containerd-shim": [
+              1,
+              38,
+              44,
+              125,
+              173,
+              229,
+              243,
+              266,
+              269,
+              276,
+              281,
+              297,
+              304,
+              308,
+              319,
+              327,
+              344,
+              375,
+              382
+            ],
+            "etcd": [
+              321
+            ],
+            "kube-apiserver": [
+              235
+            ],
+            "kube-controller": [
+              132,
+              239
+            ],
+            "kube-proxy": [
+              198
+            ],
+            "kube-scheduler": [
+              125
+            ],
+            "kubelet": [
+              80
+            ]
+          },
+          "utc": "2026-12-02T01:33:22Z"
+        },
+        "reproducible": {
+          "problems": [],
+          "notes": []
+        },
+        "make_vs_bazel": [
+          [
+            "make vs bazel/libonedal.so.4.0: needed ['libm.so.6', 'libgcc_s.so.1', 'libc.so.6', 'ld-linux-x86-64.so.2'] -> ['libstdc++.so.6', 'libm.so.6', 'libgcc_s.so.1', 'libc.so.6', 'ld-linux-x86-64.so.2']",
+            "make vs bazel/libonedal.so.4.0: version_needs ['ld-linux-x86-64.so.2: GLIBC_2.3', 'libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.38', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libm.so.6: GLIBC_2.29'] -> ['ld-linux-x86-64.so.2: GLIBC_2.3', 'libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.38', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libm.so.6: GLIBC_2.29', 'libstdc++.so.6: CXXABI_1.3', 'libstdc++.so.6: CXXABI_1.3.11', 'libstdc++.so.6: CXXABI_1.3.13', 'libstdc++.so.6: CXXABI_1.3.3', 'libstdc++.so.6: CXXABI_1.3.9', 'libstdc++.so.6: GLIBCXX_3.4', 'libstdc++.so.6: GLIBCXX_3.4.11', 'libstdc++.so.6: GLIBCXX_3.4.15', 'libstdc++.so.6: GLIBCXX_3.4.19', 'libstdc++.so.6: GLIBCXX_3.4.20', 'libstdc++.so.6: GLIBCXX_3.4.21', 'libstdc++.so.6: GLIBCXX_3.4.26', 'libstdc++.so.6: GLIBCXX_3.4.32', 'libstdc++.so.6: GLIBCXX_3.4.9']",
+            "make vs bazel/libonedal_core.so.4.0: needed ['libm.so.6', 'libgcc_s.so.1', 'libc.so.6', 'ld-linux-x86-64.so.2'] -> ['libstdc++.so.6', 'libm.so.6', 'libgcc_s.so.1', 'libc.so.6', 'ld-linux-x86-64.so.2']",
+            "make vs bazel/libonedal_core.so.4.0: version_needs ['ld-linux-x86-64.so.2: GLIBC_2.3', 'libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.38', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libm.so.6: GLIBC_2.2.5', 'libm.so.6: GLIBC_2.29'] -> ['ld-linux-x86-64.so.2: GLIBC_2.3', 'libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.38', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libm.so.6: GLIBC_2.2.5', 'libm.so.6: GLIBC_2.29', 'libstdc++.so.6: CXXABI_1.3', 'libstdc++.so.6: CXXABI_1.3.5', 'libstdc++.so.6: CXXABI_1.3.9', 'libstdc++.so.6: GLIBCXX_3.4', 'libstdc++.so.6: GLIBCXX_3.4.11', 'libstdc++.so.6: GLIBCXX_3.4.19', 'libstdc++.so.6: GLIBCXX_3.4.21', 'libstdc++.so.6: GLIBCXX_3.4.26', 'libstdc++.so.6: GLIBCXX_3.4.32', 'libstdc++.so.6: GLIBCXX_3.4.9']",
+            "make vs bazel/libonedal_core.so.4.0: normalized size 97655551 -> 97727454, above +0%",
+            "make vs bazel/libonedal_parameters.so.4.0: needed ['libonedal.so.4', 'libm.so.6', 'libgcc_s.so.1', 'libc.so.6'] -> ['libonedal.so.4', 'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6']",
+            "make vs bazel/libonedal_parameters.so.4.0: version_needs ['libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0'] -> ['libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.4', 'libgcc_s.so.1: GCC_3.0', 'libstdc++.so.6: CXXABI_1.3', 'libstdc++.so.6: CXXABI_1.3.9', 'libstdc++.so.6: GLIBCXX_3.4', 'libstdc++.so.6: GLIBCXX_3.4.15', 'libstdc++.so.6: GLIBCXX_3.4.21', 'libstdc++.so.6: GLIBCXX_3.4.26', 'libstdc++.so.6: GLIBCXX_3.4.32', 'libstdc++.so.6: GLIBCXX_3.4.9']",
+            "make vs bazel/libonedal_parameters.so.4.0: normalized size 86308 -> 86559, above +0%",
+            "make vs bazel/libonedal_thread.so.4.0: needed ['libtbb.so.12', 'libtbbmalloc.so.2', 'libm.so.6', 'libgcc_s.so.1', 'libc.so.6'] -> ['libtbb.so.12', 'libtbbmalloc.so.2', 'libstdc++.so.6', 'libgcc_s.so.1', 'libc.so.6']",
+            "make vs bazel/libonedal_thread.so.4.0: version_needs ['libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.4', 'libc.so.6: GLIBC_2.7', 'libgcc_s.so.1: GCC_3.0'] -> ['libc.so.6: GLIBC_2.14', 'libc.so.6: GLIBC_2.2.5', 'libc.so.6: GLIBC_2.3.4', 'libc.so.6: GLIBC_2.32', 'libc.so.6: GLIBC_2.34', 'libc.so.6: GLIBC_2.4', 'libc.so.6: GLIBC_2.7', 'libgcc_s.so.1: GCC_3.0', 'libstdc++.so.6: CXXABI_1.3', 'libstdc++.so.6: CXXABI_1.3.11', 'libstdc++.so.6: CXXABI_1.3.5', 'libstdc++.so.6: CXXABI_1.3.9', 'libstdc++.so.6: GLIBCXX_3.4', 'libstdc++.so.6: GLIBCXX_3.4.14', 'libstdc++.so.6: GLIBCXX_3.4.22']",
+            "make vs bazel/libonedal_thread.so.4.0: export list: 3 removed, 0 added",
+            "  - __bss_start NOTYPE GLOBAL DEFAULT",
+            "  - _edata NOTYPE GLOBAL DEFAULT",
+            "  - _end NOTYPE GLOBAL DEFAULT",
+            "make vs bazel/libonedal_thread.so.4.0: normalized size 535226 -> 535344, above +0%",
+            "make vs bazel/libonedal.a: normalized size 9604926 -> 9604941, above +0%"
+          ],
+          [
+            "make vs bazel/libonedal.so.4.0: normalized size 8357704 -> 8354837",
+            "make vs bazel/libonedal.so.4.0: file differs (10499272 -> 10500888 bytes)",
+            "make vs bazel/libonedal_core.so.4.0: normalized size 97655551 -> 97727454",
+            "make vs bazel/libonedal_core.so.4.0: file differs (109817432 -> 109897096 bytes)",
+            "make vs bazel/libonedal_parameters.so.4.0: normalized size 86308 -> 86559",
+            "make vs bazel/libonedal_parameters.so.4.0: file differs (139384 -> 140000 bytes)",
+            "make vs bazel/libonedal_thread.so.4.0: normalized size 535226 -> 535344",
+            "make vs bazel/libonedal_thread.so.4.0: file differs (794256 -> 794472 bytes)",
+            "make vs bazel/libonedal.a: normalized size 9604926 -> 9604941",
+            "make vs bazel/libonedal.a: file differs (40741558 -> 40729454 bytes)",
+            "make vs bazel/libonedal_core.a: normalized size 57013011 -> 57011707",
+            "make vs bazel/libonedal_core.a: file differs (220928968 -> 220860042 bytes)",
+            "make vs bazel/libonedal_parameters.a: file differs (351634 -> 351190 bytes)",
+            "make vs bazel/libonedal_thread.a: file differs (1328694 -> 1328694 bytes)"
+          ]
+        ],
+        "libraries": {
+          "make": {
+            "libonedal.so.4.0": {
+              "export_count": 3574,
+              "soname": "libonedal.so.4",
+              "needed": [
+                "libm.so.6",
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "normalized_bytes": 8357704,
+              "file_bytes": 10499272,
+              "comment": [
+                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+              ]
+            },
+            "libonedal_core.so.4.0": {
+              "export_count": 7266,
+              "soname": "libonedal_core.so.4",
+              "needed": [
+                "libm.so.6",
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "normalized_bytes": 97655551,
+              "file_bytes": 109817432,
+              "comment": [
+                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+              ]
+            },
+            "libonedal_parameters.so.4.0": {
+              "export_count": 81,
+              "soname": "libonedal_parameters.so.4",
+              "needed": [
+                "libonedal.so.4",
+                "libm.so.6",
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ],
+              "normalized_bytes": 86308,
+              "file_bytes": 139384,
+              "comment": [
+                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+              ]
+            },
+            "libonedal_thread.so.4.0": {
+              "export_count": 72,
+              "soname": "libonedal_thread.so.4",
+              "needed": [
+                "libtbb.so.12",
+                "libtbbmalloc.so.2",
+                "libm.so.6",
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ],
+              "normalized_bytes": 535226,
+              "file_bytes": 794256,
+              "comment": [
+                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+              ]
+            },
+            "libonedal.a": {
+              "normalized_bytes": 9604926,
+              "file_bytes": 40741558,
+              "global_symbols": 13429
+            },
+            "libonedal_core.a": {
+              "normalized_bytes": 57013011,
+              "file_bytes": 220928968,
+              "global_symbols": 57526
+            },
+            "libonedal_parameters.a": {
+              "normalized_bytes": 81394,
+              "file_bytes": 351634,
+              "global_symbols": 213
+            },
+            "libonedal_thread.a": {
+              "normalized_bytes": 485738,
+              "file_bytes": 1328694,
+              "global_symbols": 957
+            }
+          },
+          "bazel": {
+            "libonedal.so.4.0": {
+              "export_count": 3574,
+              "soname": "libonedal.so.4",
+              "needed": [
+                "libstdc++.so.6",
+                "libm.so.6",
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "normalized_bytes": 8354837,
+              "file_bytes": 10500888,
+              "comment": [
+                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+              ]
+            },
+            "libonedal_core.so.4.0": {
+              "export_count": 7266,
+              "soname": "libonedal_core.so.4",
+              "needed": [
+                "libstdc++.so.6",
+                "libm.so.6",
+                "libgcc_s.so.1",
+                "libc.so.6",
+                "ld-linux-x86-64.so.2"
+              ],
+              "normalized_bytes": 97727454,
+              "file_bytes": 109897096,
+              "comment": [
+                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.0 (2026.2.0.20260910)",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+              ]
+            },
+            "libonedal_parameters.so.4.0": {
+              "export_count": 81,
+              "soname": "libonedal_parameters.so.4",
+              "needed": [
+                "libonedal.so.4",
+                "libstdc++.so.6",
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ],
+              "normalized_bytes": 86559,
+              "file_bytes": 140000,
+              "comment": [
+                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+              ]
+            },
+            "libonedal_thread.so.4.0": {
+              "export_count": 69,
+              "soname": "libonedal_thread.so.4",
+              "needed": [
+                "libtbb.so.12",
+                "libtbbmalloc.so.2",
+                "libstdc++.so.6",
+                "libgcc_s.so.1",
+                "libc.so.6"
+              ],
+              "normalized_bytes": 535344,
+              "file_bytes": 794472,
+              "comment": [
+                "GCC: (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+                "Intel(R) oneAPI DPC++/C++ Compiler 2026.2.1 (2026.2.1.20261118)"
+              ]
+            },
+            "libonedal.a": {
+              "normalized_bytes": 9604941,
+              "file_bytes": 40729454,
+              "global_symbols": 13429
+            },
+            "libonedal_core.a": {
+              "normalized_bytes": 57011707,
+              "file_bytes": 220860042,
+              "global_symbols": 57526
+            },
+            "libonedal_parameters.a": {
+              "normalized_bytes": 81394,
+              "file_bytes": 351190,
+              "global_symbols": 213
+            },
+            "libonedal_thread.a": {
+              "normalized_bytes": 485738,
+              "file_bytes": 1328694,
+              "global_symbols": 957
+            }
+          }
+        },
+        "baseline": {
+          "mode": "recorded",
+          "path": "dev/gates/baselines/T0.json"
+        },
         "problems": []
       }
     }

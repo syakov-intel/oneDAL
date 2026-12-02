@@ -1,14 +1,12 @@
 {
  "build_wall_s": {
   "bazel": [
-   32.53,
-   34.57,
-   32.03
+   32.71,
+   32.97
   ],
   "make": [
-   26.66,
-   27.07,
-   27.69
+   27.57,
+   27.31
   ]
  },
  "commands": {
@@ -16,40 +14,50 @@
   "make": "make -f makefile daal oneapi_c PLAT=lnx32e -j<nproc>"
  },
  "conditions": {
-  "epp": [
-   "balance_performance"
-  ],
-  "governors": [
-   "powersave"
-  ],
+  "apt_timers": {
+   "apt-daily-upgrade.timer": "active",
+   "apt-daily.timer": "active"
+  },
+  "epp": {
+   "balance_performance": "0-383"
+  },
+  "foreign_cpus": "0-383",
+  "governors": {
+   "powersave": "0-383"
+  },
+  "irq_default_affinity": "ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff,ffffffff",
   "kernel": "6.8.0-151-generic",
-  "loadavg": "1.48 10.61 23.92 2/6657 1375109",
+  "kubernetes_cpus": "0-383",
+  "loadavg": "55.78 19.03 8.90 2/7375 3971241",
   "no_turbo": "0",
+  "numa_balancing": "1",
+  "own_cgroup": "/user.slice/user-1000.slice/session-2808.scope",
+  "own_cpus": "0-383",
   "services_last_cpu": {
    "calico-node": [
-    17,
-    122,
-    261,
-    261,
-    339,
-    360
+    35,
+    49,
+    75,
+    194,
+    269,
+    361
    ],
    "containerd": [
     46
    ],
    "containerd-shim": [
+    1,
+    38,
     38,
     125,
     173,
-    179,
     229,
-    258,
+    232,
     266,
     269,
     276,
     281,
     297,
-    298,
     304,
     308,
     319,
@@ -65,22 +73,71 @@
     235
    ],
    "kube-controller": [
-    147,
-    162
+    48,
+    179
    ],
    "kube-proxy": [
-    225
+    143
    ],
    "kube-scheduler": [
-    136
+    125
    ],
    "kubelet": [
-    276
+    321
    ]
   },
+  "slice_cpus": {
+   "init.scope": "0-383",
+   "kubepods.slice": "0-383",
+   "onedalbench.slice": null,
+   "system.slice": "0-383",
+   "user.slice": "0-383"
+  },
   "smt_active": "1",
-  "uptime_s": 18546.95,
-  "utc": "2026-11-29T17:54:37Z"
+  "uncore_khz": {
+   "uncore00": [
+    "800000",
+    "2200000"
+   ],
+   "uncore01": [
+    "800000",
+    "2200000"
+   ],
+   "uncore02": [
+    "800000",
+    "2200000"
+   ],
+   "uncore03": [
+    "800000",
+    "2500000"
+   ],
+   "uncore04": [
+    "800000",
+    "2500000"
+   ],
+   "uncore05": [
+    "800000",
+    "2200000"
+   ],
+   "uncore06": [
+    "800000",
+    "2200000"
+   ],
+   "uncore07": [
+    "800000",
+    "2200000"
+   ],
+   "uncore08": [
+    "800000",
+    "2500000"
+   ],
+   "uncore09": [
+    "800000",
+    "2500000"
+   ]
+  },
+  "uptime_s": 218727.36,
+  "utc": "2026-12-02T01:30:58Z"
  },
  "host": {
   "arch": "x86_64",
@@ -93,8 +150,8 @@
   "bazel": "bazel-bin/release/daal/latest/lib/intel64",
   "make": "__release_lnx/daal/latest/lib/intel64"
  },
- "recorded_utc": "2026-11-29T17:58:12Z",
- "sha": "1c9d24d09a766a8e0985570d39cfeaf22a5fb804",
+ "recorded_utc": "2026-12-02T01:33:22Z",
+ "sha": "cf0d7b5794b678e9a1aa449817d467d153a9c20f",
  "toolchain": {
   "MKL": "2026.2.0",
   "TBB": "2023.2.0",
@@ -148,7 +205,7 @@
      "export_count": 3574,
      "exports_sha256": "0565256cd841e9d42c84f1bc0495a770bd4dd1e48386b92b51ce31ea0a91193d",
      "file_bytes": 10500888,
-     "file_sha256": "9265c8d5152434e0655c06bd6cfa82e67e9341cc7beedeec34032f55cf586204",
+     "file_sha256": "5ff51ec657d6e6484e99937b14a572a170724c93fd4720f341c713dc06ca27fc",
      "needed": [
       "libstdc++.so.6",
       "libm.so.6",
@@ -156,11 +213,11 @@
       "libc.so.6",
       "ld-linux-x86-64.so.2"
      ],
-     "normalized_bytes": 8357565,
+     "normalized_bytes": 8354837,
      "rpath": [],
      "runpath": [],
      "soname": "libonedal.so.4",
-     "text": 7717261,
+     "text": 7714533,
      "version_defs": [],
      "version_needs": [
       "ld-linux-x86-64.so.2: GLIBC_2.3",
@@ -324,15 +381,15 @@
    },
    "static": {
     "libonedal.a": {
-     "bss": 21753,
-     "data": 384012,
-     "file_bytes": 40752098,
-     "file_sha256": "c7560faa27610aab37451604f51e523f02bb216bc26b84cfd6fec95387aa229b",
+     "bss": 21625,
+     "data": 383788,
+     "file_bytes": 40729454,
+     "file_sha256": "61f9904e40dbd8c5a728c14864cdd2642d3b1f154083bdc3cc727145584ce5d2",
      "global_symbols": 13429,
      "global_symbols_sha256": "a3ea049680fdb6b3356a8c6e864c49aa068a8e91a5966e2b8273314d9595e1fb",
      "members": 258,
-     "normalized_bytes": 9609689,
-     "text": 9203924
+     "normalized_bytes": 9604941,
+     "text": 9199528
     },
     "libonedal_core.a": {
      "bss": 74659,
@@ -392,19 +449,19 @@
      "dwarf": false,
      "export_count": 3574,
      "exports_sha256": "0565256cd841e9d42c84f1bc0495a770bd4dd1e48386b92b51ce31ea0a91193d",
-     "file_bytes": 10503368,
-     "file_sha256": "7c9a5e37d466c4031041cefcdd5ea7523a69fefcbf92b70cf9b12b89a7bbfa94",
+     "file_bytes": 10499272,
+     "file_sha256": "0172b6e4986d0ec9a9f56ed0b04bd0acde0433777817b26fd6d61e61f669272c",
      "needed": [
       "libm.so.6",
       "libgcc_s.so.1",
       "libc.so.6",
       "ld-linux-x86-64.so.2"
      ],
-     "normalized_bytes": 8360432,
+     "normalized_bytes": 8357704,
      "rpath": [],
      "runpath": [],
      "soname": "libonedal.so.4",
-     "text": 7720000,
+     "text": 7717272,
      "version_defs": [],
      "version_needs": [
       "ld-linux-x86-64.so.2: GLIBC_2.3",
@@ -431,7 +488,7 @@
      "export_count": 7266,
      "exports_sha256": "79f56283071548f865b7a53b40d8fb823cc069b512515947d08c822fa405c8b1",
      "file_bytes": 109817432,
-     "file_sha256": "8fa8da902b9a17535295de00b3bd4bfad4417bf90f37ab5233df8c64ac3d624f",
+     "file_sha256": "cca6dbfb37df8f2eb8156f3ffdd67ccfcca97be46b614ba6d3547fbadf4ab547",
      "needed": [
       "libm.so.6",
       "libgcc_s.so.1",
@@ -528,21 +585,21 @@
    },
    "static": {
     "libonedal.a": {
-     "bss": 21753,
-     "data": 384012,
-     "file_bytes": 40764202,
-     "file_sha256": "1bbb4e5c86e4e4462b7a9acb8a15f6ef094b8aba2727527c9a565decdefad333",
+     "bss": 21625,
+     "data": 383788,
+     "file_bytes": 40741558,
+     "file_sha256": "cb8ea18bbdab51c29b886a433b63e5941e5fbb367b53b8fb075b047f74cbd969",
      "global_symbols": 13429,
      "global_symbols_sha256": "a3ea049680fdb6b3356a8c6e864c49aa068a8e91a5966e2b8273314d9595e1fb",
      "members": 258,
-     "normalized_bytes": 9609674,
-     "text": 9203909
+     "normalized_bytes": 9604926,
+     "text": 9199513
     },
     "libonedal_core.a": {
      "bss": 74659,
      "data": 2115312,
      "file_bytes": 220928968,
-     "file_sha256": "457f0b182c5dd06a1144d7c93c288e628985bf15119ca8db569941e9bb1ab854",
+     "file_sha256": "d6f4775d2ede6b3ce59c66159f316f329f64c0dfb3732f040145cf6c0ffc130d",
      "global_symbols": 57526,
      "global_symbols_sha256": "5e8d69a6aa0c32b99d28e1a4fdc7c9b931f47c0fc3fb42444fc229096b7807ec",
      "members": 1950,

@@ -32,9 +32,9 @@ reason = "Owner decision of 1 Dec 2026 (plan.md B6, D9): gate G is judged on gat
 [[change]]
 path = "dev/gates/baselines/T0.json"
 old = "(absent)"
-new = "709f823aceb37e32282895d8cadc2059ceb1b45fc147189093b9b44ea3d5c499"
-since = "ed9caf50bfd41dce6d6204d136b8f2f859d138790145a6e77d2cc035b1cdff9f"
-reason = "Re-recorded by `x build --repeat 3 --record-baseline` at 1c9d24d09, with the commit's results entries: the three builds were again bit-identical, so the export lists and abidw corpora are unchanged and only the manifest's sha, build times and host conditions moved."
+new = "b26525b4465f9ad04ef9ee2dfc487fb441a2c67606d146e2afffa9f4ef0bcb89"
+since = "709f823aceb37e32282895d8cadc2059ceb1b45fc147189093b9b44ea3d5c499"
+reason = "Rebaseline after dispatcher fix 7d0de1b70 (plan.md B5, explicit): `x build --repeat 2 --record-baseline` at cf0d7b579; the previous baseline, recorded at 1c9d24d09, is `git show b9d3dd86c:dev/gates/baselines/T0.json`. The two builds were bit-identical; export lists, SONAMEs, needs and abidw corpora are unchanged (those files did not change). Only libonedal.so.4.0 and libonedal.a changed bytes (normalized -2728 and -4748 in Make and Bazel), through four objects: covariance compute_ops, PCA train_ops, linear regression train_ops and infer_ops; libonedal_core differs from the old baseline only by the build date makefile.ver embeds. Mean clean build 27.1 -> 27.4 s (Make), 33.0 -> 32.8 s (Bazel)."
 
 [[change]]
 path = "dev/gates/baselines/T0/abi/libonedal.so.4.0.abi"
