@@ -4,7 +4,7 @@
     {
       "gate": "build",
       "status": "passed",
-      "sha": "80c862d7c5c766f325587245e5b70bb8eb8abb4d",
+      "sha": "484f2f546eb2144d2d12a8a4ea5e6ba91beffcbc",
       "dirty": false,
       "toolchain": {
         "python": "3.12.3",
@@ -35,7 +35,7 @@
         "oneDPL": "2022.14.0"
       },
       "exit_code": 0,
-      "created_utc": "2026-12-02T15:59:35Z",
+      "created_utc": "2026-12-02T16:29:10Z",
       "data": {
         "jobs": 384,
         "repeat": 3,
@@ -104,8 +104,8 @@
           },
           "no_turbo": "0",
           "smt_active": "1",
-          "loadavg": "9.25 13.42 33.21 3/6880 3445305",
-          "uptime_s": 270616.36,
+          "loadavg": "11.71 17.81 36.71 1/6701 3831117",
+          "uptime_s": 272396.23,
           "kernel": "6.8.0-151-generic",
           "kubernetes_cpus": "0-383",
           "apt_timers": {
@@ -121,17 +121,17 @@
             "kubepods.slice": "0-383",
             "onedalbench.slice": null
           },
-          "own_cgroup": "/user.slice/user-1000.slice/session-4340.scope",
+          "own_cgroup": "/user.slice/user-1000.slice/session-4428.scope",
           "own_cpus": "0-383",
           "foreign_cpus": "0-383",
           "services_last_cpu": {
             "calico-node": [
               10,
-              23,
-              45,
-              228,
-              264,
-              278
+              40,
+              128,
+              190,
+              352,
+              362
             ],
             "containerd": [
               46
@@ -139,11 +139,11 @@
             "containerd-shim": [
               11,
               38,
-              77,
+              108,
               125,
-              144,
               173,
               229,
+              237,
               266,
               269,
               276,
@@ -164,20 +164,20 @@
               235
             ],
             "kube-controller": [
-              67,
-              71
+              93,
+              195
             ],
             "kube-proxy": [
-              215
+              216
             ],
             "kube-scheduler": [
-              176
+              203
             ],
             "kubelet": [
-              329
+              174
             ]
           },
-          "utc": "2026-12-02T15:55:47Z"
+          "utc": "2026-12-02T16:25:27Z"
         },
         "abidiff_status": {
           "self": {
@@ -237,136 +237,136 @@
             "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e RUST_BACKEND=no -j384",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 28.91,
-            "max_rss_kib": 1001916,
-            "tree_rss_peak_kib": 59250304,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/make-1.log"
+            "wall_s": 27.47,
+            "max_rss_kib": 1005024,
+            "tree_rss_peak_kib": 59395280,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/make-1.log"
           },
           {
             "name": "bazel-clean-1",
             "cmd": "bazel clean",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 4.55,
+            "wall_s": 4.62,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15156,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/bazel-1.log"
+            "tree_rss_peak_kib": 15164,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/bazel-1.log"
           },
           {
             "name": "bazel-shutdown-1",
             "cmd": "bazel shutdown",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.7,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 15336,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/bazel-1.log"
+            "wall_s": 0.69,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 15324,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/bazel-1.log"
           },
           {
             "name": "bazel-1",
             "cmd": "bazel build //:release --release_dpc=false --rust_backend=false",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 36.73,
+            "wall_s": 36.33,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 61615708,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/bazel-1.log"
+            "tree_rss_peak_kib": 64274932,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/bazel-1.log"
           },
           {
             "name": "make-2",
             "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e RUST_BACKEND=no -j384",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 27.05,
-            "max_rss_kib": 1007152,
-            "tree_rss_peak_kib": 57809420,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/make-2.log"
+            "wall_s": 27.96,
+            "max_rss_kib": 1005616,
+            "tree_rss_peak_kib": 60521432,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/make-2.log"
           },
           {
             "name": "bazel-clean-2",
             "cmd": "bazel clean",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 4.82,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 15072,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/bazel-2.log"
+            "wall_s": 4.58,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 15120,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/bazel-2.log"
           },
           {
             "name": "bazel-shutdown-2",
             "cmd": "bazel shutdown",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.57,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15076,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/bazel-2.log"
+            "wall_s": 0.58,
+            "max_rss_kib": 9216,
+            "tree_rss_peak_kib": 14964,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/bazel-2.log"
           },
           {
             "name": "bazel-2",
             "cmd": "bazel build //:release --release_dpc=false --rust_backend=false",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 34.94,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 63847388,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/bazel-2.log"
+            "wall_s": 32.7,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 61678396,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/bazel-2.log"
           },
           {
             "name": "make-3",
             "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e RUST_BACKEND=no -j384",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 27.75,
-            "max_rss_kib": 1007860,
-            "tree_rss_peak_kib": 60517772,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/make-3.log"
+            "wall_s": 28.17,
+            "max_rss_kib": 1008176,
+            "tree_rss_peak_kib": 60547644,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/make-3.log"
           },
           {
             "name": "bazel-clean-3",
             "cmd": "bazel clean",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 4.8,
+            "wall_s": 4.43,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15148,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/bazel-3.log"
+            "tree_rss_peak_kib": 15200,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/bazel-3.log"
           },
           {
             "name": "bazel-shutdown-3",
             "cmd": "bazel shutdown",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.58,
+            "wall_s": 0.55,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 14912,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/bazel-3.log"
+            "tree_rss_peak_kib": 15336,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/bazel-3.log"
           },
           {
             "name": "bazel-3",
             "cmd": "bazel build //:release --release_dpc=false --rust_backend=false",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 33.98,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 60486340,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T155546Z/bazel-3.log"
+            "wall_s": 31.66,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 60879136,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-20261202T162526Z/bazel-3.log"
           }
         ],
         "wall_s": {
           "make": {
             "n": 3,
-            "mean": 27.9,
-            "min": 27.05,
-            "max": 28.91,
-            "stdev": 0.94
+            "mean": 27.87,
+            "min": 27.47,
+            "max": 28.17,
+            "stdev": 0.36
           },
           "bazel": {
             "n": 3,
-            "mean": 35.22,
-            "min": 33.98,
-            "max": 36.73,
-            "stdev": 1.4
+            "mean": 33.56,
+            "min": 31.66,
+            "max": 36.33,
+            "stdev": 2.45
           }
         },
         "host_after": {
@@ -420,8 +420,8 @@
           },
           "no_turbo": "0",
           "smt_active": "1",
-          "loadavg": "100.73 66.67 50.90 5/7456 3534570",
-          "uptime_s": 270844.04,
+          "loadavg": "128.18 76.02 56.00 42/7417 3920088",
+          "uptime_s": 272618.71,
           "kernel": "6.8.0-151-generic",
           "kubernetes_cpus": "0-383",
           "apt_timers": {
@@ -437,17 +437,17 @@
             "kubepods.slice": "0-383",
             "onedalbench.slice": null
           },
-          "own_cgroup": "/user.slice/user-1000.slice/session-4340.scope",
+          "own_cgroup": "/user.slice/user-1000.slice/session-4428.scope",
           "own_cpus": "0-383",
           "foreign_cpus": "0-383",
           "services_last_cpu": {
             "calico-node": [
               10,
-              23,
-              45,
-              228,
-              330,
-              352
+              40,
+              128,
+              190,
+              352,
+              362
             ],
             "containerd": [
               46
@@ -455,16 +455,16 @@
             "containerd-shim": [
               11,
               38,
-              119,
               125,
               173,
               229,
-              233,
+              244,
               266,
               269,
               276,
               281,
               297,
+              301,
               304,
               308,
               319,
@@ -480,20 +480,27 @@
               235
             ],
             "kube-controller": [
-              67,
-              215
+              199,
+              373
             ],
             "kube-proxy": [
-              23
+              270
             ],
             "kube-scheduler": [
-              200
+              12
             ],
             "kubelet": [
-              3
+              174
             ]
           },
-          "utc": "2026-12-02T15:59:35Z"
+          "utc": "2026-12-02T16:29:09Z"
+        },
+        "other_release": {
+          "path": "__release_lnx_rust",
+          "files_before": 1002,
+          "files_after": 1002,
+          "sha256_before": "a8a722cad251f3494e44825ebe792bfab6b5e94ee673cbd08f9fe561b13c7150",
+          "sha256_after": "a8a722cad251f3494e44825ebe792bfab6b5e94ee673cbd08f9fe561b13c7150"
         },
         "reproducible": {
           "problems": [],
@@ -737,7 +744,7 @@
     {
       "gate": "test",
       "status": "passed",
-      "sha": "80c862d7c5c766f325587245e5b70bb8eb8abb4d",
+      "sha": "484f2f546eb2144d2d12a8a4ea5e6ba91beffcbc",
       "dirty": false,
       "toolchain": {
         "python": "3.12.3",
@@ -768,7 +775,7 @@
         "oneDPL": "2022.14.0"
       },
       "exit_code": 0,
-      "created_utc": "2026-12-02T16:04:43Z",
+      "created_utc": "2026-12-02T16:34:21Z",
       "data": {
         "bazel": {
           "covariance": {
@@ -784,8 +791,8 @@
           "pca": {
             "tests": {
               "//cpp/oneapi/dal/algo/pca:test_spmd_host": "PASSED",
-              "//cpp/oneapi/dal/algo/pca:test_badarg_host": "PASSED",
               "//cpp/oneapi/dal/algo/pca:test_overflow_host": "PASSED",
+              "//cpp/oneapi/dal/algo/pca:test_badarg_host": "PASSED",
               "//cpp/oneapi/dal/algo/pca:test_serialization_host": "PASSED",
               "//cpp/oneapi/dal/algo/pca:test_batch_host": "PASSED",
               "//cpp/oneapi/dal/algo/pca:test_train_parameters_host": "PASSED",
@@ -828,7 +835,7 @@
         },
         "rust_backend": false,
         "release": {
-          "sha": "80c862d7c5c766f325587245e5b70bb8eb8abb4d",
+          "sha": "484f2f546eb2144d2d12a8a4ea5e6ba91beffcbc",
           "changes": [],
           "rust_backend": false,
           "libraries": {
@@ -901,8 +908,8 @@
           },
           "no_turbo": "0",
           "smt_active": "1",
-          "loadavg": "100.73 66.67 50.90 3/7452 3534775",
-          "uptime_s": 270846.51,
+          "loadavg": "118.15 74.80 55.71 3/7415 3920292",
+          "uptime_s": 272621.37,
           "kernel": "6.8.0-151-generic",
           "kubernetes_cpus": "0-383",
           "apt_timers": {
@@ -918,17 +925,17 @@
             "kubepods.slice": "0-383",
             "onedalbench.slice": null
           },
-          "own_cgroup": "/user.slice/user-1000.slice/session-4340.scope",
+          "own_cgroup": "/user.slice/user-1000.slice/session-4428.scope",
           "own_cpus": "0-383",
           "foreign_cpus": "0-383",
           "services_last_cpu": {
             "calico-node": [
               10,
-              23,
-              45,
-              228,
-              330,
-              352
+              40,
+              128,
+              190,
+              352,
+              362
             ],
             "containerd": [
               46
@@ -936,16 +943,16 @@
             "containerd-shim": [
               11,
               38,
-              119,
               125,
               173,
               229,
-              233,
+              244,
               266,
               269,
               276,
               281,
               297,
+              301,
               304,
               308,
               319,
@@ -961,20 +968,20 @@
               235
             ],
             "kube-controller": [
-              68,
-              219
+              199,
+              373
             ],
             "kube-proxy": [
-              23
+              270
             ],
             "kube-scheduler": [
-              200
+              12
             ],
             "kubelet": [
-              251
+              174
             ]
           },
-          "utc": "2026-12-02T15:59:37Z"
+          "utc": "2026-12-02T16:29:12Z"
         },
         "no_rust": {
           "stubs": "__work_t0/no-rust",
@@ -991,53 +998,53 @@
         "commands": [
           {
             "name": "bazel-test-covariance",
-            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=false --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T155936Z/bep-covariance.json //cpp/oneapi/dal/algo/covariance:tests",
+            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=false --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T162911Z/bep-covariance.json //cpp/oneapi/dal/algo/covariance:tests",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 25.05,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 15232,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T155936Z/bazel-test-covariance.log"
+            "wall_s": 24.7,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 15224,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T162911Z/bazel-test-covariance.log"
           },
           {
             "name": "bazel-test-pca",
-            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=false --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T155936Z/bep-pca.json //cpp/oneapi/dal/algo/pca:tests",
+            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=false --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T162911Z/bep-pca.json //cpp/oneapi/dal/algo/pca:tests",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 18.86,
+            "wall_s": 18.45,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15220,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T155936Z/bazel-test-pca.log"
+            "tree_rss_peak_kib": 15252,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T162911Z/bazel-test-pca.log"
           },
           {
             "name": "bazel-test-dispatcher",
-            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=false --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T155936Z/bep-dispatcher.json //cpp/oneapi/dal:private_tests",
+            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=false --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T162911Z/bep-dispatcher.json //cpp/oneapi/dal:private_tests",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 2.95,
+            "wall_s": 2.89,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15228,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T155936Z/bazel-test-dispatcher.log"
+            "tree_rss_peak_kib": 15180,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T162911Z/bazel-test-dispatcher.log"
           },
           {
             "name": "smoke-daal/cpp",
             "cmd": ".ci/scripts/test.sh --test-kind examples --build-dir __release_lnx --compiler icx --build-system cmake --interface daal/cpp",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 161.18,
-            "max_rss_kib": 1136640,
-            "tree_rss_peak_kib": 19099460,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T155936Z/smoke-daal-cpp.log"
+            "wall_s": 165.44,
+            "max_rss_kib": 1096704,
+            "tree_rss_peak_kib": 19907668,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T162911Z/smoke-daal-cpp.log"
           },
           {
             "name": "smoke-oneapi/cpp",
             "cmd": ".ci/scripts/test.sh --test-kind examples --build-dir __release_lnx --compiler icx --build-system cmake --interface oneapi/cpp",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 96.95,
-            "max_rss_kib": 1102848,
-            "tree_rss_peak_kib": 11744748,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T155936Z/smoke-oneapi-cpp.log"
+            "wall_s": 96.52,
+            "max_rss_kib": 1118208,
+            "tree_rss_peak_kib": 11984628,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-20261202T162911Z/smoke-oneapi-cpp.log"
           }
         ],
         "bazel_compilers": [
@@ -1096,8 +1103,8 @@
           },
           "no_turbo": "0",
           "smt_active": "1",
-          "loadavg": "22.65 62.21 56.65 1/6922 3614657",
-          "uptime_s": 271152.24,
+          "loadavg": "61.52 76.65 63.95 1/6735 3998368",
+          "uptime_s": 272930.05,
           "kernel": "6.8.0-151-generic",
           "kubernetes_cpus": "0-383",
           "apt_timers": {
@@ -1113,17 +1120,17 @@
             "kubepods.slice": "0-383",
             "onedalbench.slice": null
           },
-          "own_cgroup": "/user.slice/user-1000.slice/session-4340.scope",
+          "own_cgroup": "/user.slice/user-1000.slice/session-4428.scope",
           "own_cpus": "0-383",
           "foreign_cpus": "0-383",
           "services_last_cpu": {
             "calico-node": [
               10,
-              45,
-              97,
+              40,
               128,
-              228,
-              352
+              170,
+              352,
+              362
             ],
             "containerd": [
               46
@@ -1131,11 +1138,10 @@
             "containerd-shim": [
               11,
               38,
-              120,
               125,
               173,
               229,
-              237,
+              246,
               266,
               269,
               276,
@@ -1143,6 +1149,7 @@
               297,
               304,
               308,
+              311,
               319,
               327,
               344,
@@ -1156,20 +1163,20 @@
               235
             ],
             "kube-controller": [
-              67,
-              92
+              130,
+              189
             ],
             "kube-proxy": [
-              199
+              270
             ],
             "kube-scheduler": [
-              283
+              361
             ],
             "kubelet": [
               174
             ]
           },
-          "utc": "2026-12-02T16:04:43Z"
+          "utc": "2026-12-02T16:34:21Z"
         },
         "problems": []
       }
@@ -1177,7 +1184,7 @@
     {
       "gate": "build-rust",
       "status": "passed",
-      "sha": "80c862d7c5c766f325587245e5b70bb8eb8abb4d",
+      "sha": "484f2f546eb2144d2d12a8a4ea5e6ba91beffcbc",
       "dirty": false,
       "toolchain": {
         "python": "3.12.3",
@@ -1208,7 +1215,7 @@
         "oneDPL": "2022.14.0"
       },
       "exit_code": 0,
-      "created_utc": "2026-12-02T16:08:31Z",
+      "created_utc": "2026-12-02T16:38:10Z",
       "data": {
         "jobs": 384,
         "repeat": 3,
@@ -1280,8 +1287,8 @@
           },
           "no_turbo": "0",
           "smt_active": "1",
-          "loadavg": "51.99 67.63 58.44 6/6927 3614910",
-          "uptime_s": 271154.17,
+          "loadavg": "61.52 76.65 63.95 2/6735 3998563",
+          "uptime_s": 272931.8,
           "kernel": "6.8.0-151-generic",
           "kubernetes_cpus": "0-383",
           "apt_timers": {
@@ -1297,17 +1304,17 @@
             "kubepods.slice": "0-383",
             "onedalbench.slice": null
           },
-          "own_cgroup": "/user.slice/user-1000.slice/session-4340.scope",
+          "own_cgroup": "/user.slice/user-1000.slice/session-4428.scope",
           "own_cpus": "0-383",
           "foreign_cpus": "0-383",
           "services_last_cpu": {
             "calico-node": [
               10,
-              45,
-              97,
+              40,
               128,
-              228,
-              352
+              170,
+              352,
+              362
             ],
             "containerd": [
               46
@@ -1315,11 +1322,10 @@
             "containerd-shim": [
               11,
               38,
-              120,
               125,
               173,
               229,
-              237,
+              246,
               266,
               269,
               276,
@@ -1327,6 +1333,7 @@
               297,
               304,
               308,
+              311,
               319,
               327,
               344,
@@ -1340,20 +1347,20 @@
               235
             ],
             "kube-controller": [
-              67,
-              92
+              11,
+              130
             ],
             "kube-proxy": [
-              199
+              270
             ],
             "kube-scheduler": [
-              283
+              361
             ],
             "kubelet": [
               174
             ]
           },
-          "utc": "2026-12-02T16:04:45Z"
+          "utc": "2026-12-02T16:34:22Z"
         },
         "abidiff_status": {
           "self": {
@@ -1404,7 +1411,7 @@
             {
               "make": {
                 "object": {
-                  "path": "__work_rust/md/lnx32e/rust/onedal_rs.o",
+                  "path": "__work/md/lnx32e_rust/rust/onedal_rs.o",
                   "sha256": "ad3cf079240f0fb471cc044b24719be9e6d3dad247835496894dc4d7eb758908"
                 },
                 "offsets": {
@@ -1426,7 +1433,7 @@
             {
               "make": {
                 "object": {
-                  "path": "__work_rust/md/lnx32e/rust/onedal_rs.o",
+                  "path": "__work/md/lnx32e_rust/rust/onedal_rs.o",
                   "sha256": "ad3cf079240f0fb471cc044b24719be9e6d3dad247835496894dc4d7eb758908"
                 },
                 "offsets": {
@@ -1448,7 +1455,7 @@
             {
               "make": {
                 "object": {
-                  "path": "__work_rust/md/lnx32e/rust/onedal_rs.o",
+                  "path": "__work/md/lnx32e_rust/rust/onedal_rs.o",
                   "sha256": "ad3cf079240f0fb471cc044b24719be9e6d3dad247835496894dc4d7eb758908"
                 },
                 "offsets": {
@@ -1478,7 +1485,7 @@
             "wall_s": 0.02,
             "max_rss_kib": 33792,
             "tree_rss_peak_kib": 0,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/rustfmt.log"
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/rustfmt.log"
           },
           {
             "name": "clippy",
@@ -1487,18 +1494,18 @@
             "exit_code": 0,
             "wall_s": 0.04,
             "max_rss_kib": 79872,
-            "tree_rss_peak_kib": 1624,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/clippy.log"
+            "tree_rss_peak_kib": 0,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/clippy.log"
           },
           {
             "name": "make-1",
             "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e RUST_BACKEND=yes -j384",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 28.46,
-            "max_rss_kib": 1007248,
-            "tree_rss_peak_kib": 59801668,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/make-1.log"
+            "wall_s": 27.82,
+            "max_rss_kib": 1006748,
+            "tree_rss_peak_kib": 59071916,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/make-1.log"
           },
           {
             "name": "bazel-clean-1",
@@ -1507,8 +1514,8 @@
             "exit_code": 0,
             "wall_s": 4.39,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15140,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/bazel-1.log"
+            "tree_rss_peak_kib": 15184,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/bazel-1.log"
           },
           {
             "name": "bazel-shutdown-1",
@@ -1517,78 +1524,78 @@
             "exit_code": 0,
             "wall_s": 0.68,
             "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 15316,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/bazel-1.log"
+            "tree_rss_peak_kib": 15376,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/bazel-1.log"
           },
           {
             "name": "bazel-1",
             "cmd": "bazel build //:release --release_dpc=false --rust_backend=true",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 33.88,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 62370948,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/bazel-1.log"
+            "wall_s": 33.48,
+            "max_rss_kib": 9216,
+            "tree_rss_peak_kib": 63489688,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/bazel-1.log"
           },
           {
             "name": "make-2",
             "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e RUST_BACKEND=yes -j384",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 28.15,
-            "max_rss_kib": 1005336,
-            "tree_rss_peak_kib": 59126200,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/make-2.log"
+            "wall_s": 27.77,
+            "max_rss_kib": 1007160,
+            "tree_rss_peak_kib": 58647436,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/make-2.log"
           },
           {
             "name": "bazel-clean-2",
             "cmd": "bazel clean",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 4.42,
+            "wall_s": 4.88,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15160,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/bazel-2.log"
+            "tree_rss_peak_kib": 15092,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/bazel-2.log"
           },
           {
             "name": "bazel-shutdown-2",
             "cmd": "bazel shutdown",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.57,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 15104,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/bazel-2.log"
+            "wall_s": 0.58,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 15092,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/bazel-2.log"
           },
           {
             "name": "bazel-2",
             "cmd": "bazel build //:release --release_dpc=false --rust_backend=true",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 30.74,
+            "wall_s": 33.6,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 61927668,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/bazel-2.log"
+            "tree_rss_peak_kib": 61686560,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/bazel-2.log"
           },
           {
             "name": "make-3",
             "cmd": "make -f makefile daal oneapi_c PLAT=lnx32e RUST_BACKEND=yes -j384",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 28.81,
-            "max_rss_kib": 1004380,
-            "tree_rss_peak_kib": 58928716,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/make-3.log"
+            "wall_s": 28.68,
+            "max_rss_kib": 1007460,
+            "tree_rss_peak_kib": 60121744,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/make-3.log"
           },
           {
             "name": "bazel-clean-3",
             "cmd": "bazel clean",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 4.86,
-            "max_rss_kib": 9216,
-            "tree_rss_peak_kib": 15164,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/bazel-3.log"
+            "wall_s": 4.89,
+            "max_rss_kib": 12288,
+            "tree_rss_peak_kib": 15156,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/bazel-3.log"
           },
           {
             "name": "bazel-shutdown-3",
@@ -1596,35 +1603,35 @@
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
             "wall_s": 0.57,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15116,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/bazel-3.log"
+            "max_rss_kib": 9216,
+            "tree_rss_peak_kib": 15148,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/bazel-3.log"
           },
           {
             "name": "bazel-3",
             "cmd": "bazel build //:release --release_dpc=false --rust_backend=true",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 34.34,
+            "wall_s": 34.33,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 62857764,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T160444Z/bazel-3.log"
+            "tree_rss_peak_kib": 62280652,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/build-rust-20261202T163422Z/bazel-3.log"
           }
         ],
         "wall_s": {
           "make": {
             "n": 3,
-            "mean": 28.47,
-            "min": 28.15,
-            "max": 28.81,
-            "stdev": 0.33
+            "mean": 28.09,
+            "min": 27.77,
+            "max": 28.68,
+            "stdev": 0.51
           },
           "bazel": {
             "n": 3,
-            "mean": 32.99,
-            "min": 30.74,
-            "max": 34.34,
-            "stdev": 1.96
+            "mean": 33.8,
+            "min": 33.48,
+            "max": 34.33,
+            "stdev": 0.46
           }
         },
         "host_after": {
@@ -1678,8 +1685,8 @@
           },
           "no_turbo": "0",
           "smt_active": "1",
-          "loadavg": "160.89 99.93 72.50 1/7610 3704527",
-          "uptime_s": 271377.73,
+          "loadavg": "114.66 103.73 78.19 9/7490 4087751",
+          "uptime_s": 273156.93,
           "kernel": "6.8.0-151-generic",
           "kubernetes_cpus": "0-383",
           "apt_timers": {
@@ -1695,17 +1702,17 @@
             "kubepods.slice": "0-383",
             "onedalbench.slice": null
           },
-          "own_cgroup": "/user.slice/user-1000.slice/session-4340.scope",
+          "own_cgroup": "/user.slice/user-1000.slice/session-4428.scope",
           "own_cpus": "0-383",
           "foreign_cpus": "0-383",
           "services_last_cpu": {
             "calico-node": [
-              2,
               10,
-              45,
-              128,
-              190,
-              352
+              40,
+              170,
+              198,
+              352,
+              377
             ],
             "containerd": [
               46
@@ -1713,17 +1720,17 @@
             "containerd-shim": [
               11,
               38,
-              105,
               125,
               173,
+              173,
               229,
-              251,
               266,
               269,
               276,
               281,
               297,
               304,
+              308,
               308,
               319,
               327,
@@ -1738,20 +1745,27 @@
               235
             ],
             "kube-controller": [
-              128,
-              376
+              202,
+              335
             ],
             "kube-proxy": [
-              199
+              270
             ],
             "kube-scheduler": [
-              283
+              361
             ],
             "kubelet": [
               174
             ]
           },
-          "utc": "2026-12-02T16:08:28Z"
+          "utc": "2026-12-02T16:38:08Z"
+        },
+        "other_release": {
+          "path": "__release_lnx",
+          "files_before": 1002,
+          "files_after": 1002,
+          "sha256_before": "6465abc179923dafa52e85b1558461e808b3f679ee3de3b9ca9e1b8b1ab3a948",
+          "sha256_after": "6465abc179923dafa52e85b1558461e808b3f679ee3de3b9ca9e1b8b1ab3a948"
         },
         "reproducible": {
           "problems": [],
@@ -2015,7 +2029,7 @@
     {
       "gate": "test-rust",
       "status": "passed",
-      "sha": "80c862d7c5c766f325587245e5b70bb8eb8abb4d",
+      "sha": "484f2f546eb2144d2d12a8a4ea5e6ba91beffcbc",
       "dirty": false,
       "toolchain": {
         "python": "3.12.3",
@@ -2046,7 +2060,7 @@
         "oneDPL": "2022.14.0"
       },
       "exit_code": 0,
-      "created_utc": "2026-12-02T16:13:36Z",
+      "created_utc": "2026-12-02T16:43:18Z",
       "data": {
         "bazel": {
           "covariance": {
@@ -2106,7 +2120,7 @@
         },
         "rust_backend": true,
         "release": {
-          "sha": "80c862d7c5c766f325587245e5b70bb8eb8abb4d",
+          "sha": "484f2f546eb2144d2d12a8a4ea5e6ba91beffcbc",
           "changes": [],
           "rust_backend": true,
           "libraries": {
@@ -2179,8 +2193,8 @@
           },
           "no_turbo": "0",
           "smt_active": "1",
-          "loadavg": "148.25 98.32 72.13 3/7610 3704786",
-          "uptime_s": 271382.45,
+          "loadavg": "105.72 102.06 77.78 1/7476 4087996",
+          "uptime_s": 273161.63,
           "kernel": "6.8.0-151-generic",
           "kubernetes_cpus": "0-383",
           "apt_timers": {
@@ -2196,17 +2210,17 @@
             "kubepods.slice": "0-383",
             "onedalbench.slice": null
           },
-          "own_cgroup": "/user.slice/user-1000.slice/session-4340.scope",
+          "own_cgroup": "/user.slice/user-1000.slice/session-4428.scope",
           "own_cpus": "0-383",
           "foreign_cpus": "0-383",
           "services_last_cpu": {
             "calico-node": [
-              2,
               10,
-              45,
-              128,
-              190,
-              352
+              40,
+              170,
+              199,
+              352,
+              377
             ],
             "containerd": [
               46
@@ -2214,17 +2228,17 @@
             "containerd-shim": [
               11,
               38,
-              105,
               125,
               173,
+              173,
               229,
-              251,
               266,
               269,
               276,
               281,
               297,
               304,
+              308,
               308,
               319,
               327,
@@ -2239,20 +2253,20 @@
               235
             ],
             "kube-controller": [
-              160,
-              376
+              202,
+              335
             ],
             "kube-proxy": [
-              199
+              270
             ],
             "kube-scheduler": [
-              283
+              361
             ],
             "kubelet": [
               174
             ]
           },
-          "utc": "2026-12-02T16:08:33Z"
+          "utc": "2026-12-02T16:38:12Z"
         },
         "no_rust": {
           "stubs": "__work_t0/no-rust",
@@ -2269,63 +2283,63 @@
         "commands": [
           {
             "name": "bazel-test-covariance",
-            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=true --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/bep-covariance.json //cpp/oneapi/dal/algo/covariance:tests",
+            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=true --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/bep-covariance.json //cpp/oneapi/dal/algo/covariance:tests",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 20.45,
+            "wall_s": 20.63,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15220,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/bazel-test-covariance.log"
+            "tree_rss_peak_kib": 15256,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/bazel-test-covariance.log"
           },
           {
             "name": "bazel-test-pca",
-            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=true --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/bep-pca.json //cpp/oneapi/dal/algo/pca:tests",
+            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=true --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/bep-pca.json //cpp/oneapi/dal/algo/pca:tests",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 19.19,
-            "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15224,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/bazel-test-pca.log"
+            "wall_s": 18.28,
+            "max_rss_kib": 9216,
+            "tree_rss_peak_kib": 15216,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/bazel-test-pca.log"
           },
           {
             "name": "bazel-test-dispatcher",
-            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=true --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/bep-dispatcher.json //cpp/oneapi/dal:private_tests",
+            "cmd": "bazel test --config=host --cpu=avx2 --test_output=errors --rust_backend=true --build_event_json_file=/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/bep-dispatcher.json //cpp/oneapi/dal:private_tests",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 2.97,
+            "wall_s": 2.81,
             "max_rss_kib": 12288,
-            "tree_rss_peak_kib": 15188,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/bazel-test-dispatcher.log"
+            "tree_rss_peak_kib": 15212,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/bazel-test-dispatcher.log"
           },
           {
             "name": "smoke-daal/cpp",
             "cmd": ".ci/scripts/test.sh --test-kind examples --build-dir __release_lnx_rust --compiler icx --build-system cmake --interface daal/cpp",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 162.74,
-            "max_rss_kib": 1105920,
-            "tree_rss_peak_kib": 19702164,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/smoke-daal-cpp.log"
+            "wall_s": 165.2,
+            "max_rss_kib": 1124352,
+            "tree_rss_peak_kib": 19646860,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/smoke-daal-cpp.log"
           },
           {
             "name": "smoke-oneapi/cpp",
             "cmd": ".ci/scripts/test.sh --test-kind examples --build-dir __release_lnx_rust --compiler icx --build-system cmake --interface oneapi/cpp",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 95.42,
-            "max_rss_kib": 1099776,
-            "tree_rss_peak_kib": 11114152,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/smoke-oneapi-cpp.log"
+            "wall_s": 96.44,
+            "max_rss_kib": 1084416,
+            "tree_rss_peak_kib": 10670508,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/smoke-oneapi-cpp.log"
           },
           {
             "name": "probe-static-build",
             "cmd": "cc -I /home/sdp/onedal-rust/src/oneDAL/rust/ffi/include /home/sdp/onedal-rust/src/oneDAL/dev/gates/link/probe_static.c /home/sdp/onedal-rust/src/oneDAL/__release_lnx_rust/daal/latest/lib/intel64/libonedal_core.a -o /home/sdp/onedal-rust/src/oneDAL/__work_t0/link/probe_static",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.09,
+            "wall_s": 0.08,
             "max_rss_kib": 33792,
-            "tree_rss_peak_kib": 4800,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/probe-static-build.log"
+            "tree_rss_peak_kib": 4808,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/probe-static-build.log"
           },
           {
             "name": "probe-static-run",
@@ -2335,57 +2349,57 @@
             "wall_s": 0.0,
             "max_rss_kib": 0,
             "tree_rss_peak_kib": 0,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/probe-static-run.log"
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/probe-static-run.log"
           },
           {
             "name": "probe-user-so-build",
             "cmd": "cc -fPIC -shared -DONEDAL_RS_API= -I /home/sdp/onedal-rust/src/oneDAL/rust/ffi/include /home/sdp/onedal-rust/src/oneDAL/dev/gates/link/probe_static.c /home/sdp/onedal-rust/src/oneDAL/__release_lnx_rust/daal/latest/lib/intel64/libonedal_core.a -o /home/sdp/onedal-rust/src/oneDAL/__work_t0/link/libuser_probe.so",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.09,
+            "wall_s": 0.08,
             "max_rss_kib": 33792,
-            "tree_rss_peak_kib": 4796,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/probe-user-so-build.log"
+            "tree_rss_peak_kib": 4800,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/probe-user-so-build.log"
           },
           {
             "name": "probe-shared-build",
             "cmd": "c++ -I /home/sdp/onedal-rust/src/oneDAL/rust/ffi/include /home/sdp/onedal-rust/src/oneDAL/dev/gates/link/probe_shared.cpp -ldl -o /home/sdp/onedal-rust/src/oneDAL/__work_t0/link/probe_shared",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.07,
+            "wall_s": 0.06,
             "max_rss_kib": 24576,
-            "tree_rss_peak_kib": 4800,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/probe-shared-build.log"
+            "tree_rss_peak_kib": 4804,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/probe-shared-build.log"
           },
           {
             "name": "probe-shared-run",
             "cmd": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/link/probe_shared /home/sdp/onedal-rust/src/oneDAL/__release_lnx_rust/daal/latest/lib/intel64/libonedal_thread.so.4.0 /home/sdp/onedal-rust/src/oneDAL/__release_lnx_rust/daal/latest/lib/intel64/libonedal_core.so.4.0 00000000016fe0c0",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.49,
+            "wall_s": 0.47,
             "max_rss_kib": 6144,
-            "tree_rss_peak_kib": 7480,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/probe-shared-run.log"
+            "tree_rss_peak_kib": 7484,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/probe-shared-run.log"
           },
           {
             "name": "user-rust-build",
             "cmd": "rustc --edition=2024 --crate-type=staticlib -Copt-level=2 --print native-static-libs -o /home/sdp/onedal-rust/src/oneDAL/__work_t0/link/libuser_rs.a /home/sdp/onedal-rust/src/oneDAL/dev/gates/link/user_rs.rs",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.1,
+            "wall_s": 0.09,
             "max_rss_kib": 101376,
-            "tree_rss_peak_kib": 84432,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/user-rust-build.log"
+            "tree_rss_peak_kib": 84164,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/user-rust-build.log"
           },
           {
             "name": "user-user-first-build",
             "cmd": "c++ -I /home/sdp/onedal-rust/src/oneDAL/rust/ffi/include /home/sdp/onedal-rust/src/oneDAL/dev/gates/link/user_main.cpp /home/sdp/onedal-rust/src/oneDAL/__work_t0/link/libuser_rs.a /home/sdp/onedal-rust/src/oneDAL/__release_lnx_rust/daal/latest/lib/intel64/libonedal_core.a -lgcc_s -lutil -lrt -lpthread -lm -ldl -lc -o /home/sdp/onedal-rust/src/oneDAL/__work_t0/link/user_user-first",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.16,
+            "wall_s": 0.14,
             "max_rss_kib": 89088,
-            "tree_rss_peak_kib": 4804,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/user-user-first-build.log"
+            "tree_rss_peak_kib": 4808,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/user-user-first-build.log"
           },
           {
             "name": "user-user-first-run",
@@ -2395,17 +2409,17 @@
             "wall_s": 0.0,
             "max_rss_kib": 0,
             "tree_rss_peak_kib": 0,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/user-user-first-run.log"
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/user-user-first-run.log"
           },
           {
             "name": "user-core-first-build",
             "cmd": "c++ -I /home/sdp/onedal-rust/src/oneDAL/rust/ffi/include /home/sdp/onedal-rust/src/oneDAL/dev/gates/link/user_main.cpp /home/sdp/onedal-rust/src/oneDAL/__release_lnx_rust/daal/latest/lib/intel64/libonedal_core.a /home/sdp/onedal-rust/src/oneDAL/__work_t0/link/libuser_rs.a -lgcc_s -lutil -lrt -lpthread -lm -ldl -lc -o /home/sdp/onedal-rust/src/oneDAL/__work_t0/link/user_core-first",
             "cwd": "/home/sdp/onedal-rust/src/oneDAL",
             "exit_code": 0,
-            "wall_s": 0.16,
+            "wall_s": 0.14,
             "max_rss_kib": 89088,
-            "tree_rss_peak_kib": 4808,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/user-core-first-build.log"
+            "tree_rss_peak_kib": 4812,
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/user-core-first-build.log"
           },
           {
             "name": "user-core-first-run",
@@ -2415,7 +2429,7 @@
             "wall_s": 0.0,
             "max_rss_kib": 0,
             "tree_rss_peak_kib": 0,
-            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T160832Z/user-core-first-run.log"
+            "log": "/home/sdp/onedal-rust/src/oneDAL/__work_t0/logs/test-rust-20261202T163811Z/user-core-first-run.log"
           }
         ],
         "bazel_compilers": [
@@ -2483,8 +2497,8 @@
           },
           "no_turbo": "0",
           "smt_active": "1",
-          "loadavg": "19.49 61.25 64.63 2/6735 3783799",
-          "uptime_s": 271685.62,
+          "loadavg": "31.65 68.49 72.28 3/6729 4166894",
+          "uptime_s": 273467.44,
           "kernel": "6.8.0-151-generic",
           "kubernetes_cpus": "0-383",
           "apt_timers": {
@@ -2500,17 +2514,17 @@
             "kubepods.slice": "0-383",
             "onedalbench.slice": null
           },
-          "own_cgroup": "/user.slice/user-1000.slice/session-4340.scope",
+          "own_cgroup": "/user.slice/user-1000.slice/session-4428.scope",
           "own_cpus": "0-383",
           "foreign_cpus": "0-383",
           "services_last_cpu": {
             "calico-node": [
               10,
-              40,
-              128,
-              190,
-              309,
-              352
+              170,
+              232,
+              326,
+              356,
+              377
             ],
             "containerd": [
               46
@@ -2518,10 +2532,8 @@
             "containerd-shim": [
               11,
               38,
-              108,
               125,
               173,
-              226,
               229,
               266,
               269,
@@ -2530,9 +2542,11 @@
               297,
               304,
               308,
+              308,
               319,
               327,
               344,
+              368,
               375,
               382
             ],
@@ -2543,20 +2557,20 @@
               235
             ],
             "kube-controller": [
-              201,
-              371
+              127,
+              327
             ],
             "kube-proxy": [
-              223
+              151
             ],
             "kube-scheduler": [
-              170
+              65
             ],
             "kubelet": [
               174
             ]
           },
-          "utc": "2026-12-02T16:13:36Z"
+          "utc": "2026-12-02T16:43:18Z"
         },
         "problems": []
       }
